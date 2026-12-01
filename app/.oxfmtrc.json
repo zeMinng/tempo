@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "sortImports": true,
+  "semi": false,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "bracketSpacing": true,
+  "endOfLine": "lf",
+  "ignorePatterns": [
+    "node_modules/**",
+    "dist/**",
+    ".agents/**",
+    ".vscode/**",
+    "index.html",
+    "manifest.json",
+    "unpackage/**",
+    "src/uni_modules/**",
+    "*.min.js",
+    "auto-imports.d.ts",
+    "uni-pages.d.ts",
+    "shims-uni.d.ts",
+    "*/shime-uni.d.ts"
+  ]
+}

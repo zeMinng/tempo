@@ -1,0 +1,76 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn",
+    "style": "warn"
+  },
+  "plugins": ["typescript", "unicorn", "vue"],
+  "rules": {
+    "func-style": "off",
+    "sort-imports": [
+      "warn",
+      {
+        "ignoreDeclarationSort": true,
+        "ignoreMemberSort": false,
+        "ignoreCase": true
+      }
+    ],
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-unused-vars": [
+      "warn",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "unicorn/filename-case": "off",
+    "no-ternary": "off",
+    "no-magic-numbers": "off",
+    "one-var": "off",
+    "sort-keys": "off",
+    "unicorn/no-null": "off",
+    "max-statements": "off",
+    "id-length": [
+      "warn",
+      {
+        "min": 2,
+        "exceptions": ["T", "K", "V"]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["vite.config.ts"],
+      "rules": {
+        "sort-keys": "off"
+      }
+    }
+  ],
+  "env": {
+    "browser": true,
+    "es2022": true,
+    "node": true
+  },
+  "globals": {
+    "uni": "readonly",
+    "wx": "readonly",
+    "getCurrentPages": "readonly",
+    "getApp": "readonly",
+    "Plus": "readonly"
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/unpackage/**",
+    "**/src/uni_modules/**",
+    "**/*.min.js",
+    "auto-imports.d.ts",
+    "uni-pages.d.ts",
+    "typed-router.d.ts",
+    "vite.config.ts.timestamp-*",
+    "shims-uni.d.ts",
+    "*/shime-uni.d.ts"
+  ]
+}

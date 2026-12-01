@@ -1,0 +1,60 @@
+{
+  "oxc.fmt.configPath": ".oxfmtrc.json",
+  "editor.formatOnSave": true,
+  "oxc.typeAware": false,
+  "oxc.lint.run": "onType",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.oxc": "explicit",
+    "source.format.oxc": "explicit"
+  },
+  // 为 JavaScript 文件启用 OXC 保存格式化，统一日常脚本文件排版
+  "[javascript]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 JSX 文件启用 OXC 保存格式化，兼容后续可能引入的脚本模板文件
+  "[javascriptreact]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 TypeScript 文件启用 OXC 保存格式化，兼容后续可能新增的 TS 文件
+  "[typescript]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 TSX 文件启用 OXC 保存格式化，兼容后续可能新增的 TSX 文件
+  "[typescriptreact]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 Vue 单文件组件启用 OXC 保存格式化，统一模板、脚本和样式块格式
+  "[vue]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 HTML 文件启用 OXC 保存格式化，保证模板类文件遵循同一套格式规则
+  "[html]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 JSON 文件启用 OXC 保存格式化，保证配置文件缩进与换行一致
+  "[json]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 JSONC 文件启用 OXC 保存格式化，兼容带注释的配置文件
+  "[jsonc]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 CSS 文件启用 OXC 保存格式化，统一样式文件排版
+  "[css]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  // 为 SCSS 文件启用 OXC 保存格式化，统一当前项目主要样式文件排版
+  "[scss]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  }
+}
