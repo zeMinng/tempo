@@ -25,6 +25,9 @@ target/
 *.iml
 *.ipr
 
+### 本地联调配置（含微信 appid/secret，不入库） ###
+application-local.yml
+
 ### JRebel ###
 rebel.xml
 

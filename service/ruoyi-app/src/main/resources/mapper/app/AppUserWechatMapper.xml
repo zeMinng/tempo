@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.app.mapper.AppUserWechatMapper">
+
+    <resultMap type="AppUserWechat" id="AppUserWechatResult">
+        <id     property="id"         column="id"/>
+        <result property="userId"     column="user_id"/>
+        <result property="appid"      column="appid"/>
+        <result property="openid"     column="openid"/>
+        <result property="unionid"    column="unionid"/>
+        <result property="sessionKey" column="session_key"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectAppUserWechatVo">
+        select id, user_id, appid, openid, unionid, session_key, create_time, update_time from tempo_user_wechat
+    </sql>
+
+    <select id="selectByAppidAndOpenid" resultMap="AppUserWechatResult">
+        <include refid="selectAppUserWechatVo"/>
+        where appid = #{appid} and openid = #{openid}
+        limit 1
+    </select>
+
+    <insert id="insertWechat" parameterType="AppUserWechat" useGeneratedKeys="true" keyProperty="id">
+        insert into tempo_user_wechat (user_id, appid, openid, unionid, session_key, create_time)
+        values (#{userId}, #{appid}, #{openid}, #{unionid}, #{sessionKey}, sysdate())
+    </insert>
+
+    <update id="updateSessionKey" parameterType="AppUserWechat">
+        update tempo_user_wechat
+        set session_key = #{sessionKey}, update_time = sysdate()
+        where id = #{id}
+    </update>
+
+</mapper>

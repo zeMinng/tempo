@@ -75,7 +75,8 @@ public class TokenService
                 Claims claims = parseToken(token);
                 // 解析对应的权限以及用户信息
                 String uuid = (String) claims.get(Constants.LOGIN_USER_KEY);
-                String userKey = getTokenKey(uuid);
+                String loginType = (String) claims.get(Constants.JWT_LOGIN_TYPE);
+                String userKey = getTokenKey(uuid, loginType);
                 LoginUser user = redisCache.getCacheObject(userKey);
                 return user;
             }
@@ -99,7 +100,7 @@ public class TokenService
     }
 
     /**
-     * 删除用户身份信息
+     * 删除用户身份信息（后台管理，前缀 login_tokens:）
      */
     public void delLoginUser(String token)
     {
@@ -107,6 +108,17 @@ public class TokenService
         {
             String userKey = getTokenKey(token);
             redisCache.deleteObject(userKey);
+        }
+    }
+
+    /**
+     * 删除用户身份信息（按登录类型区分前缀，支持 C 端 app_tokens:）
+     */
+    public void delLoginUser(LoginUser loginUser)
+    {
+        if (StringUtils.isNotNull(loginUser) && StringUtils.isNotEmpty(loginUser.getToken()))
+        {
+            redisCache.deleteObject(getTokenKey(loginUser));
         }
     }
 
@@ -126,6 +138,7 @@ public class TokenService
         Map<String, Object> claims = new HashMap<>();
         claims.put(Constants.LOGIN_USER_KEY, token);
         claims.put(Constants.JWT_USERNAME, loginUser.getUsername());
+        claims.put(Constants.JWT_LOGIN_TYPE, loginUser.getLoginType());
         return createToken(claims);
     }
 
@@ -155,7 +168,7 @@ public class TokenService
         loginUser.setLoginTime(System.currentTimeMillis());
         loginUser.setExpireTime(loginUser.getLoginTime() + expireTime * MILLIS_MINUTE);
         // 根据uuid将loginUser缓存
-        String userKey = getTokenKey(loginUser.getToken());
+        String userKey = getTokenKey(loginUser);
         redisCache.setCacheObject(userKey, loginUser, expireTime, TimeUnit.MINUTES);
     }
 
@@ -250,6 +263,16 @@ public class TokenService
     private String getTokenKey(String uuid)
     {
         return CacheConstants.LOGIN_TOKEN_KEY + uuid;
+    }
+
+    private String getTokenKey(String uuid, String loginType)
+    {
+        return (LoginUser.LOGIN_TYPE_APP.equals(loginType) ? CacheConstants.APP_LOGIN_TOKEN_KEY : CacheConstants.LOGIN_TOKEN_KEY) + uuid;
+    }
+
+    private String getTokenKey(LoginUser loginUser)
+    {
+        return getTokenKey(loginUser.getToken(), loginUser.getLoginType());
     }
 
     /**

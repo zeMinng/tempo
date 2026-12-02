@@ -95,7 +95,7 @@ export function request<T>(options: RequestOptions): Promise<T> {
           resolve(res.data as T)
           return
         }
-        if (body.code === 0) {
+        if (body.code === 200) {
           resolve(body.data)
           return
         }

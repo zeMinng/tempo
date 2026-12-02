@@ -21,6 +21,16 @@ public class LoginUser implements UserDetails
     private static final long serialVersionUID = 1L;
 
     /**
+     * 登录类型：后台管理
+     */
+    public static final String LOGIN_TYPE_ADMIN = "admin";
+
+    /**
+     * 登录类型：C端App
+     */
+    public static final String LOGIN_TYPE_APP = "app";
+
+    /**
      * 用户ID
      */
     private Long userId;
@@ -71,6 +81,11 @@ public class LoginUser implements UserDetails
     private Set<String> permissions;
 
     /**
+     * 登录类型（null/空 视为后台管理，兼容旧 token）
+     */
+    private String loginType;
+
+    /**
      * 用户信息
      */
     private SysUser user;
@@ -113,6 +128,16 @@ public class LoginUser implements UserDetails
         this.deptId = deptId;
     }
 
+    public String getLoginType()
+    {
+        return loginType;
+    }
+
+    public void setLoginType(String loginType)
+    {
+        this.loginType = loginType;
+    }
+
     public String getToken()
     {
         return token;
@@ -127,13 +152,13 @@ public class LoginUser implements UserDetails
     @Override
     public String getPassword()
     {
-        return user.getPassword();
+        return user != null ? user.getPassword() : null;
     }
 
     @Override
     public String getUsername()
     {
-        return user.getUserName();
+        return user != null ? user.getUserName() : (LOGIN_TYPE_APP.equals(loginType) ? LOGIN_TYPE_APP + ":" + userId : null);
     }
 
     /**

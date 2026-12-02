@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.app.mapper.AppUserMapper">
+
+    <resultMap type="AppUser" id="AppUserResult">
+        <id     property="userId"     column="user_id"/>
+        <result property="nickname"   column="nickname"/>
+        <result property="avatar"     column="avatar"/>
+        <result property="phone"      column="phone"/>
+        <result property="email"      column="email"/>
+        <result property="status"     column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark"     column="remark"/>
+    </resultMap>
+
+    <sql id="selectAppUserVo">
+        select user_id, nickname, avatar, phone, email, status, create_time, update_time, remark from tempo_user
+    </sql>
+
+    <select id="selectUserById" parameterType="Long" resultMap="AppUserResult">
+        <include refid="selectAppUserVo"/>
+        where user_id = #{userId}
+    </select>
+
+    <insert id="insertUser" parameterType="AppUser" useGeneratedKeys="true" keyProperty="userId">
+        insert into tempo_user (nickname, avatar, phone, email, status, create_time, remark)
+        values (#{nickname}, #{avatar}, #{phone}, #{email}, #{status}, sysdate(), #{remark})
+    </insert>
+
+    <update id="updateUser" parameterType="AppUser">
+        update tempo_user
+        <set>
+            <if test="nickname != null and nickname != ''">nickname = #{nickname},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            update_time = sysdate()
+        </set>
+        where user_id = #{userId}
+    </update>
+
+</mapper>

@@ -121,6 +121,11 @@ public class Constants
     public static final String JWT_USERNAME = Claims.SUBJECT;
 
     /**
+     * 登录类型（admin 后台 / app C端）
+     */
+    public static final String JWT_LOGIN_TYPE = "login_type";
+
+    /**
      * 用户头像
      */
     public static final String JWT_AVATAR = "avatar";
