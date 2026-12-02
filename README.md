@@ -34,16 +34,19 @@
 
 ## 🛠️ 技术栈
 
-- **前端**：UniApp（Vue 3 + TypeScript + Vite + Pinia），微信小程序与 H5 一套代码；oxlint + oxfmt 负责规范检查与格式化
-- **后端**：Spring Boot 4 + Spring Data JPA + Spring Security（JWT）+ MySQL 8.0（Java 21）
-- **错误处理**：统一返回结构 `CommonResult`、错误码枚举与全局异常处理器（参照芋道 ruoyi-vue-pro 风格）
+- **小程序 / H5**：uni-app 3（Vue 3 + TypeScript + Vite 5 + Pinia），一套代码双端运行；UI 组件 `@wot-ui/ui`；oxlint + oxfmt 负责规范检查与格式化
+- **运营后台**：若依 Vue3 admin（Vue 3 + Element Plus + Vite），开发端口 80
+- **后端**：若依 3.9.2（Spring Boot 4.1.2 + Java 17），MyBatis + Druid、Quartz、Spring Security + JWT、Redis、MySQL 8.0
+- **错误处理**：统一返回结构 `AjaxResult`、错误码与全局异常处理器
 
 ## 📁 项目结构
 
 ```
 tempo/
-├── app/              # 前端（uni-app，微信小程序 + H5）
-├── service/          # 后端（Spring Boot 4，默认端口 8080）
+├── app/              # 小程序端（uni-app，微信小程序 + H5）
+├── admin/            # 运营后台（若依 Vue3 + Element Plus）
+├── service/          # 后端（若依 3.9.2，Spring Boot 4.1.2，端口 8080）
+│   └── sql/          # 初始化脚本：ry_20261117.sql、quartz.sql
 ├── 时序需求文档.md    # 需求文档（全量功能清单）
 └── 功能清单.md        # 功能拆分清单（开发排期 / 验收跟踪）
 ```
@@ -75,15 +78,44 @@ npm run format        # oxfmt 格式化
 npm run format:check  # 只检查不写入
 ```
 
+接口地址在 `app/.env` 的 `VITE_API_BASE_URL`，默认 `http://127.0.0.1:8080`。后端 `context-path` 为 `/`，接口路径不带 `/api` 前缀。
+
+### 运营后台
+
+```bash
+cd admin
+npm install
+npm run dev             # 开发端口 80
+npm run build:prod      # 生产构建
+```
+
 ### 后端
+
+项目未附带 Maven Wrapper，需本地安装 Maven 3.9+ 与 JDK 17。
 
 ```bash
 cd service
-.\mvnw.cmd spring-boot:run    # Windows：启动后监听 8080
-.\mvnw.cmd test               # 运行测试（H2 内存库，不依赖本地 MySQL）
+mvn clean package -DskipTests
+java -jar ruoyi-admin/target/ruoyi-admin.jar
 ```
 
-数据库连接在 `service/src/main/resources/application.yaml` 的 `spring.datasource` 中配置，默认指向本地 MySQL 的 `tempo` 库；账号密码可通过 `MYSQL_USERNAME` / `MYSQL_PASSWORD` 环境变量覆盖。
+也可以在 IDE 中直接运行 `com.ruoyi.RuoYiApplication`。
+
+首次启动前需要建库并导入脚本：
+
+```sql
+CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
+```
+
+然后依次执行 `service/sql/ry_20261117.sql`、`service/sql/quartz.sql`。
+
+配置位置：
+
+| 配置项 | 文件 | 默认值 |
+| --- | --- | --- |
+| MySQL | `service/ruoyi-admin/src/main/resources/application-druid.yml` | `localhost:3306/ry`，`root/123456` |
+| Redis | `service/ruoyi-admin/src/main/resources/application.yml` 的 `spring.data.redis` | `localhost:6379`，库 0 |
+| 激活 profile | `application.yml` 的 `spring.profiles.active` | `druid` |
 
 ### 微信登录联调
 
@@ -91,10 +123,10 @@ cd service
 
 | 场景 | 配置 |
 | --- | --- |
-| 本地小程序调试 | 把真实 appid/secret 写进 `application-local.yaml`（profile=local，已 gitignore），并把出口 IP 加入微信后台「开发设置 → IP 白名单」 |
-| 生产环境 | `--spring.profiles.active=prod`，通过环境变量注入 `MYSQL_*`、`WECHAT_APPID`、`WECHAT_SECRET`、`TEMPO_TOKEN_SECRET` |
+| 本地小程序调试 | 在 `service/ruoyi-admin/src/main/resources/application-local.yml` 里写 `wechat.appid` / `wechat.secret`（该文件不入库），启动时把 profile 改为 `druid,local`；并把出口 IP 加入微信后台「开发设置 → IP 白名单」 |
+| 生产环境 | 由部署环境的配置文件或环境变量承载 appid/secret，不要写进仓库 |
 
-> 登录链路只走真实微信接口（`jscode2session`）。单元测试用 `@MockitoBean` 替换 `WechatClient`，生产代码不含任何模拟登录分支。
+> 登录链路只走真实微信接口（`jscode2session`）。`errcode 40164` 表示出口 IP 不在白名单，网络切换后 IP 会变，需要重新加白。
 
 具体命令以各目录下的 `package.json` / Maven 配置为准。
 

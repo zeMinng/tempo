@@ -1,8 +1,8 @@
 /**
- * 与后端 CommonResult 对齐的统一响应结构。
+ * 与后端 AjaxResult 对齐的统一响应结构。
  */
 export interface CommonResult<T> {
-  /** 错误码：0 成功，非 0 失败 */
+  /** 状态码：200 成功（后端 AjaxResult.SUCCESS），非 200 为错误码 */
   code: number
   /** 业务数据 */
   data: T
