@@ -32,6 +32,10 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter
             throws ServletException, IOException
     {
         LoginUser loginUser = tokenService.getLoginUser(request);
+        if (StringUtils.isNotNull(loginUser) && !isLoginTypeAllowed(request, response, loginUser))
+        {
+            return;
+        }
         if (StringUtils.isNotNull(loginUser) && StringUtils.isNull(SecurityUtils.getAuthentication()))
         {
             tokenService.verifyToken(loginUser);
@@ -40,5 +44,32 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter
             SecurityContextHolder.getContext().setAuthentication(authenticationToken);
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * Keep C端 and admin tokens within their respective API namespaces.
+     * The WeChat login endpoint is public and may be called regardless of an old token.
+     */
+    private boolean isLoginTypeAllowed(HttpServletRequest request, HttpServletResponse response, LoginUser loginUser)
+            throws IOException
+    {
+        String path = request.getServletPath();
+        boolean isWechatLogin = "/auth/wechat-login".equals(path);
+        if (isWechatLogin)
+        {
+            return true;
+        }
+
+        boolean isAppPath = path.startsWith("/auth/") || path.startsWith("/app/");
+        boolean isAppLogin = LoginUser.LOGIN_TYPE_APP.equals(loginUser.getLoginType());
+        if (isAppLogin == isAppPath)
+        {
+            return true;
+        }
+
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"code\":403,\"msg\":\"无权访问该接口\"}");
+        return false;
     }
 }

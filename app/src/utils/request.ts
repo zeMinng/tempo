@@ -2,6 +2,7 @@ import { config } from '@/config'
 import type { CommonResult } from '@/types/api'
 
 const TOKEN_KEY = 'tempo_token'
+const USER_KEY = 'tempo_user'
 
 /**
  * 读取本地缓存 token。
@@ -47,6 +48,12 @@ export class RequestError extends Error {
 
 /** 防止 401 时多次跳转登录页 */
 let isRedirectingToLogin = false
+let unauthorizedHandler: (() => void) | undefined
+
+/** Register app-state cleanup for expired or invalid tokens. */
+export function setUnauthorizedHandler(handler: () => void) {
+  unauthorizedHandler = handler
+}
 
 /**
  * 统一请求封装：注入 token、解包 CommonResult、统一错误提示与 401 处理。
@@ -114,6 +121,8 @@ export function request<T>(options: RequestOptions): Promise<T> {
 
 function handleUnauthorized() {
   clearToken()
+  uni.removeStorageSync(USER_KEY)
+  unauthorizedHandler?.()
   if (isRedirectingToLogin) {
     return
   }

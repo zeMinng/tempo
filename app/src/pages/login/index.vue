@@ -70,7 +70,13 @@ function getWechatLoginCode(): Promise<string> {
     uni.login({
       fail: (err) => reject(err),
       provider: 'weixin',
-      success: (res) => resolve(res.code),
+      success: (res) => {
+        if (!res.code) {
+          reject(new Error('未获取到微信登录凭证，请重试'))
+          return
+        }
+        resolve(res.code)
+      },
     })
     // #endif
     // #ifndef MP-WEIXIN
