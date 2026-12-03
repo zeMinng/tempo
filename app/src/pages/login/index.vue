@@ -76,11 +76,11 @@ function getWechatLoginCode(): Promise<string> {
 }
 
 function openOtherLogin() {
-  uni.navigateTo({ url: '/pages/login-method/index' })
+  uni.navigateTo({ url: '/pages/login/method/index' })
 }
 
 function openRegister() {
-  uni.navigateTo({ url: '/pages/register/index' })
+  uni.navigateTo({ url: '/pages/login/register/index' })
 }
 
 async function handleWechatLogin() {

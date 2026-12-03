@@ -1,56 +1,48 @@
 <template>
   <view class="page">
-    <view class="context-row">
-      <text class="context-label">查看当前空间的事项</text>
+    <view class="head">
       <SpaceSwitcher />
     </view>
 
-    <wd-search
-      v-model="keyword"
-      variant="light"
-      hide-cancel
-      placeholder="搜索事项名称或备注"
-      @search="handleSearch"
-    />
+    <view class="card">
+      <view class="search">
+        <wd-search
+          v-model="keyword"
+          hide-cancel
+          placeholder-left
+          placeholder="搜索事项名称或备注"
+          @search="handleSearch"
+        />
+      </view>
 
-    <wd-tabs
-      v-model="activeType"
-      color="#171717"
-      inactive-color="#858480"
-      line-theme="underline"
-      :animated="false"
-    >
-      <wd-tab title="全部" name="all">
-        <view class="tab-content">
-          <wd-empty icon="list" icon-size="44" tip="还没有事项">
-            <template #bottom>
-              <text class="empty-caption">创建第一件事，让重要的日子有迹可循</text>
-              <wd-button class="tab-create" type="primary" round @click="showComingSoon"
-                >新建事项</wd-button
-              >
-            </template>
-          </wd-empty>
-        </view>
-      </wd-tab>
-      <wd-tab title="周期" name="cycle">
-        <view class="tab-content">
-          <wd-empty icon="clock-circle" icon-size="44" tip="还没有周期事项">
-            <template #bottom
-              ><text class="empty-caption">重复发生的小事，可以集中放在这里</text></template
-            >
-          </wd-empty>
-        </view>
-      </wd-tab>
-      <wd-tab title="到期" name="deadline">
-        <view class="tab-content">
-          <wd-empty icon="calendar-line" icon-size="44" tip="还没有到期事项">
-            <template #bottom
-              ><text class="empty-caption">证件、保单和订阅都可以在这里追踪</text></template
-            >
-          </wd-empty>
-        </view>
-      </wd-tab>
-    </wd-tabs>
+      <wd-tabs
+        v-model="activeType"
+        color="#171717"
+        inactive-color="#858480"
+        line-theme="underline"
+        :animated="false"
+      >
+        <wd-tab title="全部" name="all">
+          <view class="empty">
+            <text class="empty-text">还没有事项</text>
+          </view>
+        </wd-tab>
+        <wd-tab title="周期" name="cycle">
+          <view class="empty">
+            <text class="empty-text">还没有周期事项</text>
+          </view>
+        </wd-tab>
+        <wd-tab title="到期" name="deadline">
+          <view class="empty">
+            <text class="empty-text">还没有到期事项</text>
+          </view>
+        </wd-tab>
+      </wd-tabs>
+    </view>
+
+    <view class="submit">
+      <wd-button type="primary" size="large" block @click="showComingSoon">新建事项</wd-button>
+    </view>
     <wd-toast selector="items" />
   </view>
 </template>
@@ -68,7 +60,9 @@ const keyword = ref(''),
 const toast = useToast('items')
 
 function handleSearch() {
-  if (keyword.value) toast.info('事项搜索功能即将开放')
+  if (keyword.value) {
+    toast.info('事项搜索功能即将开放')
+  }
 }
 
 function showComingSoon() {
@@ -83,31 +77,41 @@ function showComingSoon() {
   max-width: 900rpx;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 16rpx 30rpx calc(130rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
-.context-row {
+
+.head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin: 0 0 18rpx;
+  padding: 4rpx 0 20rpx;
 }
-.context-label {
+
+.card {
+  overflow: hidden;
+  margin-top: 8rpx;
+  padding: 0 16rpx 16rpx;
+  border-radius: 8px;
+  background: $tempo-panel;
+}
+
+.search {
+  padding: 24rpx 0 8rpx;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 360rpx;
+}
+.empty-text {
   color: $tempo-ink3;
-  font-size: 21rpx;
+  font-size: 26rpx;
+  line-height: 1.6;
 }
-.tab-content {
-  min-height: 540rpx;
-  padding-top: 24rpx;
-}
-.empty-caption {
-  display: block;
-  margin: 9rpx 24rpx 0;
-  color: $tempo-ink3;
-  font-size: 21rpx;
-  line-height: 1.5;
-}
-.tab-create {
-  margin-top: 24rpx;
+
+.submit {
+  margin-top: 40rpx;
 }
 </style>

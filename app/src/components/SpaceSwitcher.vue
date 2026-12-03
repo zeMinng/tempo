@@ -1,42 +1,39 @@
 <template>
   <view class="space-switcher">
     <view class="trigger" hover-class="trigger-hover" @click="visible = true">
-      <text class="trigger-label">当前空间</text>
       <text class="trigger-name">个人空间</text>
-      <wd-tag type="primary" variant="light" size="small" round>仅自己</wd-tag>
-      <text class="trigger-chevron">⌄</text>
+      <view class="trigger-chev">
+        <wd-icon name="arrow-down" :size="14" color="#9a9a97" />
+      </view>
     </view>
 
     <wd-popup v-model="visible" position="bottom" round safe-area-inset-bottom :z-index="1200">
       <view class="popup-content">
-        <view class="popup-heading">
-          <text class="popup-title">切换空间</text>
-          <text class="popup-caption">每个空间的事项和记录各自独立</text>
+        <text class="popup-title">切换空间</text>
+
+        <text class="section first">个人空间</text>
+        <view class="group">
+          <wd-cell-group size="large">
+            <wd-cell title="个人空间" value="当前" />
+          </wd-cell-group>
         </view>
 
-        <wd-cell-group title="个人空间" insert border custom-style="margin: 0 0 24rpx;">
-          <wd-cell title="个人空间" label="仅你可见" clickable>
-            <template #suffix>
-              <wd-tag type="primary" variant="light" size="small" round>当前</wd-tag>
-            </template>
-          </wd-cell>
-        </wd-cell-group>
-
-        <wd-cell-group title="共享空间" value="0 个" insert border custom-style="margin: 0;">
-          <wd-empty icon="user-group" icon-size="40" tip="还没有共享空间">
-            <template #bottom>
-              <text class="empty-caption">邀请家人一起管理共同的事项</text>
-            </template>
-          </wd-empty>
-        </wd-cell-group>
+        <text class="section">共享空间</text>
+        <view class="group">
+          <view class="empty">
+            <text class="empty-text">还没有共享空间</text>
+          </view>
+        </view>
 
         <view class="popup-actions">
-          <wd-button type="primary" custom-style="flex: 1;" @click="showComingSoon('创建共享空间')"
-            >创建共享空间</wd-button
-          >
-          <wd-button variant="plain" custom-style="flex: 1;" @click="showComingSoon('加入共享空间')"
-            >输入邀请码加入</wd-button
-          >
+          <wd-button type="primary" size="large" block @click="showComingSoon('创建共享空间')">
+            创建共享空间
+          </wd-button>
+        </view>
+        <view class="popup-actions second">
+          <wd-button variant="plain" size="large" block @click="showComingSoon('加入共享空间')">
+            输入邀请码加入
+          </wd-button>
         </view>
       </view>
     </wd-popup>
@@ -61,60 +58,70 @@ function showComingSoon(action: string) {
 .trigger {
   display: flex;
   align-items: center;
-  min-height: 74rpx;
-  padding: 0 15rpx;
-  border: 1px solid $tempo-line2;
-  border-radius: 18rpx;
+  min-height: 56rpx;
+  padding: 0 4rpx;
+}
+.trigger-hover {
+  opacity: 0.6;
+}
+.trigger-name {
+  color: $tempo-ink;
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.trigger-chev {
+  display: flex;
+  align-items: center;
+  margin-left: 8rpx;
+}
+
+.popup-content {
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  background: $tempo-bg;
+}
+.popup-title {
+  display: block;
+  margin: 0 8rpx 8rpx;
+  color: $tempo-ink;
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.section {
+  display: block;
+  margin: 32rpx 8rpx 12rpx;
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+.section.first {
+  margin-top: 16rpx;
+}
+
+.group {
+  overflow: hidden;
+  border-radius: 8px;
   background: $tempo-panel;
 }
 
-.trigger-hover {
-  background: $tempo-fill;
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180rpx;
 }
-.trigger-label {
-  margin-right: 10rpx;
-  color: $tempo-ink3;
-  font-size: 19rpx;
-}
-.trigger-name {
-  margin-right: 10rpx;
-  color: $tempo-ink;
-  font-size: 23rpx;
-  font-weight: 600;
-}
-.trigger-chevron {
-  margin-left: 8rpx;
+.empty-text {
   color: $tempo-ink3;
   font-size: 26rpx;
+  line-height: 1.6;
 }
-.popup-content {
-  padding: 38rpx 30rpx 30rpx;
-  background: $tempo-bg;
-}
-.popup-heading {
-  display: flex;
-  flex-direction: column;
-  margin: 0 10rpx 28rpx;
-}
-.popup-title {
-  color: $tempo-ink;
-  font-size: 36rpx;
-  font-weight: 650;
-}
-.popup-caption {
-  margin-top: 8rpx;
-  color: $tempo-ink3;
-  font-size: 23rpx;
-}
-.empty-caption {
-  display: block;
-  margin-top: 8rpx;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-}
+
 .popup-actions {
-  display: flex;
-  gap: 14rpx;
-  margin: 22rpx 0 8rpx;
+  margin-top: 40rpx;
+}
+.popup-actions.second {
+  margin-top: 16rpx;
 }
 </style>

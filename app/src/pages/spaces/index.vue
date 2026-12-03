@@ -1,51 +1,31 @@
 <template>
   <view class="page">
-    <view class="intro">
-      <text class="intro-title">你的空间</text>
-      <text class="intro-caption">事项按空间分开保存，切换不会分享或移动数据。</text>
+    <text class="section first">个人空间</text>
+    <view class="card">
+      <wd-cell-group size="large">
+        <wd-cell title="我的个人空间" value="当前" />
+      </wd-cell-group>
     </view>
 
-    <wd-cell-group title="个人空间" value="默认创建" insert border custom-style="margin: 0;">
-      <wd-cell title="我的个人空间" label="个人事项、分类和完成记录" clickable>
-        <template #suffix>
-          <wd-tag type="primary" variant="light" size="small" round>当前</wd-tag>
-        </template>
-      </wd-cell>
-      <view class="privacy-row">
-        <wd-tag type="success" variant="light" size="small" round>仅自己可见</wd-tag>
-        <text class="privacy-copy">加入共享空间，不会公开这里的内容。</text>
+    <text class="section">共享空间</text>
+    <view class="card">
+      <view class="empty">
+        <text class="empty-text">还没有共享空间</text>
       </view>
-    </wd-cell-group>
-
-    <wd-cell-group title="共享空间" value="0 个" insert border custom-style="margin: 28rpx 0 0;">
-      <wd-empty icon="user-group" icon-size="44" tip="还没有共享空间">
-        <template #bottom>
-          <text class="empty-caption">创建空间与家人共同维护，或通过邀请码加入</text>
-          <view class="empty-actions">
-            <wd-button
-              type="primary"
-              size="large"
-              custom-style="flex: 1;"
-              @click="showComingSoon('创建共享空间')"
-            >
-              创建共享空间
-            </wd-button>
-            <wd-button
-              variant="plain"
-              size="large"
-              custom-style="flex: 1;"
-              @click="showComingSoon('加入共享空间')"
-            >
-              输入邀请码
-            </wd-button>
-          </view>
-        </template>
-      </wd-empty>
-    </wd-cell-group>
-
-    <view class="privacy-footnote">
-      <text>个人空间始终属于你。共享空间只包含该空间成员共同维护的事项。</text>
     </view>
+
+    <view class="submit">
+      <wd-button type="primary" size="large" block @click="showComingSoon('创建共享空间')">
+        创建共享空间
+      </wd-button>
+    </view>
+    <view class="submit second">
+      <wd-button variant="plain" type="info" size="large" block @click="showComingSoon('加入共享空间')">
+        输入邀请码加入
+      </wd-button>
+    </view>
+
+    <text class="footnote">个人空间始终属于你，共享空间只包含成员共同维护的事项。</text>
     <wd-toast selector="spaces" />
   </view>
 </template>
@@ -70,56 +50,52 @@ function showComingSoon(action: string) {
   max-width: 900rpx;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 18rpx 30rpx calc(140rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
-.intro {
+
+.section {
+  display: block;
+  margin: 32rpx 8rpx 12rpx;
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+.section.first {
+  margin-top: 16rpx;
+}
+
+.card {
+  overflow: hidden;
+  border-radius: 8px;
+  background: $tempo-panel;
+}
+
+.empty {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  margin: 10rpx 4rpx 28rpx;
-  text-align: center;
+  justify-content: center;
+  min-height: 200rpx;
 }
-.intro-title {
-  color: $tempo-ink;
-  font-size: 31rpx;
-  font-weight: 650;
+.empty-text {
+  color: $tempo-ink3;
+  font-size: 26rpx;
+  line-height: 1.6;
 }
-.intro-caption {
-  margin-top: 7rpx;
+
+.submit {
+  margin-top: 40rpx;
+}
+.submit.second {
+  margin-top: 16rpx;
+}
+
+.footnote {
+  display: block;
+  margin-top: 40rpx;
   color: $tempo-ink3;
   font-size: 22rpx;
-  line-height: 1.55;
-}
-.privacy-row {
-  display: flex;
-  align-items: center;
-  padding: 20rpx 30rpx 24rpx;
-  border-top: 1px solid $tempo-line;
-}
-.privacy-copy {
-  margin-left: 13rpx;
-  color: $tempo-ink2;
-  font-size: 21rpx;
-}
-.empty-caption {
-  display: block;
-  margin: 10rpx 24rpx 0;
-  color: $tempo-ink3;
-  font-size: 21rpx;
-  line-height: 1.5;
-  text-align: center;
-}
-.empty-actions {
-  display: flex;
-  gap: 14rpx;
-  margin: 25rpx 24rpx 24rpx;
-}
-.privacy-footnote {
-  margin: 22rpx 18rpx 0;
-  color: $tempo-ink3;
-  font-size: 20rpx;
-  line-height: 1.55;
+  line-height: 1.7;
   text-align: center;
 }
 </style>

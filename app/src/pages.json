@@ -41,15 +41,15 @@
       }
     },
     {
-      "path": "pages/login-method/index",
-      "style": { "navigationBarTitleText": "手机号 / 邮箱登录" }
+      "path": "pages/login/method/index",
+      "style": { "navigationBarTitleText": "账号登录" }
     },
     {
-      "path": "pages/register/index",
+      "path": "pages/login/register/index",
       "style": { "navigationBarTitleText": "注册 Tempo" }
     },
     {
-      "path": "pages/password-reset/index",
+      "path": "pages/login/password-reset/index",
       "style": { "navigationBarTitleText": "重置密码" }
     },
     {
