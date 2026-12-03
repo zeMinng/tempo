@@ -26,6 +26,12 @@ public class AppUser extends BaseEntity
     /** 邮箱 */
     private String email;
 
+    /** BCrypt hash for the C端 shared password */
+    private String passwordHash;
+
+    /** Bound login methods summary for admin display */
+    private String loginMethods;
+
     /** 状态（0正常 1停用） */
     private String status;
 
@@ -78,6 +84,19 @@ public class AppUser extends BaseEntity
     {
         this.email = email;
     }
+
+    public String getPasswordHash()
+    {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash)
+    {
+        this.passwordHash = passwordHash;
+    }
+
+    public String getLoginMethods() { return loginMethods; }
+    public void setLoginMethods(String loginMethods) { this.loginMethods = loginMethods; }
 
     public String getStatus()
     {

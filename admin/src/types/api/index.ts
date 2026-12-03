@@ -3,6 +3,9 @@
  */
 export * from "./common";
 
+// App module
+export * from "./app/user";
+
 // 登录模块
 export * from "./login";
 export * from "./menu";

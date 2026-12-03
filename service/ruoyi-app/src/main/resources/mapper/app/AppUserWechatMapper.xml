@@ -25,6 +25,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         limit 1
     </select>
 
+    <select id="selectByUserId" resultMap="AppUserWechatResult">
+        <include refid="selectAppUserWechatVo"/>
+        where user_id = #{userId}
+    </select>
+
     <insert id="insertWechat" parameterType="AppUserWechat" useGeneratedKeys="true" keyProperty="id">
         insert into tempo_user_wechat (user_id, appid, openid, unionid, session_key, create_time)
         values (#{userId}, #{appid}, #{openid}, #{unionid}, #{sessionKey}, sysdate())

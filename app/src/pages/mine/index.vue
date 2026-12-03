@@ -1,36 +1,50 @@
 <template>
   <view class="page">
-    <!-- 用户信息 -->
-    <view class="profile">
-      <image v-if="userStore.avatar" class="avatar" mode="aspectFill" :src="userStore.avatar" />
-      <view v-else class="avatar avatar-fallback">{{ initial }}</view>
-      <view class="profile-info">
+    <view class="profile-card">
+      <wd-avatar
+        :src="userStore.avatar || undefined"
+        :text="userStore.avatar ? undefined : initial"
+        size="64"
+        bg-color="#171717"
+        color="#ffffff"
+      />
+      <view class="profile-copy">
         <text class="profile-name">{{ userStore.nickname || '微信用户' }}</text>
-        <text class="profile-sub">个人空间 · 已登录</text>
+        <text class="profile-caption">Tempo 账号 · 已登录</text>
       </view>
+      <wd-tag type="success" variant="light" size="small" round>已登录</wd-tag>
     </view>
 
-    <!-- 设置分组 -->
-    <view class="group">
-      <view
-        v-for="(item, index) in settings"
-        :key="item.key"
-        class="row"
-        :class="{ 'row-divider': index > 0 }"
-        hover-class="row-hover"
-        @click="handleSetting(item.label)"
-      >
-        <text class="row-label">{{ item.label }}</text>
-        <text class="row-arrow">›</text>
-      </view>
-    </view>
+    <wd-cell-group title="账号与安全" insert border custom-style="margin: 24rpx 0 0;">
+      <wd-cell title="账号安全" label="手机号与邮箱绑定" is-link @click="openAccountSecurity" />
+      <wd-cell
+        title="通知偏好"
+        label="提醒渠道与时间"
+        is-link
+        @click="showComingSoon('通知偏好')"
+      />
+    </wd-cell-group>
 
-    <!-- 退出登录 -->
-    <button class="logout-btn" hover-class="logout-btn-hover" @click="handleLogout">退出登录</button>
+    <wd-cell-group title="偏好设置" insert border custom-style="margin: 24rpx 0 0;">
+      <wd-cell title="外观设置" label="主题与显示" is-link @click="showComingSoon('外观设置')" />
+      <wd-cell
+        title="关于 Tempo"
+        label="版本与产品说明"
+        is-link
+        @click="showComingSoon('关于 Tempo')"
+      />
+    </wd-cell-group>
+
+    <wd-button class="logout-button" type="danger" variant="plain" block @click="handleLogout">
+      退出登录
+    </wd-button>
+    <text class="version">Tempo · 让生活有序，让提醒恰时</text>
+    <wd-toast selector="mine" />
   </view>
 </template>
 
 <script setup lang="ts">
+import { useToast } from '@wot-ui/ui'
 import { computed } from 'vue'
 
 import { logout } from '@/api/auth'
@@ -38,20 +52,16 @@ import { useAuthGuard } from '@/composables/use-auth-guard'
 import { useUserStore } from '@/stores/user'
 
 useAuthGuard()
-
 const userStore = useUserStore()
-
-const settings = [
-  { key: 'space', label: '空间与成员' },
-  { key: 'category', label: '分类管理' },
-  { key: 'remind', label: '提醒设置' },
-  { key: 'about', label: '关于 Tempo' },
-]
-
+const toast = useToast('mine')
 const initial = computed(() => (userStore.nickname ? userStore.nickname.charAt(0) : '时'))
 
-function handleSetting(label: string) {
-  uni.showToast({ icon: 'none', title: `${label}功能开发中` })
+function showComingSoon(name: string) {
+  toast.info(`${name}功能即将开放`)
+}
+
+function openAccountSecurity() {
+  uni.navigateTo({ url: '/pages/account-security/index' })
 }
 
 function handleLogout() {
@@ -60,13 +70,11 @@ function handleLogout() {
     confirmColor: '#171717',
     content: '退出后需要重新登录才能同步事项',
     success: async (res) => {
-      if (!res.confirm) {
-        return
-      }
+      if (!res.confirm) return
       try {
         await logout()
       } catch {
-        // 服务端登出失败不阻塞本地退出
+        /* 服务端登出失败不阻塞本地退出 */
       }
       userStore.clear()
       uni.reLaunch({ url: '/pages/login/index' })
@@ -79,107 +87,47 @@ function handleLogout() {
 <style lang="scss" scoped>
 .page {
   box-sizing: border-box;
+  width: 100%;
+  max-width: 900rpx;
   min-height: 100vh;
-  padding: 32rpx 40rpx calc(56rpx + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  padding: 18rpx 30rpx calc(140rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
-
-/* 用户信息 */
-.profile {
+.profile-card {
   display: flex;
   align-items: center;
-  padding: 36rpx 32rpx;
-  background: $tempo-panel;
+  margin-bottom: 2rpx;
+  padding: 24rpx 25rpx;
+  border: 1px solid $tempo-line;
   border-radius: $tempo-radius-lg;
-  box-shadow: $tempo-shadow-card;
-  margin-bottom: 36rpx;
+  background: $tempo-panel;
 }
-
-.avatar {
-  width: 96rpx;
-  height: 96rpx;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: $tempo-fill;
-}
-
-.avatar-fallback {
+.profile-copy {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  background: $tempo-ink;
-  font-size: 40rpx;
-  font-weight: 600;
-}
-
-.profile-info {
-  margin-left: 24rpx;
-  display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
+  margin-left: 18rpx;
 }
-
 .profile-name {
-  font-size: 32rpx;
-  font-weight: 600;
   color: $tempo-ink;
+  font-size: 28rpx;
+  font-weight: 650;
 }
-
-.profile-sub {
+.profile-caption {
   margin-top: 6rpx;
-  font-size: 24rpx;
   color: $tempo-ink3;
+  font-size: 21rpx;
 }
-
-/* 设置分组 */
-.group {
-  background: $tempo-panel;
-  border-radius: $tempo-radius-lg;
-  box-shadow: $tempo-shadow-card;
-  overflow: hidden;
+.logout-button {
+  margin-top: 32rpx;
 }
-
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 32rpx;
-}
-
-.row-divider {
-  border-top: 1px solid $tempo-line;
-}
-
-.row-hover {
-  background: $tempo-fill;
-}
-
-.row-label {
-  font-size: 28rpx;
-  color: $tempo-ink;
-}
-
-.row-arrow {
-  font-size: 28rpx;
+.version {
+  display: block;
+  margin-top: 20rpx;
   color: $tempo-ink3;
-}
-
-/* 退出登录 */
-.logout-btn {
-  margin-top: 36rpx;
-  width: 100%;
-  height: 92rpx;
-  line-height: 92rpx;
-  border-radius: $tempo-radius-md;
-  background: $tempo-panel;
-  color: $tempo-ink2;
-  font-size: 28rpx;
-  font-weight: 500;
-  box-shadow: 0 0 0 1px $tempo-line;
-}
-
-.logout-btn-hover {
-  background: $tempo-fill;
+  font-size: 19rpx;
+  text-align: center;
 }
 </style>

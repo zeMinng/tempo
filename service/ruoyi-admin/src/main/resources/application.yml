@@ -101,6 +101,16 @@ token:
   # 令牌有效期（默认30分钟）
   expireTime: 30
 
+# C端邮箱/手机号验证码登录。SMTP 使用标准 spring.mail.* 环境配置；短信通过 JSON webhook 发送。
+tempo:
+  auth:
+    code:
+      enabled: true
+    sms:
+      endpoint: ${TEMPO_SMS_ENDPOINT:}
+      token: ${TEMPO_SMS_TOKEN:}
+      template: ${TEMPO_SMS_TEMPLATE:}
+
 # MyBatis配置
 mybatis:
   # 搜索指定包别名

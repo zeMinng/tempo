@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.app.mapper.AppUserIdentityMapper">
+    <resultMap type="AppUserIdentity" id="AppUserIdentityResult">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="identityType" column="identity_type"/>
+        <result property="identifier" column="identifier"/>
+    </resultMap>
+    <select id="selectByIdentity" resultMap="AppUserIdentityResult">
+        select id, user_id, identity_type, identifier from tempo_user_identity
+        where identity_type = #{type} and identifier = #{identifier} limit 1
+    </select>
+    <select id="selectByUserId" resultMap="AppUserIdentityResult">
+        select id, user_id, identity_type, identifier from tempo_user_identity where user_id = #{userId}
+    </select>
+    <insert id="insertIdentity" parameterType="AppUserIdentity" useGeneratedKeys="true" keyProperty="id">
+        insert into tempo_user_identity (user_id, identity_type, identifier, create_time)
+        values (#{userId}, #{identityType}, #{identifier}, sysdate())
+    </insert>
+</mapper>

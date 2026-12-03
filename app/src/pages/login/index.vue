@@ -1,45 +1,45 @@
 <template>
   <view class="login-page" :style="{ paddingTop: `${statusBarHeight}px` }">
-    <!-- 顶部柔光（纯装饰） -->
     <view class="bg-glow" />
-
     <view class="content">
-      <!-- 品牌：字标 + 名称 + 标语 -->
-      <view class="brand">
-        <view class="brand-mark">
-          <text class="brand-mark-text">时</text>
+      <view class="hero">
+        <view class="brand">
+          <view class="brand-mark"><text class="brand-mark-text">时</text></view>
+          <text class="brand-wordmark">TEMPO</text>
+          <text class="brand-title">{{ config.appName }}</text>
+          <text class="brand-slogan">{{ slogan }}</text>
         </view>
-        <text class="brand-wordmark">TEMPO</text>
-        <text class="brand-title">{{ config.appName }}</text>
-        <text class="brand-slogan">{{ slogan }}</text>
-        <view class="brand-divider" />
-      </view>
 
-      <!-- 操作区 -->
-      <view class="actions">
         <!-- #ifdef MP-WEIXIN -->
-        <button
-          class="login-btn"
-          :disabled="loading"
+        <wd-button
+          custom-class="wechat-login-button"
+          type="primary"
+          size="large"
+          block
           :loading="loading"
-          hover-class="login-btn-hover"
+          open-type="login"
           @click="handleWechatLogin"
         >
           微信一键登录
-        </button>
-        <text class="login-note">使用微信身份进入，无需注册</text>
+        </wd-button>
         <!-- #endif -->
+      </view>
 
-        <!-- #ifdef H5 -->
-        <view class="h5-notice">
-          <text class="h5-notice-title">请在微信小程序中登录</text>
-          <text class="h5-notice-desc">网页端账号体系开发中</text>
+      <view class="actions">
+        <!-- #ifdef MP-WEIXIN -->
+        <wd-divider custom-style="width: 100%;">其他登录方式</wd-divider>
+        <!-- #endif -->
+        <view class="auth-row">
+          <text class="auth-entry" @click="openOtherLogin">账号登录</text>
+          <view class="auth-divider" />
+          <text class="auth-entry auth-entry--register" @click="openRegister">注册账号</text>
         </view>
+        <!-- #ifndef MP-WEIXIN -->
+        <text class="login-note">使用手机号或邮箱和密码登录</text>
         <!-- #endif -->
       </view>
     </view>
 
-    <!-- 底部协议 -->
     <view class="footer">
       <text class="agreement">登录即代表同意《用户协议》与《隐私政策》</text>
     </view>
@@ -52,31 +52,21 @@ import { ref } from 'vue'
 import { config } from '@/config'
 import { useUserStore } from '@/stores/user'
 
-const userStore = useUserStore(),
-  loading = ref(false),
-  // 开启自定义导航栏后，需自行避让状态栏
-  statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight ?? 0),
-  // 标语可能是「名称 | 文案」的长句，登录页只取文案部分
-  slogan = config.appSlogan.includes('|')
-    ? config.appSlogan.split('|').pop()!.trim()
-    : config.appSlogan
+const userStore = useUserStore()
+const loading = ref(false)
+const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight ?? 0)
+const slogan = config.appSlogan.includes('|')
+  ? config.appSlogan.split('|').pop()!.trim()
+  : config.appSlogan
 
-/**
- * 获取微信登录凭证 code（仅小程序端可用）。
- */
 function getWechatLoginCode(): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     // #ifdef MP-WEIXIN
     uni.login({
-      fail: (err) => reject(err),
       provider: 'weixin',
-      success: (res) => {
-        if (!res.code) {
-          reject(new Error('未获取到微信登录凭证，请重试'))
-          return
-        }
-        resolve(res.code)
-      },
+      success: (res) =>
+        res.code ? resolve(res.code) : reject(new Error('未获取到微信登录凭证，请重试')),
+      fail: reject,
     })
     // #endif
     // #ifndef MP-WEIXIN
@@ -85,38 +75,25 @@ function getWechatLoginCode(): Promise<string> {
   })
 }
 
-function redirectToIndex() {
-  uni.reLaunch({ url: '/pages/index/index' })
+function openOtherLogin() {
+  uni.navigateTo({ url: '/pages/login-method/index' })
 }
 
-/** 登录成功后统一收尾：提示 + 跳转 */
-async function finishLogin(code: string) {
-  await userStore.loginByWechat(code)
-  uni.showToast({ icon: 'success', title: '登录成功' })
-  redirectToIndex()
+function openRegister() {
+  uni.navigateTo({ url: '/pages/register/index' })
 }
 
-/** 登录失败提示：用户取消授权时不打扰 */
-function showLoginError(error: unknown) {
-  const errMsg = (error as { errMsg?: string })?.errMsg ?? ''
-  if (errMsg.includes('cancel')) {
-    return
-  }
-  const message = (error as { message?: string })?.message || '登录失败，请稍后重试'
-  uni.showToast({ icon: 'none', title: message })
-}
-
-/** 小程序端：微信一键登录 */
 async function handleWechatLogin() {
-  if (loading.value) {
-    return
-  }
+  if (loading.value) return
   loading.value = true
   try {
-    const code = await getWechatLoginCode()
-    await finishLogin(code)
+    await userStore.loginByWechat(await getWechatLoginCode())
+    uni.showToast({ icon: 'success', title: '登录成功' })
+    uni.reLaunch({ url: '/pages/index/index' })
   } catch (error) {
-    showLoginError(error)
+    const err = error as { errMsg?: string; message?: string }
+    if (!err.errMsg?.includes('cancel'))
+      uni.showToast({ icon: 'none', title: err.message || '登录失败，请稍后重试' })
   } finally {
     loading.value = false
   }
@@ -124,22 +101,16 @@ async function handleWechatLogin() {
 </script>
 
 <style lang="scss" scoped>
-/* 页面：全屏留白，内容垂直居中，协议贴底 */
 .login-page {
   position: relative;
   box-sizing: border-box;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  padding-left: 72rpx;
-  padding-right: 72rpx;
-  padding-bottom: calc(56rpx + constant(safe-area-inset-bottom));
-  padding-bottom: calc(56rpx + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, #ffffff 0%, $tempo-bg 78%);
+  padding: 0 72rpx calc(56rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #fff 0%, $tempo-bg 78%);
   overflow: hidden;
 }
-
-/* 顶部柔光：只用渐变实现，兼容小程序 */
 .bg-glow {
   position: absolute;
   top: -320rpx;
@@ -150,7 +121,6 @@ async function handleWechatLogin() {
   pointer-events: none;
   background: radial-gradient(circle, rgba(23, 23, 23, 0.05) 0%, rgba(23, 23, 23, 0) 62%);
 }
-
 .content {
   position: relative;
   box-sizing: border-box;
@@ -158,159 +128,106 @@ async function handleWechatLogin() {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding-bottom: 96rpx;
+  justify-content: flex-start;
+  padding-bottom: 48rpx;
 }
-
-/* 品牌区 */
+.hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
 .brand {
-  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
-
 .brand-mark {
   width: 112rpx;
   height: 112rpx;
+  margin-bottom: 40rpx;
   border-radius: 28rpx;
   background: $tempo-ink;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 40rpx;
   box-shadow: 0 12px 32px rgba(23, 23, 23, 0.16);
 }
-
 .brand-mark-text {
-  color: #ffffff;
+  color: #fff;
   font-size: 56rpx;
   font-weight: 600;
   line-height: 1;
-  letter-spacing: 2rpx;
 }
-
 .brand-wordmark {
+  margin-bottom: 18rpx;
+  color: $tempo-ink3;
   font-size: 22rpx;
   font-weight: 600;
-  color: $tempo-ink3;
   letter-spacing: 8rpx;
-  margin-bottom: 18rpx;
 }
-
 .brand-title {
+  color: $tempo-ink;
   font-size: 52rpx;
   font-weight: 600;
-  color: $tempo-ink;
   letter-spacing: 4rpx;
   line-height: 1.3;
 }
-
 .brand-slogan {
-  display: block;
-  width: 100%;
   margin-top: 16rpx;
-  font-size: 26rpx;
   color: $tempo-ink2;
-  letter-spacing: 1rpx;
+  font-size: 26rpx;
   line-height: 1.7;
   text-align: center;
-  white-space: normal;
-  word-break: break-all;
 }
-
-.brand-divider {
-  width: 64rpx;
-  height: 1px;
-  margin-top: 48rpx;
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: auto;
+}
+:deep(.wechat-login-button) {
+  margin-top: 88rpx;
+}
+.login-note {
+  margin-top: 20rpx;
+  color: $tempo-ink3;
+  font-size: 22rpx;
+  text-align: center;
+}
+.auth-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32rpx;
+  width: 100%;
+}
+.auth-entry {
+  color: $tempo-ink;
+  font-size: 28rpx;
+  font-weight: 500;
+}
+.auth-entry--register {
+  color: $tempo-ink2;
+  font-weight: 400;
+}
+.auth-divider {
+  width: 1px;
+  height: 28rpx;
   background: $tempo-line2;
 }
-
-/* 操作区 */
-.actions {
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 88rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.login-btn {
-  width: 100%;
-  height: 96rpx;
-  line-height: 96rpx;
-  border: none;
-  border-radius: $tempo-radius-md;
-  background: $tempo-ink;
-  color: #ffffff;
-  font-size: 30rpx;
-  font-weight: 500;
-  letter-spacing: 2rpx;
-}
-
-.login-btn::after {
-  border: none;
-}
-
-.login-btn-hover {
-  background: #000000;
-  opacity: 0.88;
-}
-
-.login-btn[disabled] {
-  background: $tempo-ink;
-  color: #ffffff;
-  opacity: 0.55;
-}
-
-.login-note {
-  margin-top: 28rpx;
-  font-size: 22rpx;
-  color: $tempo-ink3;
-  letter-spacing: 1rpx;
-}
-
-/* H5 提示：弱化视觉，只留一行字 */
-.h5-notice {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding: 40rpx 0;
-  border-radius: $tempo-radius-md;
-  border: 1px solid $tempo-line2;
-  background: rgba(255, 255, 255, 0.6);
-}
-
-.h5-notice-title {
-  font-size: 28rpx;
-  color: $tempo-ink;
-  font-weight: 500;
-}
-
-.h5-notice-desc {
-  margin-top: 12rpx;
-  font-size: 22rpx;
-  color: $tempo-ink3;
-}
-
-/* 底部协议 */
 .footer {
   position: relative;
   display: flex;
   justify-content: center;
 }
-
 .agreement {
-  display: block;
   width: 100%;
-  font-size: 22rpx;
   color: $tempo-ink3;
-  letter-spacing: 1rpx;
+  font-size: 22rpx;
   line-height: 1.7;
   text-align: center;
-  white-space: normal;
-  word-break: break-all;
 }
 </style>

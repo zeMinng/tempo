@@ -1,178 +1,113 @@
 <template>
   <view class="page">
-    <!-- 搜索 -->
-    <view class="search">
-      <view class="search-icon">
-        <view class="search-lens" />
-        <view class="search-handle" />
-      </view>
-      <input
-        v-model="keyword"
-        class="search-input"
-        confirm-type="search"
-        placeholder="搜索事项名称或备注"
-        placeholder-class="search-placeholder"
-      />
+    <view class="context-row">
+      <text class="context-label">查看当前空间的事项</text>
+      <SpaceSwitcher />
     </view>
 
-    <!-- 类型筛选 -->
-    <scroll-view class="filters" scroll-x>
-      <view class="filter-track">
-        <view
-          v-for="item in filters"
-          :key="item.key"
-          class="chip"
-          :class="{ 'chip-active': type === item.key }"
-          @click="type = item.key"
-        >
-          <text class="chip-text" :class="{ 'chip-text-active': type === item.key }">{{ item.label }}</text>
+    <wd-search
+      v-model="keyword"
+      variant="light"
+      hide-cancel
+      placeholder="搜索事项名称或备注"
+      @search="handleSearch"
+    />
+
+    <wd-tabs
+      v-model="activeType"
+      color="#171717"
+      inactive-color="#858480"
+      line-theme="underline"
+      :animated="false"
+    >
+      <wd-tab title="全部" name="all">
+        <view class="tab-content">
+          <wd-empty icon="list" icon-size="44" tip="还没有事项">
+            <template #bottom>
+              <text class="empty-caption">创建第一件事，让重要的日子有迹可循</text>
+              <wd-button class="tab-create" type="primary" round @click="showComingSoon"
+                >新建事项</wd-button
+              >
+            </template>
+          </wd-empty>
         </view>
-      </view>
-    </scroll-view>
-
-    <!-- 列表 / 空态 -->
-    <view class="list-card">
-      <view class="empty">
-        <text class="empty-title">{{ emptyTitle }}</text>
-        <text class="empty-desc">事项接口接入后，这里会按到期时间排序展示</text>
-      </view>
-    </view>
+      </wd-tab>
+      <wd-tab title="周期" name="cycle">
+        <view class="tab-content">
+          <wd-empty icon="clock-circle" icon-size="44" tip="还没有周期事项">
+            <template #bottom
+              ><text class="empty-caption">重复发生的小事，可以集中放在这里</text></template
+            >
+          </wd-empty>
+        </view>
+      </wd-tab>
+      <wd-tab title="到期" name="deadline">
+        <view class="tab-content">
+          <wd-empty icon="calendar-line" icon-size="44" tip="还没有到期事项">
+            <template #bottom
+              ><text class="empty-caption">证件、保单和订阅都可以在这里追踪</text></template
+            >
+          </wd-empty>
+        </view>
+      </wd-tab>
+    </wd-tabs>
+    <wd-toast selector="items" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { useToast } from '@wot-ui/ui'
+import { ref } from 'vue'
 
+import SpaceSwitcher from '@/components/SpaceSwitcher.vue'
 import { useAuthGuard } from '@/composables/use-auth-guard'
 
 useAuthGuard()
-
-const filters = [
-  { key: 'all', label: '全部' },
-  { key: 'cycle', label: '周期' },
-  { key: 'deadline', label: '到期' },
-]
-
 const keyword = ref(''),
-  type = ref('all')
+  activeType = ref('all')
+const toast = useToast('items')
 
-const emptyTitle = computed(() => (keyword.value ? '没有匹配的事项' : '还没有事项'))
+function handleSearch() {
+  if (keyword.value) toast.info('事项搜索功能即将开放')
+}
+
+function showComingSoon() {
+  toast.info('事项创建功能即将开放')
+}
 </script>
 
 <style lang="scss" scoped>
 .page {
   box-sizing: border-box;
+  width: 100%;
+  max-width: 900rpx;
   min-height: 100vh;
-  padding: 32rpx 40rpx calc(48rpx + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  padding: 16rpx 30rpx calc(130rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
-
-/* 搜索框 */
-.search {
+.context-row {
   display: flex;
   align-items: center;
-  height: 84rpx;
-  padding: 0 28rpx;
-  border-radius: $tempo-radius-md;
-  background: $tempo-panel;
-  box-shadow: 0 1px 0 $tempo-line;
+  justify-content: space-between;
+  margin: 0 0 18rpx;
 }
-
-/* 搜索图标：CSS 画的放大镜，避免依赖字体 */
-.search-icon {
-  position: relative;
-  width: 34rpx;
-  height: 34rpx;
-  margin-right: 16rpx;
-  flex-shrink: 0;
-}
-
-.search-lens {
-  width: 24rpx;
-  height: 24rpx;
-  border: 2rpx solid $tempo-ink3;
-  border-radius: 50%;
-}
-
-.search-handle {
-  position: absolute;
-  right: 0;
-  bottom: 2rpx;
-  width: 12rpx;
-  height: 2rpx;
-  background: $tempo-ink3;
-  transform: rotate(45deg);
-}
-
-.search-input {
-  flex: 1;
-  height: 84rpx;
-  font-size: 28rpx;
-  color: $tempo-ink;
-}
-
-.search-placeholder {
+.context-label {
   color: $tempo-ink3;
-  font-size: 26rpx;
+  font-size: 21rpx;
 }
-
-/* 筛选 chips */
-.filters {
-  margin: 28rpx 0 36rpx;
-  white-space: nowrap;
+.tab-content {
+  min-height: 540rpx;
+  padding-top: 24rpx;
 }
-
-.filter-track {
-  display: flex;
-  gap: 16rpx;
-}
-
-.chip {
-  padding: 14rpx 32rpx;
-  border-radius: 999rpx;
-  background: $tempo-panel;
-  box-shadow: 0 0 0 1px $tempo-line;
-}
-
-.chip-active {
-  background: $tempo-ink;
-  box-shadow: none;
-}
-
-.chip-text {
-  font-size: 24rpx;
-  color: $tempo-ink2;
-}
-
-.chip-text-active {
-  color: #ffffff;
-}
-
-/* 列表卡 */
-.list-card {
-  background: $tempo-panel;
-  border-radius: $tempo-radius-lg;
-  box-shadow: $tempo-shadow-card;
-}
-
-.empty {
-  padding: 80rpx 40rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.empty-title {
-  font-size: 28rpx;
-  color: $tempo-ink2;
-  font-weight: 500;
-}
-
-.empty-desc {
-  margin-top: 10rpx;
-  font-size: 24rpx;
+.empty-caption {
+  display: block;
+  margin: 9rpx 24rpx 0;
   color: $tempo-ink3;
-  text-align: center;
-  line-height: 1.6;
+  font-size: 21rpx;
+  line-height: 1.5;
+}
+.tab-create {
+  margin-top: 24rpx;
 }
 </style>

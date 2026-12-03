@@ -14,6 +14,8 @@ public interface AppUserMapper
      */
     AppUser selectUserById(Long userId);
 
+    java.util.List<AppUser> selectUserList(AppUser query);
+
     /**
      * 新增用户（回填主键 userId）
      */

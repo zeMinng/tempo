@@ -9,13 +9,19 @@
     {
       "path": "pages/index/index",
       "style": {
-        "navigationBarTitleText": "首页"
+        "navigationBarTitleText": "今天"
       }
     },
     {
       "path": "pages/items/index",
       "style": {
         "navigationBarTitleText": "事项"
+      }
+    },
+    {
+      "path": "pages/spaces/index",
+      "style": {
+        "navigationBarTitleText": "空间"
       }
     },
     {
@@ -33,6 +39,22 @@
         "backgroundColorTop": "#FFFFFF",
         "backgroundColorBottom": "#F5F5F4"
       }
+    },
+    {
+      "path": "pages/login-method/index",
+      "style": { "navigationBarTitleText": "手机号 / 邮箱登录" }
+    },
+    {
+      "path": "pages/register/index",
+      "style": { "navigationBarTitleText": "注册 Tempo" }
+    },
+    {
+      "path": "pages/password-reset/index",
+      "style": { "navigationBarTitleText": "重置密码" }
+    },
+    {
+      "path": "pages/account-security/index",
+      "style": { "navigationBarTitleText": "账号安全" }
     }
   ],
   "tabBar": {
@@ -43,7 +65,7 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页",
+        "text": "今天",
         "iconPath": "static/tabbar/home.png",
         "selectedIconPath": "static/tabbar/home-active.png"
       },
@@ -52,6 +74,12 @@
         "text": "事项",
         "iconPath": "static/tabbar/items.png",
         "selectedIconPath": "static/tabbar/items-active.png"
+      },
+      {
+        "pagePath": "pages/spaces/index",
+        "text": "空间",
+        "iconPath": "static/tabbar/space.png",
+        "selectedIconPath": "static/tabbar/space-active.png"
       },
       {
         "pagePath": "pages/mine/index",
@@ -64,7 +92,7 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "Tempo · 时序",
-    "navigationBarBackgroundColor": "#F5F5F4",
-    "backgroundColor": "#F5F5F4"
+    "navigationBarBackgroundColor": "#F7F7F7",
+    "backgroundColor": "#F7F7F7"
   }
 }

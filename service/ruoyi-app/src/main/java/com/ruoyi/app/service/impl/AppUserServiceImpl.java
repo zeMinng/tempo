@@ -24,6 +24,12 @@ public class AppUserServiceImpl implements IAppUserService
     }
 
     @Override
+    public java.util.List<AppUser> selectUserList(AppUser query)
+    {
+        return appUserMapper.selectUserList(query);
+    }
+
+    @Override
     public int insertUser(AppUser user)
     {
         return appUserMapper.insertUser(user);

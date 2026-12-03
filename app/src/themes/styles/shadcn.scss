@@ -1,0 +1,110 @@
+@mixin shadcn-theme-vars {
+  /* Primary: shadcn zinc */
+  --wot-primary-1: #fafafaff;
+  --wot-primary-2: #f4f4f5ff;
+  --wot-primary-3: #e4e4e7ff;
+  --wot-primary-4: #d4d4d8ff;
+  --wot-primary-5: #a1a1aaff;
+  --wot-primary-6: #18181bff;
+  --wot-primary-7: #09090bff;
+  --wot-primary-8: #09090bff;
+  --wot-primary-9: #09090bff;
+  --wot-primary-10: #000000ff;
+
+  /* Rounded corners: shadcn-style scale */
+  --wot-radius-zero: 0;
+  --wot-radius-small: 4px;
+  --wot-radius-main: 8px;
+  --wot-radius-large: 12px;
+  --wot-radius-extra-large: 16px;
+  --wot-radius-super-large: 20px;
+  --wot-radius-ultra-large: 24px;
+  --wot-radius-full: 9999px;
+
+  /* Status */
+  --wot-danger-main: #dc2626ff;
+  --wot-danger-hover: #ef4444ff;
+  --wot-danger-clicked: #b91c1cff;
+  --wot-danger-disabled: #fecacaff;
+  --wot-danger-particular: #fee2e2ff;
+  --wot-danger-surface: #fef2f2ff;
+  --wot-success-main: #16a34aff;
+  --wot-success-hover: #22c55eff;
+  --wot-success-clicked: #15803dff;
+  --wot-success-disabled: #bbf7d0ff;
+  --wot-success-particular: #dcfce7ff;
+  --wot-success-surface: #f0fdf4ff;
+  --wot-warning-main: #d97706ff;
+  --wot-warning-hover: #f59e0bff;
+  --wot-warning-clicked: #b45309ff;
+  --wot-warning-disabled: #fde68aff;
+  --wot-warning-particular: #fef3c7ff;
+  --wot-warning-surface: #fffbebff;
+
+  /* Text and icons */
+  --wot-text-main: #09090bff;
+  --wot-text-secondary: #3f3f46ff;
+  --wot-text-auxiliary: #71717aff;
+  --wot-text-disabled: #a1a1aaff;
+  --wot-text-placeholder: #a1a1aaff;
+  --wot-text-white: #ffffffff;
+  --wot-icon-main: #09090bff;
+  --wot-icon-secondary: #52525bff;
+  --wot-icon-auxiliary: #71717aff;
+  --wot-icon-disabled: #a1a1aaff;
+  --wot-icon-placeholder: #a1a1aaff;
+  --wot-icon-white: #ffffffff;
+
+  /* Borders and surfaces */
+  --wot-border-extra-strong: #a1a1aaff;
+  --wot-border-strong: #d4d4d8ff;
+  --wot-border-main: #e4e4e7ff;
+  --wot-border-light: #f4f4f5ff;
+  --wot-border-white: #ffffffff;
+  --wot-border-zero: transparent;
+  --wot-filled-extra-strong: #d4d4d8ff;
+  --wot-filled-strong: #e4e4e7ff;
+  --wot-filled-content: #f4f4f5ff;
+  --wot-filled-bottom: #fafafaff;
+  --wot-filled-oppo: #ffffffff;
+  --wot-filled-zero: transparent;
+
+  /* Divider and feedback */
+  --wot-divider-main: #09090b14;
+  --wot-divider-light: #09090b0a;
+  --wot-divider-strong: #09090b26;
+  --wot-divider-white: #ffffffff;
+  --wot-feedback-hover: #09090b0a;
+  --wot-feedback-active: #09090b14;
+  --wot-feedback-accent: #18181b14;
+  --wot-opacfilled-tooltip-toast-cover: #09090bbf;
+  --wot-opacfilled-main-cover: #09090b8c;
+  --wot-opacfilled-light-cover: #09090b4d;
+
+  /* Picker view mask */
+  --wot-picker-view-mask-start-color: #ffffffd9;
+  --wot-picker-view-mask-end-color: #ffffff33;
+
+  /* Category colors */
+  --wot-classifyapplication-yellow-background: #fffbebff;
+  --wot-classifyapplication-yellow-border: #fde68aff;
+  --wot-classifyapplication-yellow-content: #d97706ff;
+  --wot-classifyapplication-Cyan-background: #ecfeffff;
+  --wot-classifyapplication-Cyan-border: #a5f3fcff;
+  --wot-classifyapplication-Cyan-content: #0891b2ff;
+  --wot-classifyapplication-Purple-background: #faf5ffff;
+  --wot-classifyapplication-Purple-border: #e9d5ffff;
+  --wot-classifyapplication-Purple-content: #9333eaff;
+  --wot-classifyapplication-Grape-background: #fdf4ffff;
+  --wot-classifyapplication-Grape-border: #f5d0feff;
+  --wot-classifyapplication-Grape-content: #a21cafff;
+  --wot-classifyapplication-Pink-background: #fdf2f8ff;
+  --wot-classifyapplication-Pink-border: #fbcfe8ff;
+  --wot-classifyapplication-Pink-content: #db2777ff;
+}
+
+page,
+.wot-theme-shadcn,
+.wot-theme-shadcn .wd-root-portal {
+  @include shadcn-theme-vars();
+}

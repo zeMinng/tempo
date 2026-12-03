@@ -54,8 +54,11 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter
             throws IOException
     {
         String path = request.getServletPath();
-        boolean isWechatLogin = "/auth/wechat-login".equals(path);
-        if (isWechatLogin)
+        boolean isPublicAppAuth = "/auth/wechat-login".equals(path)
+                || "/auth/code/send".equals(path)
+                || "/auth/password-login".equals(path) || "/auth/register".equals(path)
+                || "/auth/password/reset".equals(path);
+        if (isPublicAppAuth)
         {
             return true;
         }

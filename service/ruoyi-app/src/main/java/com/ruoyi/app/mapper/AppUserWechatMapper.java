@@ -15,6 +15,8 @@ public interface AppUserWechatMapper
      */
     AppUserWechat selectByAppidAndOpenid(@Param("appid") String appid, @Param("openid") String openid);
 
+    java.util.List<AppUserWechat> selectByUserId(Long userId);
+
     /**
      * 新增绑定关系（回填主键 id）
      */

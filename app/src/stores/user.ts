@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 
-import { getProfile, wechatLogin } from '@/api/auth'
+import { getProfile, passwordLogin, registerAccount, wechatLogin } from '@/api/auth'
 import type { AuthLoginResp, UserInfo } from '@/types/api'
 import { clearToken, getToken, setToken } from '@/utils/request'
 
@@ -32,6 +32,18 @@ export const useUserStore = defineStore('user', {
     /** 微信登录：uni.login 拿 code → 后端换 token */
     async loginByWechat(code: string) {
       const result = await wechatLogin(code)
+      this.setLoginResult(result)
+      return result
+    },
+
+    async loginByPassword(type: 'EMAIL' | 'PHONE', target: string, password: string) {
+      const result = await passwordLogin(type, target, password)
+      this.setLoginResult(result)
+      return result
+    },
+
+    async registerByCode(type: 'EMAIL' | 'PHONE', target: string, code: string, password: string) {
+      const result = await registerAccount(type, target, code, password)
       this.setLoginResult(result)
       return result
     },
