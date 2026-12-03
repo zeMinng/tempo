@@ -1,70 +1,111 @@
 <template>
   <view class="page">
-    <input
-      v-model="target"
-      class="auth-input"
-      type="text"
-      placeholder="已绑定的手机号或邮箱"
-      maxlength="254"
-    />
-    <view class="code-row">
-      <input
-        v-model="code"
-        class="auth-input code-input"
-        type="text"
-        placeholder="6 位验证码"
-        maxlength="6"
-      />
-      <button class="send-btn" :disabled="sending || countdown > 0" @click="sendCode">
-        {{ countdown ? `${countdown}s` : '获取验证码' }}
-      </button>
+    <wd-form
+      custom-class="form-card"
+      ref="formRef"
+      :model="formModel"
+      :schema="formSchema"
+      error-type="message"
+      size="large"
+      border
+      center
+    >
+      <wd-form-item prop="target" title="账号" required>
+        <wd-input
+          custom-class="auth-input"
+          v-model="formModel.target"
+          placeholder="已绑定的手机号或邮箱"
+          :maxlength="254"
+          clearable
+        />
+      </wd-form-item>
+      <wd-form-item prop="code" title="验证码" required>
+        <wd-input
+          custom-class="auth-input code-input"
+          v-model="formModel.code"
+          placeholder="6 位验证码"
+          :maxlength="6"
+          type="number"
+        >
+          <template #suffix>
+            <wd-button
+              custom-class="send-code-button"
+              size="small"
+              variant="plain"
+              type="info"
+              :disabled="sending || countdown > 0"
+              @click="sendCode"
+            >
+              {{ countdown ? `${countdown}s` : '获取验证码' }}
+            </wd-button>
+          </template>
+        </wd-input>
+      </wd-form-item>
+      <wd-form-item prop="password" title="新密码" required>
+        <wd-input
+          custom-class="auth-input"
+          v-model="formModel.password"
+          placeholder="设置新密码（8–64 个字符）"
+          :maxlength="64"
+          show-password
+        />
+      </wd-form-item>
+      <wd-form-item prop="confirmPassword" title="确认密码" required>
+        <wd-input
+          custom-class="auth-input"
+          v-model="formModel.confirmPassword"
+          placeholder="再次输入新密码"
+          :maxlength="64"
+          show-password
+        />
+      </wd-form-item>
+    </wd-form>
+    <view class="auth-submit-button">
+      <wd-button type="primary" size="large" :loading="loading" @click="reset" block
+        >重置密码</wd-button
+      >
     </view>
-    <input
-      v-model="password"
-      class="auth-input"
-      password
-      placeholder="设置新密码（8–64 个字符）"
-      maxlength="64"
-    />
-    <input
-      v-model="confirmPassword"
-      class="auth-input"
-      password
-      placeholder="再次输入新密码"
-      maxlength="64"
-    />
-    <button class="submit-btn" :disabled="loading" :loading="loading" @click="reset">
-      重置密码
-    </button>
     <wd-toast selector="password-reset" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { useToast } from '@wot-ui/ui'
-import { onUnmounted, ref } from 'vue'
+import { useToast, type FormSchema } from '@wot-ui/ui'
+import { onUnmounted, reactive, ref } from 'vue'
 
 import { resetPassword, sendAuthCode } from '@/api/auth'
 import { resolveIdentityType } from '@/utils/identity'
 
 const toast = useToast('password-reset')
-const target = ref('')
-const code = ref('')
-const password = ref('')
-const confirmPassword = ref('')
+const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
+const formModel = reactive({ target: '', code: '', password: '', confirmPassword: '' })
+const formSchema: FormSchema = {
+  validate(model) {
+    const issues = []
+    if (!String(model.target ?? '').trim())
+      issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
+    if (!String(model.code ?? '').trim()) issues.push({ path: ['code'], message: '请输入验证码' })
+    if (!String(model.password ?? '')) issues.push({ path: ['password'], message: '请输入新密码' })
+    if (!String(model.confirmPassword ?? ''))
+      issues.push({ path: ['confirmPassword'], message: '请再次输入新密码' })
+    else if (model.password !== model.confirmPassword)
+      issues.push({ path: ['confirmPassword'], message: '两次输入的密码不一致' })
+    return issues
+  },
+}
 const loading = ref(false)
 const sending = ref(false)
 const countdown = ref(0)
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function sendCode() {
-  if (!target.value.trim()) {
+  if (!formModel.target.trim()) {
     toast.info('请输入手机号或邮箱')
     return
   }
   sending.value = true
   try {
-    await sendAuthCode(resolveIdentityType(target.value.trim()), target.value.trim())
+    await sendAuthCode(resolveIdentityType(formModel.target.trim()), formModel.target.trim())
     countdown.value = 60
     timer = setInterval(() => {
       if (countdown.value > 0) countdown.value -= 1
@@ -79,21 +120,16 @@ async function sendCode() {
 }
 
 async function reset() {
-  if (!target.value.trim() || !code.value.trim() || !password.value) {
-    toast.info('请填写账号、验证码和新密码')
-    return
-  }
-  if (password.value !== confirmPassword.value) {
-    toast.info('两次输入的密码不一致')
-    return
-  }
+  const validation = await formRef.value?.validate()
+  if (!validation?.valid) return
+
   loading.value = true
   try {
     await resetPassword(
-      resolveIdentityType(target.value.trim()),
-      target.value.trim(),
-      code.value.trim(),
-      password.value,
+      resolveIdentityType(formModel.target.trim()),
+      formModel.target.trim(),
+      formModel.code.trim(),
+      formModel.password,
     )
     toast.success('密码已重置，请登录')
     setTimeout(() => uni.navigateBack(), 500)
@@ -116,55 +152,16 @@ onUnmounted(() => {
   padding: 40rpx 48rpx calc(48rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
-.auth-input {
-  box-sizing: border-box;
-  width: 100%;
-  height: 92rpx;
-  margin-bottom: 16rpx;
-  padding: 0 24rpx;
-  border: 1px solid $tempo-line2;
-  border-radius: $tempo-radius-md;
+
+:deep(.form-card) {
   background: #fff;
-  font-size: 25rpx;
+  border-radius: 8px;
+  overflow: hidden;
 }
-.code-row {
-  display: flex;
-  gap: 12rpx;
+:deep(.auth-input) {
+  padding: 0;
 }
-.code-input {
-  flex: 1;
-  min-width: 0;
-}
-.send-btn {
-  width: 220rpx;
-  height: 92rpx;
-  margin: 0 0 16rpx;
-  padding: 0 8rpx;
-  border: 1px solid $tempo-line2;
-  border-radius: $tempo-radius-md;
-  background: #fff;
-  color: $tempo-ink;
-  font-size: 22rpx;
-  line-height: 90rpx;
-}
-.send-btn::after {
-  border: 0;
-}
-.submit-btn {
-  width: 100%;
-  height: 96rpx;
-  margin-top: 8rpx;
-  border: 0;
-  border-radius: $tempo-radius-md;
-  background: $tempo-ink;
-  color: #fff;
-  font-size: 28rpx;
-  line-height: 96rpx;
-}
-.submit-btn::after {
-  border: 0;
-}
-.submit-btn[disabled] {
-  opacity: 0.55;
+.auth-submit-button {
+  margin-top: 24rpx;
 }
 </style>

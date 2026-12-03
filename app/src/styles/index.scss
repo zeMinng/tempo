@@ -1,0 +1,24 @@
+@use '../uni.scss' as *;
+
+/* ============ 全局初始化 / 基础样式 ============
+ * 只放跨页面复用的 reset 与基础元素样式；
+ * 设计令牌（SCSS 变量）见 uni.scss，组件 CSS 变量主题见 themes/styles/shadcn.scss。
+ */
+
+/* 页面根节点 */
+page {
+  background: $tempo-bg;
+  color: $tempo-ink;
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+
+/* 盒模型统一 */
+view {
+  box-sizing: border-box;
+}
+
+/* 去掉小程序原生 button 的默认边框 */
+button::after {
+  border: none;
+}
