@@ -45,9 +45,10 @@
       <el-table-column label="注册时间" prop="createTime" width="180" align="center">
         <template #default="scope">{{ parseTime(scope.row.createTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="120" align="center" fixed="right">
+      <el-table-column label="操作" width="160" align="center" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="toggleStatus(scope.row)">{{ scope.row.status === '0' ? '停用' : '启用' }}</el-button>
+          <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['app:user:remove']">删除用户</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -57,7 +58,7 @@
 </template>
 
 <script setup lang="ts" name="AppUser">
-import { listAppUser, updateAppUserStatus } from '@/api/app/user'
+import { listAppUser, updateAppUserStatus, deleteAppUser } from '@/api/app/user'
 import type { AppUser, AppUserQuery } from '@/types'
 
 const { proxy } = getCurrentInstance()!
@@ -93,6 +94,15 @@ function toggleStatus(row: AppUser) {
   }).then(() => {
     proxy.$modal.msgSuccess(`${action}成功`)
     getList()
+  }).catch(() => {})
+}
+
+function handleDelete(row: AppUser) {
+  proxy.$modal.confirm(`确认删除 C端用户 ${row.nickname || row.userId}（ID: ${row.userId}）？其登录身份与微信绑定将一并清除，不可恢复。`).then(() => {
+    return deleteAppUser(row.userId)
+  }).then(() => {
+    getList()
+    proxy.$modal.msgSuccess('删除成功')
   }).catch(() => {})
 }
 

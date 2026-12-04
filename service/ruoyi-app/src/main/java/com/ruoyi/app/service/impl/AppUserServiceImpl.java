@@ -2,13 +2,16 @@ package com.ruoyi.app.service.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import com.ruoyi.app.domain.AppUser;
+import org.springframework.transaction.annotation.Transactional;
+import com.ruoyi.app.domain.entity.AppUser;
+import com.ruoyi.app.mapper.AppUserIdentityMapper;
 import com.ruoyi.app.mapper.AppUserMapper;
+import com.ruoyi.app.mapper.AppUserWechatMapper;
 import com.ruoyi.app.service.IAppUserService;
 
 /**
  * C端用户业务实现
- * 
+ *
  * @author tempo
  */
 @Service
@@ -16,6 +19,12 @@ public class AppUserServiceImpl implements IAppUserService
 {
     @Autowired
     private AppUserMapper appUserMapper;
+
+    @Autowired
+    private AppUserIdentityMapper identityMapper;
+
+    @Autowired
+    private AppUserWechatMapper wechatMapper;
 
     @Override
     public AppUser selectUserById(Long userId)
@@ -39,5 +48,14 @@ public class AppUserServiceImpl implements IAppUserService
     public int updateUser(AppUser user)
     {
         return appUserMapper.updateUser(user);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteUserById(Long userId)
+    {
+        wechatMapper.deleteByUserId(userId);
+        identityMapper.deleteByUserId(userId);
+        return appUserMapper.deleteUserById(userId);
     }
 }

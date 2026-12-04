@@ -18,4 +18,8 @@
         insert into tempo_user_identity (user_id, identity_type, identifier, create_time)
         values (#{userId}, #{identityType}, #{identifier}, sysdate())
     </insert>
+
+    <delete id="deleteByUserId" parameterType="Long">
+        delete from tempo_user_identity where user_id = #{userId}
+    </delete>
 </mapper>

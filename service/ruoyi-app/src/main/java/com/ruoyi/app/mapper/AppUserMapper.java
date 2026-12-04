@@ -1,6 +1,6 @@
 package com.ruoyi.app.mapper;
 
-import com.ruoyi.app.domain.AppUser;
+import com.ruoyi.app.domain.entity.AppUser;
 
 /**
  * C端用户数据层
@@ -25,4 +25,9 @@ public interface AppUserMapper
      * 更新用户
      */
     int updateUser(AppUser user);
+
+    /**
+     * 根据用户ID删除用户
+     */
+    int deleteUserById(Long userId);
 }

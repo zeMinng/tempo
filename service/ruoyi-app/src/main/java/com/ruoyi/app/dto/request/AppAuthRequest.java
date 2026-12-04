@@ -1,6 +1,7 @@
-package com.ruoyi.app.domain;
+package com.ruoyi.app.dto.request;
 
-public class AuthCodeBody
+/** Request data used by email and phone authentication endpoints. */
+public class AppAuthRequest
 {
     private String type;
     private String target;

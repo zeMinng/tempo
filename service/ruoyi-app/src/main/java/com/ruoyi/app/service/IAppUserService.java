@@ -1,6 +1,6 @@
 package com.ruoyi.app.service;
 
-import com.ruoyi.app.domain.AppUser;
+import com.ruoyi.app.domain.entity.AppUser;
 
 /**
  * C端用户业务层
@@ -25,4 +25,9 @@ public interface IAppUserService
      * 更新用户
      */
     int updateUser(AppUser user);
+
+    /**
+     * 删除用户（级联清理身份与微信绑定）
+     */
+    int deleteUserById(Long userId);
 }

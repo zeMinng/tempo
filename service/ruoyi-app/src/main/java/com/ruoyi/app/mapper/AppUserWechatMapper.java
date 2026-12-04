@@ -1,7 +1,7 @@
 package com.ruoyi.app.mapper;
 
 import org.apache.ibatis.annotations.Param;
-import com.ruoyi.app.domain.AppUserWechat;
+import com.ruoyi.app.domain.entity.AppUserWechat;
 
 /**
  * C端微信身份绑定数据层
@@ -26,4 +26,9 @@ public interface AppUserWechatMapper
      * 更新 session_key
      */
     int updateSessionKey(AppUserWechat wechat);
+
+    /**
+     * 按用户ID删除微信绑定
+     */
+    int deleteByUserId(Long userId);
 }

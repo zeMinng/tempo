@@ -12,20 +12,23 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import com.ruoyi.app.client.authcode.AuthCodeSender;
+import com.ruoyi.app.service.IAppAuthCodeService;
 import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.exception.ServiceException;
 
 @Service
-public class AppAuthCodeService
+public class AppAuthCodeServiceImpl implements IAppAuthCodeService
 {
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final Pattern PHONE = Pattern.compile("^\\+?[0-9]{7,15}$");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Autowired private RedisCache redisCache;
-    @Autowired private AppAuthCodeSender sender;
+    @Autowired private AuthCodeSender sender;
     @Value("${tempo.auth.code.enabled:true}") private boolean enabled;
 
+    @Override
     public String normalizeType(String type)
     {
         String normalized = type == null ? "" : type.trim().toUpperCase(Locale.ROOT);
@@ -34,6 +37,7 @@ public class AppAuthCodeService
         return normalized;
     }
 
+    @Override
     public String normalizeTarget(String type, String target)
     {
         if (target == null) throw new ServiceException("请输入邮箱或手机号");
@@ -45,6 +49,7 @@ public class AppAuthCodeService
         return normalized;
     }
 
+    @Override
     public void send(String type, String target)
     {
         if (!enabled) throw new ServiceException("验证码功能暂未开放");
@@ -65,6 +70,7 @@ public class AppAuthCodeService
         }
     }
 
+    @Override
     public void verify(String type, String target, String code)
     {
         if (code == null || !code.matches("[0-9]{6}")) throw new ServiceException("验证码错误或已过期");

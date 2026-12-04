@@ -36,9 +36,10 @@ tempo/
 ├── admin/                # 运营后台（若依 Vue3 TS，标准骨架）
 │   └── src/{api,views,router,store,layout,components,plugins,utils}
 ├── service/              # 后端（若依 3.9.2，Maven 多模块）
-│   ├── ruoyi-admin/      # 启动入口、controller、resources（application.yml / druid / mybatis / logback）
+│   ├── ruoyi-admin/      # 启动入口、若依后台控制器、resources（application.yml / druid / mybatis / logback）
 │   ├── ruoyi-framework/  # 安全/拦截器/切面/多数据源/全局异常等
 │   ├── ruoyi-system/     # 系统管理业务（用户/角色/菜单/字典等）
+│   ├── ruoyi-app/        # C 端业务与接口（账号、微信登录等）
 │   ├── ruoyi-quartz/     # 定时任务
 │   ├── ruoyi-generator/  # 代码生成
 │   ├── ruoyi-common/     # 通用工具、注解、常量、异常

@@ -41,4 +41,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where id = #{id}
     </update>
 
+    <delete id="deleteByUserId" parameterType="Long">
+        delete from tempo_user_wechat where user_id = #{userId}
+    </delete>
+
 </mapper>

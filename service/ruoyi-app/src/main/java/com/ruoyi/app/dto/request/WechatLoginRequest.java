@@ -1,11 +1,11 @@
-package com.ruoyi.app.domain;
+package com.ruoyi.app.dto.request;
 
 /**
  * 微信登录请求体
  * 
  * @author tempo
  */
-public class WechatLoginBody
+public class WechatLoginRequest
 {
     /** 小程序 uni.login 获取的 code */
     private String code;

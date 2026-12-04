@@ -1,4 +1,4 @@
-package com.ruoyi.app.service.impl;
+package com.ruoyi.app.client.authcode;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -15,7 +15,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.ruoyi.common.exception.ServiceException;
 
 @Component
-public class ConfiguredAuthCodeSender implements AppAuthCodeSender
+public class ConfiguredAuthCodeSender implements AuthCodeSender
 {
     @Autowired(required = false) private JavaMailSender mailSender;
     @Autowired private ObjectMapper objectMapper;

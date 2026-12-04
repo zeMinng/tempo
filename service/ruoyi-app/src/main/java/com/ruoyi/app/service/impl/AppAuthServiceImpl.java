@@ -9,14 +9,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.ruoyi.app.client.WechatApiClient;
 import com.ruoyi.app.client.WechatSession;
-import com.ruoyi.app.domain.AppUser;
-import com.ruoyi.app.domain.AppUserWechat;
-import com.ruoyi.app.domain.AppUserIdentity;
-import com.ruoyi.app.domain.vo.AppIdentityVo;
-import com.ruoyi.app.domain.vo.LoginResultVo;
+import com.ruoyi.app.domain.entity.AppUser;
+import com.ruoyi.app.domain.entity.AppUserWechat;
+import com.ruoyi.app.domain.entity.AppUserIdentity;
+import com.ruoyi.app.dto.response.AppIdentityVo;
+import com.ruoyi.app.dto.response.LoginResultVo;
 import com.ruoyi.app.mapper.AppUserWechatMapper;
 import com.ruoyi.app.mapper.AppUserIdentityMapper;
 import com.ruoyi.app.service.IAppAuthService;
+import com.ruoyi.app.service.IAppAuthCodeService;
 import com.ruoyi.app.service.IAppUserService;
 import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.exception.ServiceException;
@@ -43,7 +44,7 @@ public class AppAuthServiceImpl implements IAppAuthService
     private AppUserIdentityMapper appUserIdentityMapper;
 
     @Autowired
-    private AppAuthCodeService authCodeService;
+    private IAppAuthCodeService authCodeService;
 
     @Autowired
     private IAppUserService appUserService;

@@ -1,4 +1,4 @@
-package com.ruoyi.app.domain;
+package com.ruoyi.app.domain.entity;
 
 public class AppUserIdentity
 {

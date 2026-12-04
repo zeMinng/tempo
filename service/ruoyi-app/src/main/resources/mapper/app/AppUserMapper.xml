@@ -67,4 +67,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where user_id = #{userId}
     </update>
 
+    <delete id="deleteUserById" parameterType="Long">
+        delete from tempo_user where user_id = #{userId}
+    </delete>
+
 </mapper>

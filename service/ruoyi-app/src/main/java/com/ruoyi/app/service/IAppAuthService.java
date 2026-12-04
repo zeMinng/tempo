@@ -1,7 +1,7 @@
 package com.ruoyi.app.service;
 
-import com.ruoyi.app.domain.vo.LoginResultVo;
-import com.ruoyi.app.domain.vo.AppIdentityVo;
+import com.ruoyi.app.dto.response.LoginResultVo;
+import com.ruoyi.app.dto.response.AppIdentityVo;
 import java.util.List;
 
 /**
