@@ -10,128 +10,128 @@
         inactive-color="#9a9a97"
         line-theme="underline"
       >
-      <wd-tab title="绑定手机/邮箱" name="bind">
-        <view class="panel">
-          <text class="panel-desc">绑定新的手机号或邮箱，用于登录与找回账号</text>
-          <wd-form
-            custom-class="form-card"
-            ref="bindFormRef"
-            :model="bindModel"
-            :schema="bindSchema"
-            error-type="message"
-            size="large"
-            border
-            center
-          >
-            <wd-form-item prop="target" title="账号" required>
-              <wd-input
-                custom-class="auth-input"
-                v-model="bindModel.target"
-                placeholder="手机号或邮箱"
-                :maxlength="254"
-                clearable
-              />
-            </wd-form-item>
-            <wd-form-item prop="code" title="验证码" required>
-              <wd-input
-                custom-class="auth-input"
-                v-model="bindModel.code"
-                placeholder="6 位验证码"
-                :maxlength="6"
-                type="number"
-              >
-                <template #suffix>
-                  <wd-button
-                    size="small"
-                    variant="plain"
-                    type="info"
-                    :disabled="bindSending || bindSec > 0"
-                    @click="sendBindCode"
-                  >
-                    {{ bindSec > 0 ? `${bindSec}s` : '获取验证码' }}
-                  </wd-button>
-                </template>
-              </wd-input>
-            </wd-form-item>
-          </wd-form>
-          <view class="panel-action">
-            <wd-button type="primary" size="large" block :loading="binding" @click="bind">
-              验证并绑定
-            </wd-button>
+        <wd-tab title="绑定手机/邮箱" name="bind">
+          <view class="panel">
+            <text class="panel-desc">绑定新的手机号或邮箱，用于登录与找回账号</text>
+            <wd-form
+              custom-class="form-card"
+              ref="bindFormRef"
+              :model="bindModel"
+              :schema="bindSchema"
+              error-type="message"
+              size="large"
+              border
+              center
+            >
+              <wd-form-item prop="target" title="账号" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="bindModel.target"
+                  placeholder="手机号或邮箱"
+                  :maxlength="254"
+                  clearable
+                />
+              </wd-form-item>
+              <wd-form-item prop="code" title="验证码" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="bindModel.code"
+                  placeholder="6 位验证码"
+                  :maxlength="6"
+                  type="number"
+                >
+                  <template #suffix>
+                    <wd-button
+                      size="small"
+                      variant="plain"
+                      type="info"
+                      :disabled="bindSending || bindSec > 0"
+                      @click="sendBindCode"
+                    >
+                      {{ bindSec > 0 ? `${bindSec}s` : '获取验证码' }}
+                    </wd-button>
+                  </template>
+                </wd-input>
+              </wd-form-item>
+            </wd-form>
+            <view class="panel-action">
+              <wd-button type="primary" size="large" block :loading="binding" @click="bind">
+                验证并绑定
+              </wd-button>
+            </view>
           </view>
-        </view>
-      </wd-tab>
+        </wd-tab>
 
-      <wd-tab title="设置登录密码" name="password">
-        <view class="panel">
-          <text class="panel-desc">为当前账号设置独立密码，便于账号密码登录</text>
-          <wd-form
-            custom-class="form-card"
-            ref="pwdFormRef"
-            :model="passwordModel"
-            :schema="pwdSchema"
-            error-type="message"
-            size="large"
-            border
-            center
-          >
-            <wd-form-item prop="target" title="账号" required>
-              <wd-input
-                custom-class="auth-input"
-                v-model="passwordModel.target"
-                placeholder="手机号或邮箱"
-                :maxlength="254"
-                clearable
-              />
-            </wd-form-item>
-            <wd-form-item prop="code" title="验证码" required>
-              <wd-input
-                custom-class="auth-input"
-                v-model="passwordModel.code"
-                placeholder="6 位验证码"
-                :maxlength="6"
-                type="number"
-              >
-                <template #suffix>
-                  <wd-button
-                    size="small"
-                    variant="plain"
-                    type="info"
-                    :disabled="pwdSending || pwdSec > 0"
-                    @click="sendPasswordCode"
-                  >
-                    {{ pwdSec > 0 ? `${pwdSec}s` : '获取验证码' }}
-                  </wd-button>
-                </template>
-              </wd-input>
-            </wd-form-item>
-            <wd-form-item prop="password" title="新密码" required>
-              <wd-input
-                custom-class="auth-input"
-                v-model="passwordModel.password"
-                placeholder="8–64 个字符"
-                :maxlength="64"
-                show-password
-              />
-            </wd-form-item>
-            <wd-form-item prop="confirmPassword" title="确认密码" required>
-              <wd-input
-                custom-class="auth-input"
-                v-model="passwordModel.confirmPassword"
-                placeholder="再次输入密码"
-                :maxlength="64"
-                show-password
-              />
-            </wd-form-item>
-          </wd-form>
-          <view class="panel-action">
-            <wd-button type="primary" size="large" block :loading="savingPassword" @click="savePassword">
-              验证并设置密码
-            </wd-button>
+        <wd-tab title="设置登录密码" name="password">
+          <view class="panel">
+            <text class="panel-desc">为当前账号设置独立密码，便于账号密码登录</text>
+            <wd-form
+              custom-class="form-card"
+              ref="pwdFormRef"
+              :model="passwordModel"
+              :schema="pwdSchema"
+              error-type="message"
+              size="large"
+              border
+              center
+            >
+              <wd-form-item prop="target" title="账号" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="passwordModel.target"
+                  placeholder="手机号或邮箱"
+                  :maxlength="254"
+                  clearable
+                />
+              </wd-form-item>
+              <wd-form-item prop="code" title="验证码" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="passwordModel.code"
+                  placeholder="6 位验证码"
+                  :maxlength="6"
+                  type="number"
+                >
+                  <template #suffix>
+                    <wd-button
+                      size="small"
+                      variant="plain"
+                      type="info"
+                      :disabled="pwdSending || pwdSec > 0"
+                      @click="sendPasswordCode"
+                    >
+                      {{ pwdSec > 0 ? `${pwdSec}s` : '获取验证码' }}
+                    </wd-button>
+                  </template>
+                </wd-input>
+              </wd-form-item>
+              <wd-form-item prop="password" title="新密码" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="passwordModel.password"
+                  placeholder="8–64 个字符"
+                  :maxlength="64"
+                  show-password
+                />
+              </wd-form-item>
+              <wd-form-item prop="confirmPassword" title="确认密码" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="passwordModel.confirmPassword"
+                  placeholder="再次输入密码"
+                  :maxlength="64"
+                  show-password
+                />
+              </wd-form-item>
+            </wd-form>
+            <view class="panel-action">
+              <wd-button type="primary" size="large" block :loading="savingPassword" @click="savePassword">
+                验证并设置密码
+              </wd-button>
+            </view>
           </view>
-        </view>
-      </wd-tab>
-    </wd-tabs>
+        </wd-tab>
+      </wd-tabs>
     </view>
 
     <text class="footnote">绑定后，微信、手机号和邮箱都会登录到当前账号。</text>

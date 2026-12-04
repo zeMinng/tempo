@@ -19,6 +19,12 @@
       }
     },
     {
+      "path": "pages/item/detail",
+      "style": {
+        "navigationBarTitleText": "事项详情"
+      }
+    },
+    {
       "path": "pages/spaces/index",
       "style": {
         "navigationBarTitleText": "空间"
