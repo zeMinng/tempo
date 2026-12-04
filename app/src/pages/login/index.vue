@@ -4,7 +4,7 @@
     <view class="content">
       <view class="hero">
         <view class="brand">
-          <view class="brand-mark"><text class="brand-mark-text">时</text></view>
+          <view class="brand-mark" @click="handleBrandClick"><text class="brand-mark-text">时</text></view>
           <text class="brand-wordmark">TEMPO</text>
           <text class="brand-title">{{ config.appName }}</text>
           <text class="brand-slogan">{{ slogan }}</text>
@@ -98,136 +98,156 @@ async function handleWechatLogin() {
     loading.value = false
   }
 }
+
+function handleBrandClick() {
+  uni.reLaunch({ url: '/pages/index/index' })
+}
 </script>
 
 <style lang="scss" scoped>
 .login-page {
   position: relative;
-  box-sizing: border-box;
-  min-height: 100vh;
+  height: 100%;
   display: flex;
   flex-direction: column;
   padding: 0 72rpx calc(56rpx + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #fff 0%, $tempo-bg 78%);
   overflow: hidden;
-}
-.bg-glow {
-  position: absolute;
-  top: -320rpx;
-  left: 50%;
-  width: 900rpx;
-  height: 900rpx;
-  margin-left: -450rpx;
-  pointer-events: none;
-  background: radial-gradient(circle, rgba(23, 23, 23, 0.05) 0%, rgba(23, 23, 23, 0) 62%);
-}
-.content {
-  position: relative;
-  box-sizing: border-box;
-  width: 100%;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  padding-bottom: 48rpx;
-}
-.hero {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.brand-mark {
-  width: 112rpx;
-  height: 112rpx;
-  margin-bottom: 40rpx;
-  border-radius: 28rpx;
-  background: $tempo-ink;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 12px 32px rgba(23, 23, 23, 0.16);
-}
-.brand-mark-text {
-  color: #fff;
-  font-size: 56rpx;
-  font-weight: 600;
-  line-height: 1;
-}
-.brand-wordmark {
-  margin-bottom: 18rpx;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  font-weight: 600;
-  letter-spacing: 8rpx;
-}
-.brand-title {
-  color: $tempo-ink;
-  font-size: 52rpx;
-  font-weight: 600;
-  letter-spacing: 4rpx;
-  line-height: 1.3;
-}
-.brand-slogan {
-  margin-top: 16rpx;
-  color: $tempo-ink2;
-  font-size: 26rpx;
-  line-height: 1.7;
-  text-align: center;
-}
-.actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  margin-top: auto;
-}
-:deep(.wechat-login-button) {
-  margin-top: 88rpx;
-}
-.login-note {
-  margin-top: 20rpx;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  text-align: center;
-}
-.auth-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 32rpx;
-  width: 100%;
-}
-.auth-entry {
-  color: $tempo-ink;
-  font-size: 28rpx;
-  font-weight: 500;
-}
-.auth-entry--register {
-  color: $tempo-ink2;
-  font-weight: 400;
-}
-.auth-divider {
-  width: 1px;
-  height: 28rpx;
-  background: $tempo-line2;
-}
-.footer {
-  position: relative;
-  display: flex;
-  justify-content: center;
-}
-.agreement {
-  width: 100%;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.7;
-  text-align: center;
+
+  .bg-glow {
+    position: absolute;
+    top: -320rpx;
+    left: 50%;
+    width: 900rpx;
+    height: 900rpx;
+    margin-left: -450rpx;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(23, 23, 23, 0.05) 0%, rgba(23, 23, 23, 0) 62%);
+  }
+
+  .content {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding-bottom: 48rpx;
+
+    .hero {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+
+      .brand {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+
+        .brand-mark {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 112rpx;
+          height: 112rpx;
+          margin-bottom: 40rpx;
+          border-radius: 28rpx;
+          background: $tempo-ink;
+          box-shadow: 0 12px 32px rgba(23, 23, 23, 0.16);
+
+          .brand-mark-text {
+            color: #fff;
+            font-size: 56rpx;
+            font-weight: 600;
+            line-height: 1;
+          }
+        }
+
+        .brand-wordmark {
+          margin-bottom: 18rpx;
+          color: $tempo-ink3;
+          font-size: 22rpx;
+          font-weight: 600;
+          letter-spacing: 8rpx;
+        }
+
+        .brand-title {
+          color: $tempo-ink;
+          font-size: 52rpx;
+          font-weight: 600;
+          letter-spacing: 4rpx;
+          line-height: 1.3;
+        }
+
+        .brand-slogan {
+          margin-top: 16rpx;
+          color: $tempo-ink2;
+          font-size: 26rpx;
+          line-height: 1.7;
+          text-align: center;
+        }
+      }
+
+      :deep(.wechat-login-button) {
+        margin-top: 88rpx;
+      }
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      margin-top: auto;
+
+      .auth-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 32rpx;
+        width: 100%;
+
+        .auth-entry {
+          color: $tempo-ink;
+          font-size: 28rpx;
+          font-weight: 500;
+
+          &--register {
+            color: $tempo-ink2;
+            font-weight: 400;
+          }
+        }
+
+        .auth-divider {
+          width: 1px;
+          height: 28rpx;
+          background: $tempo-line2;
+        }
+      }
+
+      .login-note {
+        margin-top: 20rpx;
+        color: $tempo-ink3;
+        font-size: 22rpx;
+        text-align: center;
+      }
+    }
+  }
+
+  .footer {
+    position: relative;
+    display: flex;
+    justify-content: center;
+
+    .agreement {
+      width: 100%;
+      color: $tempo-ink3;
+      font-size: 22rpx;
+      line-height: 1.7;
+      text-align: center;
+    }
+  }
 }
 </style>

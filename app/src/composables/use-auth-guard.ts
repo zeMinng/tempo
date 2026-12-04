@@ -11,7 +11,7 @@ export function useAuthGuard() {
 
   onShow(() => {
     if (!userStore.isLoggedIn) {
-      uni.reLaunch({ url: '/pages/login/index' })
+      // uni.reLaunch({ url: '/pages/login/index' })
     }
   })
 }

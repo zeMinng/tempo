@@ -13,33 +13,12 @@
       </view>
     </view>
 
-    <view class="group">
-      <wd-cell-group size="large">
-        <wd-cell
-          v-for="(item, index) in identityRows"
-          :key="item.type"
-          :border="index > 0"
-          :title="item.label"
-          :value="item.value"
-          is-link
-          to="/pages/account-security/index"
-        />
-        <wd-cell
-          v-if="!identityRows.length"
-          title="登录方式"
-          :value="loading ? '' : '暂无'"
-          is-link
-          to="/pages/account-security/index"
-        />
-      </wd-cell-group>
+    <view class="block">
+      <ListCell :items="identityItems" />
     </view>
 
-    <view class="group">
-      <wd-cell-group size="large">
-        <wd-cell title="通知偏好" is-link clickable @click="showComingSoon('通知偏好')" />
-        <wd-cell border title="外观设置" is-link clickable @click="showComingSoon('外观设置')" />
-        <wd-cell border title="关于 Tempo" is-link clickable @click="showComingSoon('关于 Tempo')" />
-      </wd-cell-group>
+    <view class="block">
+      <ListCell :items="preferenceItems" @select="onPreferenceSelect" />
     </view>
 
     <view class="logout-wrap">
@@ -57,6 +36,7 @@
 import { useToast } from '@wot-ui/ui'
 import { computed, onMounted, ref } from 'vue'
 
+import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import { type AppIdentity, getIdentities, logout } from '@/api/auth'
 import { useAuthGuard } from '@/composables/use-auth-guard'
 import { config } from '@/config'
@@ -98,8 +78,43 @@ const identityRows = computed(() => {
   }))
 })
 
+const identityItems = computed<ListCellItem[]>(() => {
+  if (identityRows.value.length) {
+    return identityRows.value.map((row) => ({
+      key: row.type,
+      title: row.label,
+      value: row.value,
+      link: true,
+      to: '/pages/account-security/index',
+    }))
+  }
+  return [
+    {
+      key: 'empty',
+      title: '登录方式',
+      value: loading.value ? '' : '暂无',
+      link: true,
+      to: '/pages/account-security/index',
+    },
+  ]
+})
+
+const preferenceItems: ListCellItem[] = [
+  { key: 'notify', title: '通知偏好', link: true },
+  { key: 'theme', title: '外观设置', link: true },
+  { key: 'about', title: '关于 Tempo', to: '/pages/about/index' },
+]
+
 function showComingSoon(name: string) {
   toast.info(`${name}功能即将开放`)
+}
+
+function onPreferenceSelect(item: ListCellItem) {
+  if (item.key === 'notify') {
+    showComingSoon('通知偏好')
+  } else if (item.key === 'theme') {
+    showComingSoon('外观设置')
+  }
 }
 
 async function loadIdentities() {
@@ -138,81 +153,80 @@ onMounted(loadIdentities)
 
 <style lang="scss" scoped>
 .page {
-  box-sizing: border-box;
   width: 100%;
-  max-width: 900rpx;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
-  background: $tempo-bg;
-}
+  height: 100%;
+  padding: 32rpx;
 
-.profile {
-  display: flex;
-  align-items: center;
-  padding: 40rpx 32rpx;
-  border-radius: 8px;
-  background: $tempo-panel;
-}
-.avatar-wrap {
-  flex-shrink: 0;
-  width: 96rpx;
-  height: 96rpx;
-  overflow: hidden;
-  border-radius: 24rpx;
-}
-.brand-mark {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 96rpx;
-  height: 96rpx;
-  border-radius: 24rpx;
-  background: $tempo-ink;
-}
-.brand-mark-text {
-  color: #fff;
-  font-size: 46rpx;
-  font-weight: 600;
-  line-height: 1;
-}
-.profile-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  margin-left: 24rpx;
-}
-.profile-name {
-  color: $tempo-ink;
-  font-size: 36rpx;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.profile-caption {
-  margin-top: 6rpx;
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  line-height: 1.6;
-}
+  .profile {
+    display: flex;
+    align-items: center;
+    padding: 40rpx 32rpx;
+    border-radius: 8px;
+    background: $tempo-panel;
 
-.group {
-  margin-top: 32rpx;
-  overflow: hidden;
-  border-radius: 8px;
-  background: $tempo-panel;
-}
+    .avatar-wrap {
+      flex-shrink: 0;
+      width: 96rpx;
+      height: 96rpx;
+      overflow: hidden;
+      border-radius: 24rpx;
+    }
 
-.logout-wrap {
-  margin-top: 32rpx;
-}
+    .brand-mark {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      width: 96rpx;
+      height: 96rpx;
+      border-radius: 24rpx;
+      background: $tempo-ink;
 
-.footnote {
-  display: block;
-  margin-top: 48rpx;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.7;
-  text-align: center;
+      .brand-mark-text {
+        color: #fff;
+        font-size: 46rpx;
+        font-weight: 600;
+        line-height: 1;
+      }
+    }
+
+    .profile-copy {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      margin-left: 24rpx;
+
+      .profile-name {
+        color: $tempo-ink;
+        font-size: 36rpx;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+
+      .profile-caption {
+        margin-top: 6rpx;
+        color: $tempo-ink3;
+        font-size: 24rpx;
+        line-height: 1.6;
+      }
+    }
+  }
+
+  .block {
+    margin-top: 32rpx;
+  }
+
+  .logout-wrap {
+    margin-top: 32rpx;
+  }
+
+  .footnote {
+    display: block;
+    margin-top: 48rpx;
+    color: $tempo-ink3;
+    font-size: 24rpx;
+    line-height: 1.7;
+    text-align: center;
+  }
 }
 </style>

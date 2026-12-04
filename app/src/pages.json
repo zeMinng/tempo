@@ -55,6 +55,14 @@
     {
       "path": "pages/account-security/index",
       "style": { "navigationBarTitleText": "账号安全" }
+    },
+    {
+      "path": "pages/about/index",
+      "style": { "navigationBarTitleText": "关于 Tempo" }
+    },
+    {
+      "path": "pages/agreement/index",
+      "style": { "navigationBarTitleText": "用户协议" }
     }
   ],
   "tabBar": {
