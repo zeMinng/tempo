@@ -34,6 +34,12 @@ const props = defineProps<{
   ticks?: boolean
   /** 紧凑模式只保留弧线，不显示中心文字 */
   compact?: boolean
+  /** 覆盖环心文字，频次与累计型用来显示配额 */
+  label?: string
+  /** 覆盖环心单位 */
+  unitText?: string
+  /** 覆盖弧长比例（0–1），频次与累计型按完成度而非剩余天数 */
+  ratio?: number
 }>()
 
 const diameter = computed(() => props.size ?? 180)
@@ -46,10 +52,10 @@ const overdue = computed(() => (props.daysLeft ?? 0) < 0)
 const ringStyle = computed(() => {
   const total = props.totalDays ?? 0
   const left = props.daysLeft ?? 0
-  const ratio = total > 0 ? Math.max(0, Math.min(left, total)) / total : 0
+  const ratio = props.ratio ?? (total > 0 ? Math.max(0, Math.min(left, total)) / total : 0)
   return {
     '--ring-color': overdue.value ? '#e5483b' : '#171717',
-    '--ring-deg': `${Math.round(ratio * 360)}deg`,
+    '--ring-deg': `${Math.round(Math.max(0, Math.min(1, ratio)) * 360)}deg`,
     height: `${diameter.value}rpx`,
     width: `${diameter.value}rpx`,
   }
@@ -66,6 +72,9 @@ const valueStyle = computed(() => ({
 const unitStyle = computed(() => ({ fontSize: `${Math.round(diameter.value * 0.12)}rpx` }))
 
 const value = computed(() => {
+  if (props.label !== undefined) {
+    return props.label
+  }
   if (props.paused) {
     return '暂停'
   }
@@ -80,6 +89,9 @@ const value = computed(() => {
 })
 
 const unit = computed(() => {
+  if (props.unitText !== undefined) {
+    return props.unitText
+  }
   if (props.paused || props.daysLeft === 0) {
     return ''
   }

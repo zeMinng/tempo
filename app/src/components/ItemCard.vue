@@ -2,16 +2,20 @@
   <view class="item" @click="emit('open', item)">
     <view class="lead">
       <ProgressRing
-        v-if="item.type !== 'deadline'"
+        v-if="ringVisible"
         :compact="true"
-        :days-left="item.daysLeft"
+        :days-left="item.daysLeft ?? 0"
         :paused="item.paused"
+        :ratio="ringRatio(item)"
         :size="60"
         :total-days="item.totalDays"
       />
-      <view v-else class="date">
+      <view v-else-if="item.type === 'once'" class="date">
         <text class="date-day">{{ due.day }}</text>
         <text class="date-month">{{ due.month }}</text>
+      </view>
+      <view v-else class="date">
+        <text class="date-day">·</text>
       </view>
     </view>
 
@@ -34,6 +38,7 @@
 import { computed } from 'vue'
 
 import type { TempoItem } from '@/types/item'
+import { dueParts, ringRatio, metaText as toMetaText } from '@/utils/item-display'
 
 import ProgressRing from './ProgressRing.vue'
 
@@ -50,26 +55,21 @@ const emit = defineEmits<{
 const overdue = computed(() => (props.item.daysLeft ?? 0) < 0)
 const canOperate = computed(() => props.item.stateLabel !== '已完成')
 
+/** 环只给有进度的三类，提醒给占位点、一次性给日期块 */
+const ringVisible = computed(
+  () =>
+    props.item.type === 'cycle' || props.item.type === 'frequency' || props.item.type === 'total',
+)
+
 /** 「今天」不用重复标注——列表本身就在今天 tab 里，只留逾期/已完成这类需要强调的状态 */
 const showState = computed(() => props.item.stateLabel !== '今天')
 
-const due = computed(() => {
-  const matched = (props.item.nextDue ?? '').match(/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})/)
-  const month = matched?.groups?.month
-  return {
-    day: matched?.groups?.day ?? '--',
-    month: month ? `${Number(month)}月` : '--',
-  }
-})
+const due = computed(() => dueParts(props.item))
 
-/** 一行说清节奏：周期 + 分类，固定到期则给截止日 */
+/** 一行说清节奏，具体口径交给 utils 统一 */
 const metaText = computed(() => {
-  const { item } = props
-  if (item.type === 'deadline') {
-    return item.nextDue ? `截止 ${item.nextDue}` : '单次'
-  }
-  const [cycle] = (item.cycle ?? item.cycleLabel).split('（')
-  return [cycle, item.tags ?? item.category].filter(Boolean).join(' · ')
+  const parts = [toMetaText(props.item), props.item.tags ?? props.item.category]
+  return parts.filter(Boolean).join(' · ')
 })
 </script>
 

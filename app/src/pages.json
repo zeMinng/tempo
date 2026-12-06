@@ -25,6 +25,12 @@
       }
     },
     {
+      "path": "pages/calendar/index",
+      "style": {
+        "navigationBarTitleText": "日历"
+      }
+    },
+    {
       "path": "pages/spaces/index",
       "style": {
         "navigationBarTitleText": "空间"

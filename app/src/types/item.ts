@@ -1,29 +1,89 @@
-/** 事项在「今天」等看板上的展示数据，接口未接入前由页面静态提供 */
+/**
+ * 事项类型：按进度模型分，见 docs/事项模型与今天页构想.md 第 2 节
+ * cycle 周期性 / frequency 频次性 / total 累计型 / remind 提醒 / once 一次性
+ */
+export type ItemType = 'cycle' | 'frequency' | 'total' | 'remind' | 'once'
+
+/** 自定义字段：定义级（事项属性）与执行级（每次记录）共用同一形状 */
+export interface ItemField {
+  label: string
+  value: string
+  /** 数字字段的单位，如 km、分钟 */
+  unit?: string
+}
+
+/** 一轮频次额度 */
+export interface ItemQuota {
+  done: number
+  target: number
+  /** 本轮周期口径，如「本周」「今天」 */
+  period: string
+  /** 本轮结束日，用于展示剩余天数 */
+  resetAt?: string
+}
+
+/** 累计型进度 */
+export interface ItemProgress {
+  value: number
+  target: number
+  unit: string
+}
+
 export interface TempoItem {
   id: string
   title: string
-  /** 状态文字，如「今天」「逾期 5 天」「已完成」；颜色只做辅助 */
+  type: ItemType
+  /** 状态文字，如「逾期 5 天」「今天」；颜色只做辅助 */
   stateLabel: string
-  /** 列表摘要，如「每 7 天」「09:12」 */
+  /** 列表摘要，如「每 7 天」「1/3 次」「62/100 km」 */
   cycleLabel: string
-  /** 事项类型，固定到期类不展示进度环 */
-  type?: 'cycle' | 'deadline'
-  /** 周期规则全文，如「每 7 天（间隔天数）」 */
+  /** 周期规则全文，如「每 7 天」 */
   cycle?: string
   firstDate?: string
   lastDone?: string
   nextDue?: string
   remind?: string
+  /** 两级类别，如「生活 › 家居」 */
   category?: string
   tags?: string
+  /** 载体：这辆电动车、这盆绿萝 */
+  carrier?: string
   note?: string
   /** 本轮起点与终点，对应进度环的区间 */
   periodStart?: string
   periodEnd?: string
   /** 本轮剩余天数，负数表示逾期 */
   daysLeft?: number
+  /** 今天完成的时间（HH:mm），有值即归入「今天已完成」 */
+  doneAt?: string
   /** 本轮总天数，用于换算环的角度 */
   totalDays?: number
   paused?: boolean
   createdAt?: string
+  /** 频次型的本轮额度 */
+  quota?: ItemQuota
+  /** 累计型的目标进度 */
+  progress?: ItemProgress
+  /** 定义级字段 */
+  fields?: ItemField[]
+  /** 上次执行记录：执行级字段 + 发生时间 */
+  lastLog?: { at: string; fields: ItemField[] }
+}
+
+/**
+ * 日历回看的一条记录：写入时的快照，事项后来改名、改类别或被删都不影响它
+ */
+export interface TempoRecord {
+  id: string
+  /** YYYY-MM-DD，归到发生的自然日 */
+  date: string
+  /** HH:mm */
+  time: string
+  title: string
+  type: ItemType
+  category?: string
+  /** 已完成记 done，跳过记 skipped */
+  status: 'done' | 'skipped'
+  /** 当次执行字段 */
+  fields?: ItemField[]
 }
