@@ -1,107 +1,137 @@
 <template>
   <view class="page">
     <text class="section">已绑定方式</text>
-    <view class="group">
-      <wd-cell-group size="large">
-        <wd-cell
-          title="微信"
-          :value="wechat?.bound ? '已绑定' : '未绑定'"
-          :is-link="!wechat?.bound"
-          @click="handleWechat"
-        />
-        <wd-cell border title="手机号" :value="phoneValue" />
-        <wd-cell border title="邮箱" :value="emailValue" />
-      </wd-cell-group>
-    </view>
+    <ListCell :items="identityItems" @select="onIdentitySelect" />
 
-    <text class="section">绑定新方式</text>
-    <wd-form custom-class="group" :model="bindModel" size="large" border center>
-      <wd-form-item title="账号" required>
-        <wd-input
-          v-model="bindModel.target"
-          placeholder="手机号或邮箱"
-          :maxlength="254"
-          clearable
-        />
-      </wd-form-item>
-      <wd-form-item title="验证码" required>
-        <wd-input
-          v-model="bindModel.code"
-          placeholder="6 位验证码"
-          :maxlength="6"
-          type="number"
-        >
-          <template #suffix>
-            <wd-button
-              size="small"
-              variant="plain"
-              type="info"
-              :disabled="sending || countdown > 0"
-              @click="sendBindCode"
+    <view class="tabs-wrap">
+      <wd-tabs
+        v-model="activeTab"
+        color="#171717"
+        inactive-color="#9a9a97"
+        line-theme="underline"
+      >
+        <wd-tab title="绑定手机/邮箱" name="bind">
+          <view class="panel">
+            <text class="panel-desc">绑定新的手机号或邮箱，用于登录与找回账号</text>
+            <wd-form
+              custom-class="form-card"
+              ref="bindFormRef"
+              :model="bindModel"
+              :schema="bindSchema"
+              error-type="message"
+              size="large"
+              border
+              center
             >
-              {{ countdown ? `${countdown}s` : '获取验证码' }}
-            </wd-button>
-          </template>
-        </wd-input>
-      </wd-form-item>
-    </wd-form>
-    <view class="submit">
-      <wd-button type="primary" size="large" block :loading="saving" @click="bind">
-        验证并绑定
-      </wd-button>
-    </view>
+              <wd-form-item prop="target" title="账号" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="bindModel.target"
+                  placeholder="手机号或邮箱"
+                  :maxlength="254"
+                  clearable
+                />
+              </wd-form-item>
+              <wd-form-item prop="code" title="验证码" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="bindModel.code"
+                  placeholder="6 位验证码"
+                  :maxlength="6"
+                  type="number"
+                >
+                  <template #suffix>
+                    <wd-button
+                      size="small"
+                      variant="plain"
+                      type="info"
+                      :disabled="bindSending || bindSec > 0"
+                      @click="sendBindCode"
+                    >
+                      {{ bindSec > 0 ? `${bindSec}s` : '获取验证码' }}
+                    </wd-button>
+                  </template>
+                </wd-input>
+              </wd-form-item>
+            </wd-form>
+            <view class="panel-action">
+              <wd-button type="primary" size="large" block :loading="binding" @click="bind">
+                验证并绑定
+              </wd-button>
+            </view>
+          </view>
+        </wd-tab>
 
-    <text class="section">设置登录密码</text>
-    <wd-form custom-class="group" :model="passwordModel" size="large" border center>
-      <wd-form-item title="账号" required>
-        <wd-input
-          v-model="passwordModel.target"
-          placeholder="手机号或邮箱"
-          :maxlength="254"
-          clearable
-        />
-      </wd-form-item>
-      <wd-form-item title="验证码" required>
-        <wd-input
-          v-model="passwordModel.code"
-          placeholder="6 位验证码"
-          :maxlength="6"
-          type="number"
-        >
-          <template #suffix>
-            <wd-button
-              size="small"
-              variant="plain"
-              type="info"
-              :disabled="passwordSending || passwordCountdown > 0"
-              @click="sendPasswordCode"
+        <wd-tab title="设置登录密码" name="password">
+          <view class="panel">
+            <text class="panel-desc">为当前账号设置独立密码，便于账号密码登录</text>
+            <wd-form
+              custom-class="form-card"
+              ref="pwdFormRef"
+              :model="passwordModel"
+              :schema="pwdSchema"
+              error-type="message"
+              size="large"
+              border
+              center
             >
-              {{ passwordCountdown ? `${passwordCountdown}s` : '获取验证码' }}
-            </wd-button>
-          </template>
-        </wd-input>
-      </wd-form-item>
-      <wd-form-item title="新密码" required>
-        <wd-input
-          v-model="passwordModel.password"
-          placeholder="8–64 个字符"
-          :maxlength="64"
-          show-password
-        />
-      </wd-form-item>
-      <wd-form-item title="确认密码" required>
-        <wd-input
-          v-model="passwordModel.confirmPassword"
-          placeholder="再次输入密码"
-          :maxlength="64"
-          show-password
-        />
-      </wd-form-item>
-    </wd-form>
-    <view class="submit">
-      <wd-button type="primary" size="large" block :loading="savingPassword" @click="savePassword">
-        验证并设置密码
-      </wd-button>
+              <wd-form-item prop="target" title="账号" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="passwordModel.target"
+                  placeholder="手机号或邮箱"
+                  :maxlength="254"
+                  clearable
+                />
+              </wd-form-item>
+              <wd-form-item prop="code" title="验证码" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="passwordModel.code"
+                  placeholder="6 位验证码"
+                  :maxlength="6"
+                  type="number"
+                >
+                  <template #suffix>
+                    <wd-button
+                      size="small"
+                      variant="plain"
+                      type="info"
+                      :disabled="pwdSending || pwdSec > 0"
+                      @click="sendPasswordCode"
+                    >
+                      {{ pwdSec > 0 ? `${pwdSec}s` : '获取验证码' }}
+                    </wd-button>
+                  </template>
+                </wd-input>
+              </wd-form-item>
+              <wd-form-item prop="password" title="新密码" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="passwordModel.password"
+                  placeholder="8–64 个字符"
+                  :maxlength="64"
+                  show-password
+                />
+              </wd-form-item>
+              <wd-form-item prop="confirmPassword" title="确认密码" required>
+                <wd-input
+                  custom-class="auth-input"
+                  v-model="passwordModel.confirmPassword"
+                  placeholder="再次输入密码"
+                  :maxlength="64"
+                  show-password
+                />
+              </wd-form-item>
+            </wd-form>
+            <view class="panel-action">
+              <wd-button type="primary" size="large" block :loading="savingPassword" @click="savePassword">
+                验证并设置密码
+              </wd-button>
+            </view>
+          </view>
+        </wd-tab>
+      </wd-tabs>
     </view>
 
     <text class="footnote">绑定后，微信、手机号和邮箱都会登录到当前账号。</text>
@@ -110,9 +140,10 @@
 </template>
 
 <script setup lang="ts">
-import { useToast } from '@wot-ui/ui'
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { type FormSchema, useToast } from '@wot-ui/ui'
+import { computed, onMounted, reactive, ref } from 'vue'
 
+import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import {
   type AppIdentity,
   bindIdentity,
@@ -121,21 +152,30 @@ import {
   sendAuthCode,
   setPassword,
 } from '@/api/auth'
+import { useCountdown } from '@/composables/use-countdown'
 import { resolveIdentityType } from '@/utils/identity'
 
 const toast = useToast('security')
 const identities = ref<AppIdentity[]>([])
+const activeTab = ref('bind')
+
+// 绑定新方式
+const bindFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
 const bindModel = reactive({ target: '', code: '' })
+const bindCode = useCountdown()
+const bindSec = bindCode.countdown
+const bindSending = bindCode.sending
+const binding = ref(false)
+
+// 设置登录密码
+const pwdFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
 const passwordModel = reactive({ target: '', code: '', password: '', confirmPassword: '' })
-const countdown = ref(0)
-const sending = ref(false)
-const saving = ref(false)
-const bindingWechat = ref(false)
-const passwordCountdown = ref(0)
-const passwordSending = ref(false)
+const pwdCode = useCountdown()
+const pwdSec = pwdCode.countdown
+const pwdSending = pwdCode.sending
 const savingPassword = ref(false)
-let timer: ReturnType<typeof setInterval> | undefined = undefined
-let passwordTimer: ReturnType<typeof setInterval> | undefined = undefined
+
+const bindingWechat = ref(false)
 
 const phone = computed(() => identities.value.find((item) => item.type === 'PHONE'))
 const email = computed(() => identities.value.find((item) => item.type === 'EMAIL'))
@@ -143,20 +183,43 @@ const wechat = computed(() => identities.value.find((item) => item.type === 'WEC
 const phoneValue = computed(() => (phone.value?.bound ? phone.value.maskedValue : '未绑定'))
 const emailValue = computed(() => (email.value?.bound ? email.value.maskedValue : '未绑定'))
 
-async function refresh() {
-  identities.value = await getIdentities()
+const identityItems = computed<ListCellItem[]>(() => [
+  {
+    key: 'WECHAT',
+    title: '微信',
+    value: wechat.value?.bound ? '已绑定' : '未绑定',
+    link: !wechat.value?.bound,
+  },
+  { key: 'PHONE', title: '手机号', value: phoneValue.value },
+  { key: 'EMAIL', title: '邮箱', value: emailValue.value },
+])
+
+const bindSchema: FormSchema = {
+  validate(model) {
+    const issues = []
+    if (!String(model.target ?? '').trim()) issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
+    if (!String(model.code ?? '').trim()) issues.push({ path: ['code'], message: '请输入验证码' })
+    return issues
+  },
 }
 
-function startCountdown(target: typeof countdown) {
-  target.value = 60
-  const tick = setInterval(() => {
-    if (target.value > 0) {
-      target.value -= 1
-    } else {
-      clearInterval(tick)
+const pwdSchema: FormSchema = {
+  validate(model) {
+    const issues = []
+    if (!String(model.target ?? '').trim()) issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
+    if (!String(model.code ?? '').trim()) issues.push({ path: ['code'], message: '请输入验证码' })
+    if (!String(model.password ?? '')) issues.push({ path: ['password'], message: '请输入密码' })
+    if (!String(model.confirmPassword ?? '')) {
+      issues.push({ path: ['confirmPassword'], message: '请再次输入密码' })
+    } else if (model.password !== model.confirmPassword) {
+      issues.push({ path: ['confirmPassword'], message: '两次输入的密码不一致' })
     }
-  }, 1000)
-  return tick
+    return issues
+  },
+}
+
+async function refresh() {
+  identities.value = await getIdentities()
 }
 
 async function sendBindCode() {
@@ -164,24 +227,23 @@ async function sendBindCode() {
     toast.info('请输入手机号或邮箱')
     return
   }
-  sending.value = true
+  bindSending.value = true
   try {
     await sendAuthCode(resolveIdentityType(bindModel.target.trim()), bindModel.target.trim())
-    timer = startCountdown(countdown)
+    bindCode.start()
     toast.success('验证码已发送')
   } catch (error) {
     toast.error(error instanceof Error ? error.message : '验证码发送失败')
   } finally {
-    sending.value = false
+    bindSending.value = false
   }
 }
 
 async function bind() {
-  if (!bindModel.target.trim() || !bindModel.code.trim()) {
-    toast.info('请填写账号和验证码')
-    return
-  }
-  saving.value = true
+  const validation = await bindFormRef.value?.validate()
+  if (!validation?.valid) return
+
+  binding.value = true
   try {
     await bindIdentity(
       resolveIdentityType(bindModel.target.trim()),
@@ -195,7 +257,7 @@ async function bind() {
   } catch (error) {
     toast.error(error instanceof Error ? error.message : '绑定失败')
   } finally {
-    saving.value = false
+    binding.value = false
   }
 }
 
@@ -235,30 +297,25 @@ async function sendPasswordCode() {
     toast.info('请输入手机号或邮箱')
     return
   }
-  passwordSending.value = true
+  pwdSending.value = true
   try {
     await sendAuthCode(
       resolveIdentityType(passwordModel.target.trim()),
       passwordModel.target.trim(),
     )
-    passwordTimer = startCountdown(passwordCountdown)
+    pwdCode.start()
     toast.success('验证码已发送')
   } catch (error) {
     toast.error(error instanceof Error ? error.message : '验证码发送失败')
   } finally {
-    passwordSending.value = false
+    pwdSending.value = false
   }
 }
 
 async function savePassword() {
-  if (!passwordModel.target.trim() || !passwordModel.code.trim() || !passwordModel.password) {
-    toast.info('请填写账号、验证码和密码')
-    return
-  }
-  if (passwordModel.password !== passwordModel.confirmPassword) {
-    toast.info('两次输入的密码不一致')
-    return
-  }
+  const validation = await pwdFormRef.value?.validate()
+  if (!validation?.valid) return
+
   savingPassword.value = true
   try {
     await setPassword(
@@ -279,58 +336,79 @@ async function savePassword() {
   }
 }
 
+function onIdentitySelect(item: ListCellItem) {
+  if (item.key === 'WECHAT') {
+    handleWechat()
+  }
+}
+
 onMounted(() => {
   refresh().catch(() => toast.error('账号信息加载失败'))
-})
-
-onUnmounted(() => {
-  if (timer) {
-    clearInterval(timer)
-  }
-  if (passwordTimer) {
-    clearInterval(passwordTimer)
-  }
 })
 </script>
 
 <style lang="scss" scoped>
 .page {
-  box-sizing: border-box;
   width: 100%;
   max-width: 900rpx;
   min-height: 100vh;
   margin: 0 auto;
   padding: 24rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
-}
 
-.section {
-  display: block;
-  margin: 32rpx 8rpx 12rpx;
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  line-height: 1.4;
-}
-.section:first-child {
-  margin-top: 8rpx;
-}
+  .section {
+    display: block;
+    margin: 32rpx 8rpx 12rpx;
+    color: $tempo-ink3;
+    font-size: 24rpx;
+    line-height: 1.4;
+  }
 
-:deep(.group) {
-  overflow: hidden;
-  border-radius: 8px;
-  background: $tempo-panel;
-}
+  .section:first-child {
+    margin-top: 8rpx;
+  }
 
-.submit {
-  margin-top: 24rpx;
-}
+  .tabs-wrap {
+    margin-top: 24rpx;
+    --wot-tabs-nav-bg: transparent;
+  }
 
-.footnote {
-  display: block;
-  margin-top: 40rpx;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.7;
-  text-align: center;
+  .panel {
+    margin-top: 24rpx;
+    padding: 28rpx 32rpx;
+    background: $tempo-panel;
+    border-radius: 16rpx;
+    overflow: hidden;
+  }
+
+  .panel-desc {
+    display: block;
+    margin-bottom: 8rpx;
+    color: $tempo-ink3;
+    font-size: 24rpx;
+    line-height: 1.6;
+  }
+
+  :deep(.form-card) {
+    overflow: hidden;
+    background: transparent;
+  }
+
+  :deep(.auth-input) {
+    padding: 0;
+  }
+
+  .panel-action {
+    margin-top: 28rpx;
+  }
+
+  .footnote {
+    display: block;
+    margin-top: 40rpx;
+    color: $tempo-ink3;
+    font-size: 22rpx;
+    line-height: 1.7;
+    text-align: center;
+  }
 }
 </style>

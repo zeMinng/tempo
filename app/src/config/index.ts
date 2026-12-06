@@ -10,6 +10,14 @@ export const config = {
   appSlogan: import.meta.env.VITE_APP_SLOGAN || '让生活有序，让提醒恰时。',
   /** 标题 */
   appTitle: import.meta.env.VITE_APP_TITLE || 'Tempo',
+  /** 简介 */
+  appDesc: import.meta.env.VITE_APP_DESC || '',
+  /** 源码仓库 */
+  appRepo: import.meta.env.VITE_APP_REPO || '',
+  /** 反馈建议（仓库 Issues） */
+  appIssues: import.meta.env.VITE_APP_REPO ? `${import.meta.env.VITE_APP_REPO}/issues` : '',
+  /** 版本号（与 package.json 对齐） */
+  appVersion: import.meta.env.VITE_APP_VERSION || '0.1.0',
   /** 后端接口地址 */
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8080/api',
   /** 请求超时（毫秒） */

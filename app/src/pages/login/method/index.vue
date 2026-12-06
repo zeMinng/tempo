@@ -92,10 +92,8 @@ function openRegister() {
 
 <style lang="scss" scoped>
 .page {
-  box-sizing: border-box;
-  min-height: 100vh;
+  height: 100%;
   padding: 40rpx 48rpx calc(48rpx + env(safe-area-inset-bottom));
-  background: $tempo-bg;
 }
 :deep(.form-card) {
   background: #fff;
