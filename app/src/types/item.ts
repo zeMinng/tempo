@@ -71,6 +71,58 @@ export interface TempoItem {
 }
 
 /**
+ * 物件形态：档案只存参数，更换按天数到期，消耗会用完并复购。
+ * 见 PRD 3.2；首页第一、二层的数据源都是物件
+ */
+export type ThingForm = 'archive' | 'replace' | 'consume'
+
+/** 一件现实中的东西：这条毛巾、这瓶洗面奶 */
+export interface TempoThing {
+  id: string
+  title: string
+  form: ThingForm
+  /** 二级类别，卡片副文用 */
+  category?: string
+  /** 放在哪：主卫、阳台、工位 */
+  place?: string
+  /** 更换型与周期性事项一对一，详情页复用同一份数据 */
+  itemId?: string
+  /** 一轮总天数：更换间隔或消耗品的单件可用天数 */
+  spanDays?: number
+  /** 已用天数，更换型专用；换了归零 */
+  usedDays?: number
+  /** 消耗型剩余天数，负数表示已经用完 */
+  daysLeft?: number
+  /** 消耗型囤货件数 */
+  stock?: number
+  /** 上次与本次单价，用来算涨跌 */
+  lastPrice?: number
+  price?: number
+  /** 上次动作日期，如「9月20日」 */
+  lastAt?: string
+  paused?: boolean
+  /** 今天完成的时间（HH:mm），有值即归入「今天已完成」 */
+  doneAt?: string
+}
+
+/**
+ * 节律格子的视图数据：物件与「频次 / 累计」事项在这里统一成同一形状，
+ * 页面只负责拼数据，格子不关心底层是物还是事项
+ */
+export interface RhythmTileData {
+  id: string
+  kind: 'thing' | 'item'
+  name: string
+  /** 格子右下角的短文案：剩 12 天 / 1/3 次 / 7/20 本 */
+  value: string
+  /** 环的弧长比例 0–1 */
+  ratio: number
+  daysLeft?: number
+  /** 逾期或今天到期时把数字转红 */
+  alert?: boolean
+}
+
+/**
  * 日历回看的一条记录：写入时的快照，事项后来改名、改类别或被删都不影响它
  */
 export interface TempoRecord {

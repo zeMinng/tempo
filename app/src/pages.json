@@ -15,7 +15,7 @@
     {
       "path": "pages/items/index",
       "style": {
-        "navigationBarTitleText": "事项"
+        "navigationBarTitleText": "清单"
       }
     },
     {
@@ -91,15 +91,13 @@
       },
       {
         "pagePath": "pages/items/index",
-        "text": "事项",
+        "text": "清单",
         "iconPath": "static/tabbar/items.png",
         "selectedIconPath": "static/tabbar/items-active.png"
       },
       {
-        "pagePath": "pages/spaces/index",
-        "text": "空间",
-        "iconPath": "static/tabbar/space.png",
-        "selectedIconPath": "static/tabbar/space-active.png"
+        "pagePath": "pages/calendar/index",
+        "text": "日历"
       },
       {
         "pagePath": "pages/mine/index",

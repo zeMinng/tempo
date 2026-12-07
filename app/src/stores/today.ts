@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { TempoItem, TempoRecord } from '@/types/item'
+import type { TempoItem, TempoRecord, TempoThing } from '@/types/item'
 
 /** 今天的 YYYY-MM-DD，日历与记录共用同一个自然日口径 */
 function todayKey(): string {
@@ -23,6 +23,14 @@ function addDays(days: number): string {
   const day = new Date()
   day.setDate(day.getDate() + days)
   return `${day.getMonth() + 1}月${day.getDate()}日`
+}
+
+/** 物件剩余天数：更换型按「间隔 − 已用」推，消耗型直接读预估剩余 */
+function remainingOf(thing: TempoThing): number {
+  if (thing.form === 'consume') {
+    return thing.daysLeft ?? 0
+  }
+  return (thing.spanDays ?? 0) - (thing.usedDays ?? 0)
 }
 
 function togglePause(item: TempoItem) {
@@ -435,6 +443,119 @@ export const useTodayStore = defineStore('today', () => {
     },
   ])
 
+  /**
+   * 物件：首页第一、二层的数据源。更换型与周期性事项一对一（itemId 指回去），
+   * 消耗型只在这里，不生成固定事项
+   */
+  const things = ref<TempoThing[]>([
+    {
+      category: '生活 › 洗护',
+      form: 'replace',
+      id: 'th-towel',
+      lastAt: '9月20日',
+      place: '主卫',
+      spanDays: 90,
+      title: '主卫毛巾',
+      usedDays: 78,
+    },
+    {
+      category: '生活 › 洗护',
+      form: 'replace',
+      id: 'th-brush',
+      itemId: 'r6',
+      place: '主卫',
+      spanDays: 90,
+      title: '电动牙刷头',
+      usedDays: 86,
+    },
+    {
+      category: '生活 › 家居',
+      form: 'replace',
+      id: 'th-filter',
+      itemId: 'o1',
+      place: '厨房',
+      spanDays: 90,
+      title: '净水器滤芯',
+      usedDays: 95,
+    },
+    {
+      category: '生活 › 家居',
+      form: 'replace',
+      id: 'th-sheet',
+      itemId: 'r3',
+      place: '主卧',
+      spanDays: 7,
+      title: '床单',
+      usedDays: 7,
+    },
+    {
+      category: '生活 › 洗护',
+      form: 'replace',
+      id: 'th-razor',
+      place: '主卫',
+      spanDays: 60,
+      title: '剃须刀头',
+      usedDays: 66,
+    },
+    {
+      category: '生活 › 洗护',
+      form: 'replace',
+      id: 'th-bathtowel',
+      place: '主卫',
+      spanDays: 180,
+      title: '浴巾',
+      usedDays: 150,
+    },
+    {
+      category: '生活 › 洗护',
+      form: 'consume',
+      id: 'th-cleanser',
+      lastAt: '9月12日',
+      lastPrice: 109,
+      place: '浴室柜',
+      price: 89,
+      spanDays: 82,
+      daysLeft: 12,
+      stock: 0,
+      title: '洗面奶',
+    },
+    {
+      category: '生活 › 洗护',
+      daysLeft: 3,
+      form: 'consume',
+      id: 'th-toothpaste',
+      place: '浴室柜',
+      price: 26,
+      spanDays: 60,
+      stock: 1,
+      title: '牙膏',
+    },
+    {
+      category: '生活 › 清洁',
+      daysLeft: 40,
+      form: 'consume',
+      id: 'th-laundry',
+      place: '阳台',
+      price: 59,
+      spanDays: 120,
+      stock: 2,
+      title: '洗衣液',
+    },
+    {
+      category: '饮食 › 咖啡',
+      daysLeft: 0,
+      form: 'consume',
+      id: 'th-coffee',
+      lastAt: '11月8日',
+      lastPrice: 78,
+      place: '厨房',
+      price: 88,
+      spanDays: 30,
+      stock: 0,
+      title: '咖啡豆',
+    },
+  ])
+
   /** 第 1 层：周期项里逾期与今天到期的，一屏 4 张正好两行 */
   const actionableList = computed(() =>
     items.value
@@ -473,6 +594,32 @@ export const useTodayStore = defineStore('today', () => {
     () => actionableList.value.filter((row) => (row.daysLeft ?? 0) < 0).length,
   )
   const dueCount = computed(() => actionableList.value.length - overdueCount.value)
+
+  /** 今天该动：逾期的、今天到期的、已经用完该补的，都从这里进第一层 */
+  const actionThings = computed(() =>
+    things.value
+      .filter((row) => !row.paused && !row.doneAt && remainingOf(row) <= 0)
+      .toSorted((left, right) => remainingOf(left) - remainingOf(right)),
+  )
+
+  /** 节律：还在周期里的物件常驻，完成也不消失，只是顺延到下一轮 */
+  const rhythmThings = computed(() =>
+    things.value
+      .filter((row) => !row.paused && remainingOf(row) > 0)
+      .toSorted((left, right) => remainingOf(left) - remainingOf(right)),
+  )
+
+  /** 头部「N 件该补」：一周内会用完的消耗品，含已经用完的 */
+  const refillThings = computed(() =>
+    things.value.filter((row) => row.form === 'consume' && (row.daysLeft ?? 0) <= 7),
+  )
+
+  /** 今天已完成的物件，与事项的完成记录合并进第四层 */
+  const doneThings = computed(() =>
+    things.value
+      .filter((row) => Boolean(row.doneAt))
+      .toSorted((left, right) => (right.doneAt ?? '').localeCompare(left.doneAt ?? '')),
+  )
 
   /** 历史记录：日历回看只读这一份，事项后来怎么改都不影响已写入的快照 */
   const records = ref<TempoRecord[]>([
@@ -659,22 +806,79 @@ export const useTodayStore = defineStore('today', () => {
     return set
   })
 
+  /** 一次动作写一条事件；接口接上后换成 POST /app/things/{id}/logs */
+  function writeThingRecord(thing: TempoThing, at: string) {
+    records.value.push({
+      category: thing.category,
+      date: todayKey(),
+      id: `thing-${thing.id}-${at}`,
+      status: 'done',
+      time: at,
+      title: thing.title,
+      type: thing.form === 'consume' ? 'once' : 'cycle',
+    })
+  }
+
+  /** 换了：已用天数归零，关联的周期事项一起顺延 */
+  function replaceThing(thing: TempoThing) {
+    const at = stamp()
+    thing.usedDays = 0
+    thing.doneAt = at
+    thing.lastAt = '今天'
+
+    const item = thing.itemId ? items.value.find((row) => row.id === thing.itemId) : undefined
+    if (item) {
+      item.daysLeft = item.totalDays ?? 0
+      item.lastDone = `今天 ${at}`
+      item.stateLabel = `${item.totalDays ?? 0} 天后`
+    }
+    writeThingRecord(thing, at)
+  }
+
+  /** 用完了：剩余归零并扣掉一件，留在第一层等补货 */
+  function finishThing(thing: TempoThing) {
+    const at = stamp()
+    thing.daysLeft = 0
+    thing.stock = Math.max(0, (thing.stock ?? 0) - 1)
+    thing.lastAt = '今天'
+    writeThingRecord(thing, at)
+  }
+
+  /** 又买了一瓶：库存加一，按单件天数重新计时 */
+  function restockThing(thing: TempoThing) {
+    const at = stamp()
+    thing.stock = (thing.stock ?? 0) + 1
+    thing.daysLeft = thing.spanDays ?? 0
+    thing.doneAt = at
+    thing.lastAt = '今天'
+    writeThingRecord(thing, at)
+  }
+
   function findById(id: string): TempoItem | null {
     return items.value.find((row) => row.id === id) ?? null
   }
 
   return {
+    actionThings,
     actionableList,
     doneList,
+    doneThings,
     dueCount,
     findById,
     finish,
+    finishThing,
     items,
     overdueCount,
     recordDates,
     recordsOf,
+    refillThings,
+    remainingOf,
+    replaceThing,
+    restockThing,
     rhythmList,
+    rhythmThings,
     skip,
+    things,
     todoList,
     togglePause,
   }

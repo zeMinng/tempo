@@ -1,205 +1,315 @@
 <template>
   <view class="page">
-    <view class="head">
-      <view class="head-stat">
-        <text class="head-label">本周完成</text>
-        <text class="head-value">{{ weekDone }}</text>
-        <text class="head-label">项</text>
+    <view class="status">
+      <text class="sub">{{ headNote }}</text>
+      <text class="sub">· 本周 {{ weekDone }}</text>
+      <text v-if="refillCount" class="sub is-alert">· {{ refillCount }} 件该补</text>
+    </view>
+
+    <wd-notice-bar
+      v-if="urgentNotice"
+      :text="urgentNotice"
+      :type="overdueCount ? 'danger' : 'warning'"
+      prefix="warning"
+      :scrollable="false"
+      custom-style="margin-top: 16rpx; border-radius: 8px;"
+    />
+
+    <!-- 第一层：卡片背后是一件真实的物，点开就能处理 -->
+    <SectionHead :alert="overdueCount > 0" :note="`${actionThings.length} 件`" title="今天该动" />
+    <view v-if="actionThings.length" class="grid grid-two">
+      <view v-for="thing in actionThings" :key="thing.id" class="cell cell-two">
+        <ThingCard :remaining="today.remainingOf(thing)" :thing="thing" @open="openThing" />
       </view>
-      <view class="cal-btn" @click="openCalendar()">
-        <text class="cal-btn-text">日历</text>
-        <text class="cal-btn-arrow">›</text>
+    </view>
+    <view v-else class="panel empty-panel">
+      <wd-empty :icon-size="52" tip="今天没有要动的东西" />
+    </view>
+
+    <!-- 第二层：常驻节律，完成也不消失，只是顺延到下一轮 -->
+    <SectionHead :note="`${tiles.length} 项`" title="节律" />
+    <view class="grid grid-three">
+      <view v-for="tile in tiles" :key="`${tile.kind}-${tile.id}`" class="cell cell-three">
+        <RhythmTile :tile="tile" @open="openTile" />
       </view>
     </view>
 
-    <wd-segmented
-      :options="topTabs"
-      :value="activeTab"
-      custom-class="seg"
-      theme="card"
-      @change="onTabChange"
-    >
-      <template #label="{ option }">
-        <view class="seg-label">
-          <text class="seg-text">{{ option.payload.label }}</text>
-          <text v-if="option.payload.count" class="seg-count">{{ option.payload.count }}</text>
-        </view>
-      </template>
-    </wd-segmented>
-
-    <!-- 今天：只回答"现在该干什么"，逾期在最上，然后是今天的 -->
-    <view v-if="activeTab === 'today'" class="body">
-      <template v-if="overdueList.length">
-        <SectionHead :note="`${overdueList.length} 项`" title="逾期" />
-        <view class="cards">
-          <ItemCard v-for="item in overdueList" :key="item.id" :item="item" @open="goDetail" />
-        </view>
-      </template>
-
-      <SectionHead :note="`${todayList.length} 项`" title="今天" />
-      <view class="cards">
-        <ItemCard v-for="item in todayList" :key="item.id" :item="item" @open="goDetail" />
-        <view v-if="!todayList.length" class="empty">
-          <text class="empty-text">今天没有要做的事</text>
-        </view>
-      </view>
+    <!-- 第三层：提醒与单次，做完离场 -->
+    <SectionHead :note="`${todoList.length} 项`" title="提醒与单次" />
+    <view v-if="todoList.length" class="panel list">
+      <TodoRow
+        v-for="item in todoList"
+        :key="item.id"
+        :item="item"
+        @finish="finishItem"
+        @open="goDetail"
+      />
+    </view>
+    <view v-else class="panel empty-panel">
+      <wd-empty :icon-size="52" tip="没有待办的提醒与单次" />
     </view>
 
-    <!-- 全部：台账，六个类型横滑切换 -->
-    <view v-else class="body">
-      <scroll-view class="tabs" :show-scrollbar="false" scroll-x>
-        <view class="tabs-inner">
-          <view
-            v-for="tab in typeTabs"
-            :key="tab.key"
-            class="tab"
-            :class="{ 'is-active': activeType === tab.key }"
-            @click="pickType(tab.key)"
-          >
-            <text class="tab-name">{{ tab.label }}</text>
-            <text class="tab-count">{{ tab.count }}</text>
+    <!-- 第四层：今天已完成，默认只有一行 -->
+    <view v-if="doneRows.length" class="done">
+      <wd-collapse v-model="doneOpen" :border="false">
+        <wd-collapse-item :border="false" :title="`今天已完成 ${doneRows.length} 项`" name="done">
+          <view v-for="row in doneRows" :key="row.id" class="done-row">
+            <text class="done-time">{{ row.time }}</text>
+            <text class="done-title">{{ row.title }}</text>
+            <text class="done-meta">{{ row.meta }}</text>
           </view>
-        </view>
-      </scroll-view>
+        </wd-collapse-item>
+      </wd-collapse>
+    </view>
 
-      <view class="cards type-cards">
-        <ItemCard v-for="item in visibleList" :key="item.id" :item="item" @open="goDetail" />
-        <view v-if="!visibleList.length" class="empty">
-          <text class="empty-text">这一类还没有事项</text>
+    <text class="foot">演示数据 · 记录落在本地，接接口后换成云端</text>
+
+    <!-- 物件面板：一屏内完成一次处理 -->
+    <wd-popup v-model="sheetVisible" position="bottom" round safe-area-inset-bottom>
+      <view v-if="activeThing" class="sheet">
+        <view class="sheet-head">
+          <view class="sheet-title-box">
+            <text class="sheet-title">{{ activeThing.title }}</text>
+            <text class="sheet-sub">{{ sheetSub }}</text>
+          </view>
+          <wd-tag round size="small" variant="light">
+            {{ activeThing.form === 'consume' ? '消耗' : '更换' }}
+          </wd-tag>
+        </view>
+
+        <wd-cell-group :border="true">
+          <wd-cell
+            v-for="cell in sheetCells"
+            :key="cell.label"
+            :label="cell.hint"
+            :title="cell.label"
+            :value="cell.value"
+          />
+        </wd-cell-group>
+
+        <view class="sheet-foot">
+          <wd-button
+            v-if="activeThing.form === 'replace'"
+            block
+            size="large"
+            type="primary"
+            @click="doReplace"
+          >
+            换了
+          </wd-button>
+          <template v-else>
+            <wd-button block size="large" variant="plain" @click="doFinish">用完了</wd-button>
+            <wd-button block size="large" type="primary" @click="doRestock">又买了一瓶</wd-button>
+          </template>
         </view>
       </view>
-    </view>
+    </wd-popup>
+
+    <wd-toast selector="today-home" />
   </view>
 </template>
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
+import { useToast } from '@wot-ui/ui'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 
-import ItemCard from '@/components/today/ItemCard.vue'
+import RhythmTile from '@/components/today/RhythmTile.vue'
 import SectionHead from '@/components/today/SectionHead.vue'
+import ThingCard from '@/components/today/ThingCard.vue'
+import TodoRow from '@/components/today/TodoRow.vue'
 import { useAuthGuard } from '@/composables/use-auth-guard'
 import { useTodayStore } from '@/stores/today'
-import type { ItemType, TempoItem } from '@/types/item'
+import type { RhythmTileData, TempoItem, TempoThing } from '@/types/item'
+import { ringRatio, ringText, typeName } from '@/utils/item-display'
 
 const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 useAuthGuard()
 
 const today = useTodayStore()
-const { doneList, items } = storeToRefs(today)
+const toast = useToast('today-home')
+const { actionThings, doneList, doneThings, items, refillThings, rhythmThings, todoList } =
+  storeToRefs(today)
 
-/** 日期放在原生导航栏标题位，跨天回前台会重新算；这里不许改成别的文案 */
-function syncTitle() {
+const todayLabel = computed(() => {
   const now = new Date()
-  uni.setNavigationBarTitle({
-    title: `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEK_LABELS[now.getDay()]}`,
-  })
-}
-
-onShow(() => syncTitle())
-
-type TabName = 'all' | 'today'
-
-const activeTab = ref<TabName>('today')
-
-const doneIds = computed(() => new Set(doneList.value.map((row) => row.id)))
-
-/** 未完成池：今天与全部共用，避免两处口径不一致 */
-const pendingList = computed(() => {
-  const done = doneIds.value
-  return items.value.filter((item) => !done.has(item.id))
+  return `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEK_LABELS[now.getDay()]}`
 })
 
-/** 逾期：只含有到期天数且已经过了的 */
-const overdueList = computed(() =>
-  pendingList.value
-    .filter((item) => item.type !== 'frequency' && item.type !== 'total')
-    .filter((item) => (item.daysLeft ?? 999) < 0)
-    .toSorted((left, right) => (left.daysLeft ?? 0) - (right.daysLeft ?? 0)),
+/** 原生导航栏标题跟着日期走，每次回到首页重设一次，跨零点也不会停在昨天 */
+onShow(() => {
+  uni.setNavigationBarTitle({ title: todayLabel.value })
+})
+
+const overdueCount = computed(
+  () => actionThings.value.filter((row) => today.remainingOf(row) < 0).length,
 )
 
-/** 今天：今天到期的周期与单次，加上所有提醒（提醒按天重复，默认今天要做） */
-const todayList = computed(() =>
-  pendingList.value
-    .filter((item) => {
-      if (item.type === 'remind') {
-        return true
-      }
-      if (item.type === 'frequency' || item.type === 'total') {
-        return false
-      }
-      return (item.daysLeft ?? 999) === 0
-    })
-    .toSorted((left, right) => dueOrder(left) - dueOrder(right)),
-)
-
-/** 提醒没有星期，排在今天的周期项之后 */
-function dueOrder(item: TempoItem): number {
-  return item.type === 'remind' ? 1 : 0
-}
-
-const topTabs = computed(() => [
-  {
-    payload: { count: overdueList.value.length + todayList.value.length, label: '今天' },
-    value: 'today',
-  },
-  { payload: { count: pendingList.value.length, label: '全部' }, value: 'all' },
-])
-
-function onTabChange({ value }: { value: TabName }) {
-  activeTab.value = value
-  uni.pageScrollTo({ duration: 0, scrollTop: 0 })
-}
-
-/* ── 全部面板：按类型分 ───────────────────────── */
-
-type TypeKey = 'all' | ItemType
-
-const TYPE_TABS: { key: TypeKey; label: string }[] = [
-  { key: 'all', label: '全部' },
-  { key: 'cycle', label: '周期' },
-  { key: 'frequency', label: '频次' },
-  { key: 'total', label: '累计' },
-  { key: 'remind', label: '提醒' },
-  { key: 'once', label: '单次' },
-]
-
-const activeType = ref<TypeKey>('all')
-
-/** 排序权重：提醒今天就要做排 0，频次与累计无期限沉到最后 */
-function typeOrder(item: TempoItem): number {
-  if (item.type === 'remind') {
-    return 0
+/** 头部副文只讲一件面板说不出来的事：今天该动手的有几件、逾期的有几件 */
+const headNote = computed(() => {
+  if (!actionThings.value.length) {
+    return '今天没有到期的物件，节律照常'
   }
-  return item.daysLeft ?? 999
+  const overdue = overdueCount.value
+  return overdue
+    ? `${actionThings.value.length} 件该动，${overdue} 件逾期`
+    : `${actionThings.value.length} 件该动`
+})
+
+/** Wot UI 提示条只在有明确行动信号时出现，避免首页常驻噪音。 */
+const urgentNotice = computed(() => {
+  const parts: string[] = []
+  if (overdueCount.value) {
+    parts.push(`${overdueCount.value} 项已逾期`)
+  }
+  if (refillCount.value) {
+    parts.push(`${refillCount.value} 件物品需要补货`)
+  }
+  return parts.join(' · ')
+})
+
+/* ── 第二层：物件与「频次 / 累计」拼成同一种格子 ────────── */
+
+function itemTile(item: TempoItem): RhythmTileData {
+  const { unit, value } = ringText(item)
+  return {
+    daysLeft: item.daysLeft,
+    id: item.id,
+    kind: 'item',
+    name: item.title,
+    ratio: ringRatio(item),
+    value: `${value}${unit}`,
+  }
 }
 
-const sortedAll = computed(() =>
-  pendingList.value.toSorted((left, right) => typeOrder(left) - typeOrder(right)),
+const tiles = computed<RhythmTileData[]>(() => {
+  const thingTiles = rhythmThings.value.map<RhythmTileData>((thing) => {
+    const left = today.remainingOf(thing)
+    const span = thing.spanDays ?? 0
+    return {
+      daysLeft: left,
+      id: thing.id,
+      kind: 'thing',
+      name: thing.title,
+      ratio: span > 0 ? Math.max(0, Math.min(1, left / span)) : 0,
+      value: left > 0 ? `剩 ${left} 天` : `${-left} 天前`,
+    }
+  })
+
+  const itemTiles = items.value
+    .filter((row) => row.type === 'frequency' || row.type === 'total')
+    .map((row) => itemTile(row))
+
+  return [...thingTiles, ...itemTiles]
+})
+
+/* ── 第四层：物件事件与事项完成合并成一条时间线 ─────────── */
+
+const doneOpen = ref<string[]>([])
+
+const doneRows = computed(() =>
+  [
+    ...doneThings.value.map((thing) => ({
+      id: `t-${thing.id}`,
+      meta: '物件',
+      time: thing.doneAt ?? '',
+      title: thing.title,
+    })),
+    ...doneList.value.map((item) => ({
+      id: `i-${item.id}`,
+      meta: typeName(item.type),
+      time: item.doneAt ?? '',
+      title: item.title,
+    })),
+  ].toSorted((left, right) => right.time.localeCompare(left.time)),
 )
 
-const visibleList = computed(() =>
-  activeType.value === 'all'
-    ? sortedAll.value
-    : sortedAll.value.filter((item) => item.type === activeType.value),
-)
+/* ── 物件面板 ─────────────────────────────────── */
 
-const typeTabs = computed(() =>
-  TYPE_TABS.map((tab) => ({
-    ...tab,
-    count:
-      tab.key === 'all'
-        ? pendingList.value.length
-        : pendingList.value.filter((item) => item.type === tab.key).length,
-  })),
-)
+const activeThing = ref<TempoThing | null>(null)
+const sheetVisible = ref(false)
 
-function pickType(key: TypeKey) {
-  activeType.value = key
-  uni.pageScrollTo({ duration: 0, scrollTop: 0 })
+const sheetSub = computed(() => {
+  const thing = activeThing.value
+  return [thing?.category, thing?.place].filter(Boolean).join(' · ')
+})
+
+const sheetCells = computed(() => {
+  const thing = activeThing.value
+  if (!thing) {
+    return []
+  }
+  if (thing.form === 'consume') {
+    return [
+      { hint: '按历史单件天数估', label: '单件可用', value: `${thing.spanDays ?? 0} 天` },
+      { hint: '开封一件自动减一', label: '库存', value: `${thing.stock ?? 0} 件` },
+      { hint: '上次买到手的时间', label: '上次购买', value: thing.lastAt ?? '未记录' },
+      {
+        hint: thing.lastPrice && thing.price ? `本次 ¥${thing.price}` : '还没记过第二笔',
+        label: '上次价格',
+        value: thing.lastPrice ? `¥${thing.lastPrice}` : '未记录',
+      },
+    ]
+  }
+  return [
+    { hint: '换新后归零重算', label: '更换间隔', value: `每 ${thing.spanDays ?? 0} 天` },
+    { hint: '距上次更换', label: '已用', value: `${thing.usedDays ?? 0} 天` },
+    { hint: '上次动作', label: '上次更换', value: thing.lastAt ?? '未记录' },
+    { hint: '放在哪', label: '位置', value: thing.place ?? '未记录' },
+  ]
+})
+
+function openThing(thing: TempoThing) {
+  activeThing.value = thing
+  sheetVisible.value = true
 }
+
+function openTile(tile: RhythmTileData) {
+  if (tile.kind === 'item') {
+    uni.navigateTo({ url: `/pages/item/detail?id=${tile.id}` })
+    return
+  }
+  const thing = today.things.find((row) => row.id === tile.id)
+  if (thing) {
+    openThing(thing)
+  }
+}
+
+function doReplace() {
+  if (!activeThing.value) {
+    return
+  }
+  today.replaceThing(activeThing.value)
+  sheetVisible.value = false
+  toast.success('已换新，下一轮从现在开始')
+}
+
+function doFinish() {
+  if (!activeThing.value) {
+    return
+  }
+  today.finishThing(activeThing.value)
+  sheetVisible.value = false
+  toast.info('已记为用完，记得补货')
+}
+
+function doRestock() {
+  if (!activeThing.value) {
+    return
+  }
+  today.restockThing(activeThing.value)
+  sheetVisible.value = false
+  toast.success('已入库，按新的一瓶重新计时')
+}
+
+function finishItem(item: TempoItem) {
+  today.finish(item)
+  toast.success('已完成')
+}
+
+/* ── 头部指标与跳转 ───────────────────────────── */
 
 function toKey(target: Date): string {
   const month = `${target.getMonth() + 1}`.padStart(2, '0')
@@ -207,7 +317,7 @@ function toKey(target: Date): string {
   return `${target.getFullYear()}-${month}-${day}`
 }
 
-/** 本周一到今天写下多少条完成，头部只放这个不和面板重复的指标 */
+/** 本周一到今天完成的条数，物件事件也算一条 */
 const weekDone = computed(() => {
   const now = new Date()
   const offset = (now.getDay() + 6) % 7
@@ -222,13 +332,10 @@ const weekDone = computed(() => {
   return sum
 })
 
+const refillCount = computed(() => refillThings.value.length)
+
 function goDetail(item: TempoItem) {
   uni.navigateTo({ url: `/pages/item/detail?id=${item.id}` })
-}
-
-function openCalendar(date?: string) {
-  const query = date ? `?date=${date}` : ''
-  uni.navigateTo({ url: `/pages/calendar/index${query}` })
 }
 </script>
 
@@ -236,167 +343,139 @@ function openCalendar(date?: string) {
 .page {
   box-sizing: border-box;
   width: 100%;
+  max-width: 900rpx;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 8rpx 0 calc(180rpx + env(safe-area-inset-bottom));
+  padding: 0 32rpx calc(120rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
 
-/* 头部只留一条工具栏：日期在导航栏标题上，这里放面板里没有的信息 */
-.head {
+/* 原生导航栏显示日期，这里只留一行状态：该动几件、本周完成、几件该补 */
+.status {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 32rpx;
-  padding: 6rpx 2rpx 20rpx;
-  border-bottom: 1rpx solid $tempo-line2;
-}
-.head-stat {
-  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8rpx;
+  gap: 2rpx 10rpx;
+  padding: 22rpx 2rpx 20rpx;
 }
-.head-label {
+.sub {
   color: $tempo-ink3;
-  font-size: 24rpx;
+  font-size: 23rpx;
   line-height: 1.4;
 }
-.head-value {
-  color: $tempo-ink;
-  font-size: 30rpx;
-  font-weight: 600;
-  line-height: 1.2;
+.sub.is-alert {
+  color: $tempo-red;
 }
-.cal-btn {
+
+/* 小程序不支持 css grid，且父级改不到子组件根节点（样式隔离），
+   所以宽度交给页面自己的 .cell 包裹层，子组件内部只负责撑满 */
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -6rpx;
+}
+.cell {
+  box-sizing: border-box;
+  padding: 0 6rpx 12rpx;
+}
+.cell-two {
+  width: 50%;
+}
+.cell-three {
+  width: 33.3333%;
+}
+
+.panel {
+  border-radius: 8px;
+  background: $tempo-panel;
+}
+.panel.list {
+  padding: 0 24rpx;
+}
+.empty-panel {
   display: flex;
   align-items: center;
-  gap: 4rpx;
-  padding: 6rpx 16rpx;
-  border: 1rpx solid $tempo-line2;
-  border-radius: 8px;
-  background: $tempo-panel;
-}
-.cal-btn-text {
-  color: $tempo-ink2;
-  font-size: 24rpx;
-  line-height: 1.3;
-}
-.cal-btn-arrow {
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  line-height: 1;
+  justify-content: center;
+  min-height: 180rpx;
+  padding: 20rpx 0;
 }
 
-/* 分段器：灰底 + 白滑块，选中黑字，与卡片 8px 圆角对齐 */
-.seg {
-  margin: 26rpx 32rpx 0;
-  background: $tempo-fill;
+.done {
+  margin-top: 28rpx;
+  overflow: hidden;
   border-radius: 8px;
-  --wot-segmented-bg: #{$tempo-fill};
-  --wot-segmented-radius: 8px;
-  --wot-segmented-item-bg-active: #{$tempo-panel};
-  --wot-segmented-item-color: #{$tempo-ink3};
-  --wot-segmented-item-color-active: #{$tempo-ink};
-}
-.seg :deep(.wd-segmented__item) {
-  padding: 12rpx 0;
-  font-size: 30rpx;
-  color: $tempo-ink3;
-}
-.seg :deep(.wd-segmented__item.is-active) {
-  color: $tempo-ink;
-  font-weight: 600;
-}
-.seg :deep(.wd-segmented__slider) {
   background: $tempo-panel;
-  box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.06);
 }
-.seg-label {
+.done-row {
   display: flex;
   align-items: baseline;
-  justify-content: center;
-  gap: 6rpx;
+  gap: 16rpx;
+  padding: 14rpx 0;
+  border-top: 1rpx solid $tempo-line;
 }
-.seg-text {
-  color: inherit;
-  font-size: 30rpx;
-  line-height: 1.3;
-}
-.seg-count {
+.done-time {
+  flex-shrink: 0;
   color: $tempo-ink3;
   font-size: 22rpx;
-  line-height: 1.3;
+  line-height: 1.4;
+}
+.done-title {
+  flex: 1;
+  overflow: hidden;
+  color: $tempo-ink2;
+  font-size: 26rpx;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.done-meta {
+  flex-shrink: 0;
+  color: $tempo-ink3;
+  font-size: 21rpx;
+  line-height: 1.4;
 }
 
-.body {
-  margin-top: 4rpx;
-  padding: 0 32rpx;
+.foot {
+  display: block;
+  margin-top: 36rpx;
+  color: $tempo-ink3;
+  font-size: 21rpx;
+  line-height: 1.6;
+  text-align: center;
 }
 
-.cards {
+/* 物件面板 */
+.sheet {
+  padding: 32rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+}
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-bottom: 22rpx;
+}
+.sheet-title-box {
   display: flex;
   flex-direction: column;
-  gap: 12rpx;
-}
-.type-cards {
-  margin-top: 20rpx;
-}
-
-/* 横滑胶囊：六个类型在窄屏也能放下 */
-.tabs {
-  width: 100%;
-  margin-top: 22rpx;
-  white-space: nowrap;
-}
-.tabs-inner {
-  display: inline-flex;
-  gap: 10rpx;
-  padding-right: 8rpx;
-}
-.tab {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: baseline;
   gap: 6rpx;
-  padding: 10rpx 16rpx;
-  border: 1rpx solid $tempo-line2;
-  border-radius: 999rpx;
-  background: $tempo-panel;
-  white-space: nowrap;
+  min-width: 0;
 }
-.tab.is-active {
-  border-color: $tempo-ink;
-  background: $tempo-ink;
-}
-.tab-name {
-  color: $tempo-ink2;
-  font-size: 26rpx;
+.sheet-title {
+  color: $tempo-ink;
+  font-size: 36rpx;
+  font-weight: 600;
   line-height: 1.3;
 }
-.tab-count {
+.sheet-sub {
   color: $tempo-ink3;
-  font-size: 22rpx;
+  font-size: 23rpx;
   line-height: 1.3;
 }
-.tab.is-active .tab-name {
-  color: $tempo-panel;
-  font-weight: 500;
-}
-.tab.is-active .tab-count {
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.empty {
+.sheet-foot {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 200rpx;
-  border-radius: 8px;
-  background: $tempo-panel;
-}
-.empty-text {
-  color: $tempo-ink3;
-  font-size: 26rpx;
-  line-height: 1.7;
+  flex-direction: column;
+  gap: 16rpx;
+  margin-top: 30rpx;
 }
 </style>

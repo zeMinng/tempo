@@ -100,6 +100,7 @@ const identityItems = computed<ListCellItem[]>(() => {
 })
 
 const preferenceItems: ListCellItem[] = [
+  { key: 'spaces', title: '空间与成员', value: '个人空间', to: '/pages/spaces/index' },
   { key: 'notify', title: '通知偏好', link: true },
   { key: 'theme', title: '外观设置', link: true },
   { key: 'about', title: '关于 Tempo', to: '/pages/about/index' },

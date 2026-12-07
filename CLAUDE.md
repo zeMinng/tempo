@@ -51,10 +51,23 @@ tempo/
 
 ## 领域模型（核心概念）
 
-所有事项只分**两种类型**，分类不改变类型：
+模型分两层：**物件**承载参数与历史，**事项**承载「什么时候要动」。
 
-- **循环周期型（cycle）**：重复发生的事务。周期方式四种——间隔天数 / 每周某天 / 每月某日 / 每年某月某日；完成后按规则计算下次到期日。
-- **固定到期型（deadline）**：单一截止日期事项（证件、保单、订阅、药品有效期等）；到期后保持逾期，直到完成/续期/归档/删除。
+**物件（Thing）三形态**：
+
+- **档案型（archive）**：只存参数，无时效，不产生事项、不进首页。衣服尺码归「我的 → 衣橱」。
+- **更换型（replace）**：按 `replaceDays` 到期提醒更换（毛巾、牙刷、滤芯），与周期性事项一对一。
+- **消耗型（consume）**：有库存与生命周期（洗面奶、牙膏），购买 / 开封 / 用完三个动作，派生剩余天数、日均成本、均价。
+
+**事项（Item）五类**，按进度模型划分，不扩展第六类：
+
+- 周期性（cycle）：每 N 天 / 每月某日 / 每年某月某日，完成后从完成日重算。
+- 频次性（frequency）：本周期内需完成 N 次，达标后本轮重算。
+- 累计型（total）：只有目标与进度，无逾期。
+- 提醒（remind）：无周期可反复完成，做完当日离场。
+- 一次性（once）：有截止日，完成即归档。
+
+物件历史只存事件（`purchase` / `open` / `replace` / `finish` / `discard` / `note`），其余指标实时派生，不落冗余字段。状态一律派生。
 
 **空间（Space）** 是数据归属边界：
 
@@ -70,7 +83,7 @@ tempo/
 
 **账号体系已落地，业务主体未开始**：
 
-- **app/**：登录链路完整——微信 `uni.login` code 登录、邮箱/手机号密码登录、验证码注册、忘记密码重置、账号安全页（绑定邮箱/手机号、绑定微信、设置密码）、启动 `refreshProfile` 恢复登录态、`useAuthGuard` 守卫 tab 页、401 统一清登录态并 `reLaunch`。**首页 / 事项 / 空间仍是静态壳**（空态文案 + 「即将开放」提示，`SpaceSwitcher` 写死个人空间），事项数据接口尚未定义。
+- **app/**：登录链路完整——微信 `uni.login` code 登录、邮箱/手机号密码登录、验证码注册、忘记密码重置、账号安全页（绑定邮箱/手机号、绑定微信、设置密码）、启动 `refreshProfile` 恢复登录态、`useAuthGuard` 守卫 tab 页、401 统一清登录态并 `reLaunch`。**首页「今天」已做成静态演示**——五类事项 + 四层面板（`components/today/*`），数据全在 `stores/today.ts`（假数据），日历回放与事项详情页可点；**事项 / 空间仍是静态壳**（空态文案 + 「即将开放」提示，`SpaceSwitcher` 写死个人空间），业务接口尚未定义。**物件 / 衣橱尚未开始**。
 - **service/**：
   - `ruoyi-app` 已实现 `/auth/*` 全套：`wechat-login`（自动建号）、`code/send`、`password-login`、`register`、`password/reset`、`password/set`、`identity/bind`、`identity/wechat-bind`、`identities`、`profile`、`logout`。
   - C 端账号独立建表（`tempo_user` / `tempo_user_wechat` / `tempo_user_identity`），与 `sys_user` 完全隔离；C 端 token 写 Redis `app_tokens:` 前缀，`JwtAuthenticationTokenFilter` 按 `/auth/*`、`/app/*` 命名空间与 admin token 互斥，跨端访问返回 403。

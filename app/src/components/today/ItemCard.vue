@@ -50,10 +50,16 @@ const metaLine = computed(() => {
       return [shortCategory.value, shortCycle(item)].filter(Boolean).join(' · ')
     }
     case 'once': {
-      return [shortCategory.value, item.periodEnd ?? ''].filter(Boolean).join(' · ')
+      return [shortCategory.value, '单次', item.periodEnd ?? ''].filter(Boolean).join(' · ')
     }
     case 'remind': {
-      return shortCategory.value
+      return [shortCategory.value, '提醒'].filter(Boolean).join(' · ')
+    }
+    case 'frequency': {
+      return [shortCategory.value, '频次'].filter(Boolean).join(' · ')
+    }
+    case 'total': {
+      return [shortCategory.value, '累计'].filter(Boolean).join(' · ')
     }
     default: {
       return shortCategory.value
