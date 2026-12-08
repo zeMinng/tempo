@@ -1,91 +1,175 @@
 <template>
   <view class="page">
-    <view class="status">
-      <text class="sub">{{ headNote }}</text>
-      <text class="sub">· 本周 {{ weekDone }}</text>
-      <text v-if="refillCount" class="sub is-alert">· {{ refillCount }} 件该补</text>
-    </view>
-
-    <wd-notice-bar
-      v-if="urgentNotice"
-      :text="urgentNotice"
-      :type="overdueCount ? 'danger' : 'warning'"
-      prefix="warning"
-      :scrollable="false"
-      custom-style="margin-top: 16rpx; border-radius: 8px;"
-    />
-
-    <!-- 第一层：卡片背后是一件真实的物，点开就能处理 -->
-    <SectionHead :alert="overdueCount > 0" :note="`${actionThings.length} 件`" title="今天该动" />
-    <view v-if="actionThings.length" class="grid grid-two">
-      <view v-for="thing in actionThings" :key="thing.id" class="cell cell-two">
-        <ThingCard :remaining="today.remainingOf(thing)" :thing="thing" @open="openThing" />
+    <view class="overview">
+      <view class="metric">
+        <text class="metric-label">逾期</text>
+        <text :class="['metric-num', overdueCount ? 'is-late' : '']">{{ overdueCount }}</text>
       </view>
-    </view>
-    <view v-else class="panel empty-panel">
-      <wd-empty :icon-size="52" tip="今天没有要动的东西" />
-    </view>
-
-    <!-- 第二层：常驻节律，完成也不消失，只是顺延到下一轮 -->
-    <SectionHead :note="`${tiles.length} 项`" title="节律" />
-    <view class="grid grid-three">
-      <view v-for="tile in tiles" :key="`${tile.kind}-${tile.id}`" class="cell cell-three">
-        <RhythmTile :tile="tile" @open="openTile" />
+      <view class="metric">
+        <text class="metric-label">今天</text>
+        <text class="metric-num">{{ dueTodayCount }}</text>
+      </view>
+      <view class="metric">
+        <text class="metric-label">本周完成</text>
+        <text class="metric-num">{{ weekDone }}</text>
+      </view>
+      <view class="metric metric-tail">
+        <text class="metric-label">连续</text>
+        <text class="metric-num">{{ streakDays }}</text>
+        <text class="metric-label">天</text>
       </view>
     </view>
 
-    <!-- 第三层：提醒与单次，做完离场 -->
-    <SectionHead :note="`${todoList.length} 项`" title="提醒与单次" />
-    <view v-if="todoList.length" class="panel list">
-      <TodoRow
-        v-for="item in todoList"
-        :key="item.id"
-        :item="item"
-        @finish="finishItem"
-        @open="goDetail"
-      />
-    </view>
-    <view v-else class="panel empty-panel">
-      <wd-empty :icon-size="52" tip="没有待办的提醒与单次" />
-    </view>
-
-    <!-- 第四层：今天已完成，默认只有一行 -->
-    <view v-if="doneRows.length" class="done">
-      <wd-collapse v-model="doneOpen" :border="false">
-        <wd-collapse-item :border="false" :title="`今天已完成 ${doneRows.length} 项`" name="done">
-          <view v-for="row in doneRows" :key="row.id" class="done-row">
-            <text class="done-time">{{ row.time }}</text>
-            <text class="done-title">{{ row.title }}</text>
-            <text class="done-meta">{{ row.meta }}</text>
+    <view class="tabs">
+      <wd-tabs v-model="activeTab" swipeable animated color="#171717" inactive-color="#9a9a97">
+        <!-- 今天要处理：行式，能原地完成 -->
+        <wd-tab
+          :title="tabTitles.action"
+          :badge-props="tabBadges.action"
+          name="action"
+          :lazy="false"
+        >
+          <view class="tab-body">
+            <wd-cell-group v-if="todayActions.length" insert custom-style="margin: 0">
+              <TodayEntry
+                v-for="(entry, index) in todayActions"
+                :key="entry.id"
+                :action="entry.action"
+                :border="index > 0"
+                :category="entry.category"
+                :meta="entry.meta"
+                :tone="entry.tone"
+                :title="entry.title"
+                :value="entry.value"
+                @action="handleEntry(entry)"
+                @open="openEntry(entry)"
+              />
+            </wd-cell-group>
+            <view v-else class="panel empty-panel">
+              <text class="empty-text">今天没有要处理的事</text>
+            </view>
           </view>
-        </wd-collapse-item>
-      </wd-collapse>
-    </view>
+        </wd-tab>
 
-    <text class="foot">演示数据 · 记录落在本地，接接口后换成云端</text>
+        <!-- 正在进行：两列格子，看进度不催动作 -->
+        <wd-tab
+          :title="tabTitles.progress"
+          :badge-props="tabBadges.progress"
+          name="progress"
+          :lazy="false"
+        >
+          <view class="tab-body">
+            <view v-if="inProgress.length" class="grid">
+              <view v-for="entry in inProgress" :key="entry.id" class="grid-item">
+                <view class="card" hover-class="card-hover" @click="openEntry(entry)">
+                  <view class="card-head">
+                    <view class="card-copy">
+                      <text class="card-title">{{ entry.title }}</text>
+                      <text v-if="entry.category" class="card-cat">{{ entry.category }}</text>
+                    </view>
+                    <view class="card-ring">
+                      <ProgressRing
+                        :label="percentOf(entry)"
+                        :ratio="progressRatio(entry)"
+                        :size="80"
+                        unit-text="%"
+                      />
+                    </view>
+                  </view>
+                  <text :class="['card-value', entry.tone ? `is-${entry.tone}` : '']">{{
+                    entry.value
+                  }}</text>
+                </view>
+              </view>
+            </view>
+            <view v-else class="panel empty-panel">
+              <text class="empty-text">还没有正在进行的事</text>
+            </view>
+          </view>
+        </wd-tab>
+
+        <!-- 即将到期：左侧只留倒数，右侧点进详情 -->
+        <wd-tab
+          :title="tabTitles.upcoming"
+          :badge-props="tabBadges.upcoming"
+          name="upcoming"
+          :lazy="false"
+        >
+          <view class="tab-body">
+            <wd-cell-group v-if="upcoming.length" insert custom-style="margin: 0">
+              <TodayEntry
+                v-for="(entry, index) in upcoming"
+                :key="entry.id"
+                :border="index > 0"
+                link
+                :category="entry.category"
+                :meta="entry.meta"
+                :title="entry.title"
+                @open="openEntry(entry)"
+              >
+                <template #leading>
+                  <text class="lead-days">{{ urgency(entry) }}</text>
+                  <text class="lead-unit">天</text>
+                </template>
+              </TodayEntry>
+            </wd-cell-group>
+            <view v-else class="panel empty-panel">
+              <text class="empty-text">未来七天没有到期</text>
+            </view>
+          </view>
+        </wd-tab>
+
+        <!-- 今天已完成：只读行，点不动；要开放时连同 tabTitles.done 一起打开 -->
+        <!--
+        <wd-tab
+            :title="tabTitles.done"
+            :badge-props="tabBadges.done"
+            name="done"
+            :lazy="false"
+          >
+          <view class="tab-body">
+            <wd-cell-group v-if="doneRows.length" insert custom-style="margin: 0">
+              <TodayEntry
+                v-for="(row, index) in doneRows"
+                :key="row.id"
+                :border="index > 0"
+                :title="row.title"
+                :value="row.meta"
+                readonly
+              >
+                <template #leading>
+                  <text class="lead-time">{{ row.time }}</text>
+                </template>
+              </TodayEntry>
+            </wd-cell-group>
+            <view v-else class="panel empty-panel">
+              <text class="empty-text">今天还没有完成记录</text>
+            </view>
+          </view>
+        </wd-tab>
+        -->
+      </wd-tabs>
+    </view>
 
     <!-- 物件面板：一屏内完成一次处理 -->
     <wd-popup v-model="sheetVisible" position="bottom" round safe-area-inset-bottom>
       <view v-if="activeThing" class="sheet">
-        <view class="sheet-head">
-          <view class="sheet-title-box">
-            <text class="sheet-title">{{ activeThing.title }}</text>
-            <text class="sheet-sub">{{ sheetSub }}</text>
-          </view>
-          <wd-tag round size="small" variant="light">
-            {{ activeThing.form === 'consume' ? '消耗' : '更换' }}
-          </wd-tag>
+        <text class="sheet-title">{{ activeThing.title }}</text>
+        <text class="sheet-sub">{{ sheetSub }}</text>
+
+        <view class="panel sheet-panel">
+          <wd-cell-group size="large">
+            <wd-cell
+              v-for="(cell, index) in sheetCells"
+              :key="cell.label"
+              :border="index > 0"
+              :title="cell.label"
+              :value="cell.value"
+            />
+          </wd-cell-group>
         </view>
 
-        <wd-cell-group :border="true">
-          <wd-cell
-            v-for="cell in sheetCells"
-            :key="cell.label"
-            :label="cell.hint"
-            :title="cell.label"
-            :value="cell.value"
-          />
-        </wd-cell-group>
+        <text class="sheet-note">{{ sheetNote }}</text>
 
         <view class="sheet-foot">
           <wd-button
@@ -115,14 +199,31 @@ import { useToast } from '@wot-ui/ui'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 
-import RhythmTile from '@/components/today/RhythmTile.vue'
-import SectionHead from '@/components/today/SectionHead.vue'
-import ThingCard from '@/components/today/ThingCard.vue'
-import TodoRow from '@/components/today/TodoRow.vue'
+import ProgressRing from '@/components/ProgressRing.vue'
+import TodayEntry from '@/components/TodayEntry.vue'
 import { useAuthGuard } from '@/composables/use-auth-guard'
 import { useTodayStore } from '@/stores/today'
-import type { RhythmTileData, TempoItem, TempoThing } from '@/types/item'
-import { ringRatio, ringText, typeName } from '@/utils/item-display'
+import type { TempoItem, TempoThing } from '@/types/item'
+import { typeName } from '@/utils/item-display'
+
+/** 首页筛选用的类型口径：物件按形态，事项按进度模型 */
+type TypeKey = 'replace' | 'consume' | 'cycle' | 'frequency' | 'total' | 'remind' | 'once'
+
+interface HomeEntry {
+  id: string
+  kind: 'item' | 'thing'
+  typeKey: TypeKey
+  title: string
+  category: string
+  meta: string
+  value: string
+  tone?: 'overdue' | 'soon'
+  action?: string
+  item?: TempoItem
+  thing?: TempoThing
+}
+
+type TabKey = 'action' | 'progress' | 'upcoming' | 'done'
 
 const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
@@ -130,8 +231,10 @@ useAuthGuard()
 
 const today = useTodayStore()
 const toast = useToast('today-home')
-const { actionThings, doneList, doneThings, items, refillThings, rhythmThings, todoList } =
-  storeToRefs(today)
+const { doneList, doneThings, items, things } = storeToRefs(today)
+
+/** 四个分段对应四种看法：要动手的、正在跑的、快到的、已经做完的 */
+const activeTab = ref<TabKey>('action')
 
 const todayLabel = computed(() => {
   const now = new Date()
@@ -143,88 +246,353 @@ onShow(() => {
   uni.setNavigationBarTitle({ title: todayLabel.value })
 })
 
-const overdueCount = computed(
-  () => actionThings.value.filter((row) => today.remainingOf(row) < 0).length,
+const linkedItemIds = computed(
+  () =>
+    new Set(things.value.map((thing) => thing.itemId).filter((id): id is string => Boolean(id))),
 )
 
-/** 头部副文只讲一件面板说不出来的事：今天该动手的有几件、逾期的有几件 */
-const headNote = computed(() => {
-  if (!actionThings.value.length) {
-    return '今天没有到期的物件，节律照常'
-  }
-  const overdue = overdueCount.value
-  return overdue
-    ? `${actionThings.value.length} 件该动，${overdue} 件逾期`
-    : `${actionThings.value.length} 件该动`
-})
+function displayCategory(category?: string): string {
+  return (
+    category
+      ?.split('›')
+      .map((part) => part.trim())
+      .join(' / ') || '未分类'
+  )
+}
 
-/** Wot UI 提示条只在有明确行动信号时出现，避免首页常驻噪音。 */
-const urgentNotice = computed(() => {
-  const parts: string[] = []
-  if (overdueCount.value) {
-    parts.push(`${overdueCount.value} 项已逾期`)
+function itemValue(item: TempoItem): string {
+  if (item.paused) {
+    return '已暂停'
   }
-  if (refillCount.value) {
-    parts.push(`${refillCount.value} 件物品需要补货`)
+  if (item.type === 'frequency' && item.quota) {
+    return `${item.quota.period} ${item.quota.done}/${item.quota.target}`
   }
-  return parts.join(' · ')
-})
+  if (item.type === 'total' && item.progress) {
+    return `${item.progress.value}/${item.progress.target} ${item.progress.unit}`
+  }
+  return item.stateLabel
+}
 
-/* ── 第二层：物件与「频次 / 累计」拼成同一种格子 ────────── */
+/** 红只给逾期，琥珀给今天到期与一周内，其余保持墨色 */
+function itemTone(item: TempoItem): HomeEntry['tone'] {
+  const left = item.daysLeft
+  if (left === undefined) {
+    return undefined
+  }
+  if (left < 0) {
+    return 'overdue'
+  }
+  if (left <= 7 && (item.type === 'cycle' || item.type === 'once')) {
+    return 'soon'
+  }
+  return undefined
+}
 
-function itemTile(item: TempoItem): RhythmTileData {
-  const { unit, value } = ringText(item)
+function itemEntry(item: TempoItem, action?: string): HomeEntry {
   return {
-    daysLeft: item.daysLeft,
-    id: item.id,
+    action,
+    category: displayCategory(item.category),
+    id: `item-${item.id}`,
+    item,
     kind: 'item',
-    name: item.title,
-    ratio: ringRatio(item),
-    value: `${value}${unit}`,
+    typeKey: item.type,
+    meta: typeName(item.type),
+    title: item.title,
+    tone: itemTone(item),
+    value: itemValue(item),
   }
 }
 
-const tiles = computed<RhythmTileData[]>(() => {
-  const thingTiles = rhythmThings.value.map<RhythmTileData>((thing) => {
-    const left = today.remainingOf(thing)
-    const span = thing.spanDays ?? 0
-    return {
-      daysLeft: left,
-      id: thing.id,
-      kind: 'thing',
-      name: thing.title,
-      ratio: span > 0 ? Math.max(0, Math.min(1, left / span)) : 0,
-      value: left > 0 ? `剩 ${left} 天` : `${-left} 天前`,
-    }
-  })
+function thingEntry(thing: TempoThing, action?: string): HomeEntry {
+  const left = today.remainingOf(thing)
+  const consume = thing.form === 'consume'
+  let value = `还剩 ${left} 天`
+  if (thing.paused) {
+    value = '已暂停'
+  } else if (consume) {
+    value = left <= 0 ? '该补货' : `约剩 ${left} 天`
+  } else if (left < 0) {
+    value = `逾期 ${-left} 天`
+  } else if (left === 0) {
+    value = '今天更换'
+  }
 
-  const itemTiles = items.value
-    .filter((row) => row.type === 'frequency' || row.type === 'total')
-    .map((row) => itemTile(row))
+  let tone: HomeEntry['tone'] = undefined
+  if (left < 0) {
+    tone = 'overdue'
+  } else if (left <= 7) {
+    tone = 'soon'
+  }
 
-  return [...thingTiles, ...itemTiles]
+  return {
+    action,
+    category: displayCategory(thing.category),
+    id: `thing-${thing.id}`,
+    kind: 'thing',
+    meta: consume ? '消耗' : '更换',
+    typeKey: consume ? 'consume' : 'replace',
+    thing,
+    title: thing.title,
+    tone,
+    value,
+  }
+}
+
+/** 排序只看「离动手还有多久」，逾期为负，数字越小越靠前 */
+function urgency(entry: HomeEntry): number {
+  if (entry.thing) {
+    return today.remainingOf(entry.thing)
+  }
+  const { item } = entry
+  if (!item) {
+    return 0
+  }
+  if (item.type === 'frequency' || item.type === 'total') {
+    return 0
+  }
+  return item.daysLeft ?? 0
+}
+
+function byUrgency(left: HomeEntry, right: HomeEntry): number {
+  return urgency(left) - urgency(right)
+}
+
+/** 不改原数组的排序；ES2023 的 toSorted 在 TS 4.9 与旧微信内核里都没有 */
+function sortBy<T>(rows: T[], compare: (left: T, right: T) => number): T[] {
+  const copy = [...rows]
+  // eslint-disable-next-line unicorn/no-array-sort -- 已复制一份，不动调用方的数组
+  copy.sort(compare)
+  return copy
+}
+
+/** 合并物件与五类事项，关联的周期事项只显示其物件 */
+const todayActions = computed<HomeEntry[]>(() => {
+  const dueThings = things.value
+    .filter(
+      (thing) =>
+        thing.form !== 'archive' && !thing.paused && !thing.doneAt && today.remainingOf(thing) <= 0,
+    )
+    .map((thing) => thingEntry(thing, '处理'))
+
+  const dueItems = items.value
+    .filter((item) => {
+      if (item.paused || linkedItemIds.value.has(item.id)) {
+        return false
+      }
+      if (item.type === 'cycle' || item.type === 'once') {
+        return !item.doneAt && (item.daysLeft ?? 99) <= 0
+      }
+      if (item.type === 'frequency') {
+        return item.quota?.period === '今天' && item.quota.done < item.quota.target
+      }
+      return item.type === 'remind' && !item.doneAt
+    })
+    .map((item) => itemEntry(item, '完成'))
+
+  return sortBy([...dueThings, ...dueItems], byUrgency)
 })
 
-/* ── 第四层：物件事件与事项完成合并成一条时间线 ─────────── */
+/** 逾期与今天的拆分，比「待处理」这个总数更能说明现在该先动哪一个 */
+const overdueCount = computed(() => todayActions.value.filter((row) => urgency(row) < 0).length)
+const dueTodayCount = computed(() => todayActions.value.filter((row) => urgency(row) === 0).length)
 
-const doneOpen = ref<string[]>([])
+/** 连续有完成的天数：今天还没完成就从昨天往前数，断一天就停 */
+const streakDays = computed(() => {
+  let cursor = new Date()
+  if (!hasDone(cursor)) {
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  let streak = 0
+  for (let step = 0; step < 60; step += 1) {
+    if (!hasDone(cursor)) {
+      break
+    }
+    streak += 1
+    cursor = new Date(cursor)
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return streak
+})
+
+function hasDone(day: Date): boolean {
+  return today.recordsOf(toKey(day)).some((row) => row.status === 'done')
+}
+
+/** 正在使用的物件与常驻进度项，预览优先覆盖不同形态和进度类型 */
+const inProgress = computed<HomeEntry[]>(() => {
+  const thingRows = sortBy(
+    things.value.filter((thing) => {
+      if (thing.form === 'archive') {
+        return false
+      }
+      if (thing.paused) {
+        return true
+      }
+      const left = today.remainingOf(thing)
+      return left > 7 || (left > 0 && (thing.stock ?? 0) > 0)
+    }),
+    (left, right) => today.remainingOf(left) - today.remainingOf(right),
+  ).map((thing) => {
+    const entry = thingEntry(thing)
+    if (thing.paused) {
+      return entry
+    }
+    if (thing.form === 'replace' && thing.usedDays !== undefined) {
+      entry.value = `已用 ${thing.usedDays} 天`
+    } else if (thing.form === 'consume' && (thing.stock ?? 0) > 0) {
+      entry.value += ` · 囤 ${thing.stock} 件`
+    }
+    return entry
+  })
+
+  const itemRows = sortBy(
+    items.value
+      .filter((item) => {
+        if (linkedItemIds.value.has(item.id)) {
+          return false
+        }
+        if (item.paused) {
+          return item.type === 'cycle' || item.type === 'frequency' || item.type === 'total'
+        }
+        if (item.type === 'cycle') {
+          return (item.daysLeft ?? 99) > 7
+        }
+        return item.type === 'frequency' || item.type === 'total'
+      })
+      .map((item) => itemEntry(item)),
+    byUrgency,
+  )
+
+  const buckets = [
+    thingRows.filter((row) => row.thing?.form === 'replace'),
+    thingRows.filter((row) => row.thing?.form === 'consume'),
+    itemRows.filter((row) => row.item?.type === 'frequency'),
+    itemRows.filter((row) => row.item?.type === 'total'),
+    itemRows.filter((row) => row.item?.type === 'cycle'),
+  ]
+  const head = buckets.map((bucket) => bucket[0]).filter((row): row is HomeEntry => Boolean(row))
+  const picked = new Set(head.map((row) => row.id))
+
+  return [...head, ...[...thingRows, ...itemRows].filter((row) => !picked.has(row.id))]
+})
+
+/** 格子里的进度条：物件按已用天数，频次按额度，累计按目标 */
+function progressRatio(entry: HomeEntry): number {
+  const { thing } = entry
+  if (thing) {
+    const span = thing.spanDays ?? 0
+    if (span <= 0) {
+      return 0
+    }
+    const used = thing.form === 'consume' ? span - (thing.daysLeft ?? 0) : (thing.usedDays ?? 0)
+    return Math.min(1, Math.max(0, used / span))
+  }
+
+  const { item } = entry
+  if (!item) {
+    return 0
+  }
+  if (item.type === 'frequency' && item.quota) {
+    return item.quota.target > 0 ? Math.min(1, item.quota.done / item.quota.target) : 0
+  }
+  if (item.type === 'total' && item.progress) {
+    return item.progress.target > 0 ? Math.min(1, item.progress.value / item.progress.target) : 0
+  }
+  const total = item.totalDays ?? 0
+  if (total > 0 && item.daysLeft !== undefined) {
+    return Math.min(1, Math.max(0, (total - item.daysLeft) / total))
+  }
+  return 0
+}
+
+/** 环心显示的整数百分比 */
+function percentOf(entry: HomeEntry): string {
+  return `${Math.round(progressRatio(entry) * 100)}`
+}
+
+/** 未来七天的期限与可预测补货提醒 */
+const upcoming = computed<HomeEntry[]>(() => {
+  const nearThings = things.value
+    .filter((thing) => {
+      if (thing.form === 'archive' || thing.paused || thing.doneAt) {
+        return false
+      }
+      const left = today.remainingOf(thing)
+      if (left < 1 || left > 7) {
+        return false
+      }
+      return thing.form !== 'consume' || (thing.stock ?? 0) === 0
+    })
+    .map((thing) => thingEntry(thing))
+
+  const nearItems = items.value
+    .filter((item) => {
+      if (item.paused || item.doneAt || linkedItemIds.value.has(item.id)) {
+        return false
+      }
+      if (item.type !== 'once' && item.type !== 'cycle') {
+        return false
+      }
+      const left = item.daysLeft
+      return left !== undefined && left >= 1 && left <= 7
+    })
+    .map((item) => itemEntry(item))
+
+  return sortBy([...nearThings, ...nearItems], byUrgency)
+})
+
+/* ── 今天已完成：物件事件与事项记录合并 ───────────── */
 
 const doneRows = computed(() =>
-  [
-    ...doneThings.value.map((thing) => ({
-      id: `t-${thing.id}`,
-      meta: '物件',
-      time: thing.doneAt ?? '',
-      title: thing.title,
-    })),
-    ...doneList.value.map((item) => ({
-      id: `i-${item.id}`,
-      meta: typeName(item.type),
-      time: item.doneAt ?? '',
-      title: item.title,
-    })),
-  ].toSorted((left, right) => right.time.localeCompare(left.time)),
+  sortBy(
+    [
+      ...doneThings.value.map((thing: TempoThing) => ({
+        id: `t-${thing.id}`,
+        meta: '物件',
+        time: thing.doneAt ?? '',
+        title: thing.title,
+        typeKey: (thing.form === 'consume' ? 'consume' : 'replace') as TypeKey,
+      })),
+      ...doneList.value.map((item: TempoItem) => ({
+        id: `i-${item.id}`,
+        meta: typeName(item.type),
+        time: item.doneAt ?? '',
+        title: item.title,
+        typeKey: item.type,
+      })),
+    ],
+    (left, right) => right.time.localeCompare(left.time),
+  ),
 )
+
+interface TabBadge {
+  value: number
+  max: number
+  type: 'info' | 'primary' | 'success' | 'warning' | 'danger',
+  shape: 'bubble' | 'square',
+  hidden?: boolean
+  border?: boolean
+}
+
+/** 角标口径：0 不显示（showZero 默认关），两位数收成 9+，灰底不抢墨色标题 */
+function tabBadge(value: number): TabBadge {
+  return { max: 9, type: 'info', value, shape: 'square', border: true}
+}
+
+/** 标题只留文字，计数交给 badge-props 的角标，不用再拼字符串 */
+const tabTitles: Record<TabKey, string> = {
+  action: '要处理',
+  done: '已完成',
+  progress: '正在进行',
+  upcoming: '即将到期',
+}
+
+const tabBadges = computed<Record<TabKey, TabBadge>>(() => ({
+  action: tabBadge(todayActions.value.length),
+  done: tabBadge(doneRows.value.length),
+  progress: tabBadge(inProgress.value.length),
+  upcoming: tabBadge(upcoming.value.length),
+}))
 
 /* ── 物件面板 ─────────────────────────────────── */
 
@@ -233,7 +601,11 @@ const sheetVisible = ref(false)
 
 const sheetSub = computed(() => {
   const thing = activeThing.value
-  return [thing?.category, thing?.place].filter(Boolean).join(' · ')
+  if (!thing) {
+    return ''
+  }
+  const form = thing.form === 'consume' ? '消耗品' : '更换物件'
+  return [form, displayCategory(thing.category), thing.place].filter(Boolean).join(' · ')
 })
 
 const sheetCells = computed(() => {
@@ -243,22 +615,29 @@ const sheetCells = computed(() => {
   }
   if (thing.form === 'consume') {
     return [
-      { hint: '按历史单件天数估', label: '单件可用', value: `${thing.spanDays ?? 0} 天` },
-      { hint: '开封一件自动减一', label: '库存', value: `${thing.stock ?? 0} 件` },
-      { hint: '上次买到手的时间', label: '上次购买', value: thing.lastAt ?? '未记录' },
-      {
-        hint: thing.lastPrice && thing.price ? `本次 ¥${thing.price}` : '还没记过第二笔',
-        label: '上次价格',
-        value: thing.lastPrice ? `¥${thing.lastPrice}` : '未记录',
-      },
+      { label: '单件可用', value: `${thing.spanDays ?? 0} 天` },
+      { label: '库存', value: `${thing.stock ?? 0} 件` },
+      { label: '上次购买', value: thing.lastAt ?? '未记录' },
+      { label: '上次价格', value: thing.lastPrice ? `¥${thing.lastPrice}` : '未记录' },
     ]
   }
   return [
-    { hint: '换新后归零重算', label: '更换间隔', value: `每 ${thing.spanDays ?? 0} 天` },
-    { hint: '距上次更换', label: '已用', value: `${thing.usedDays ?? 0} 天` },
-    { hint: '上次动作', label: '上次更换', value: thing.lastAt ?? '未记录' },
-    { hint: '放在哪', label: '位置', value: thing.place ?? '未记录' },
+    { label: '更换间隔', value: `每 ${thing.spanDays ?? 0} 天` },
+    { label: '已用', value: `${thing.usedDays ?? 0} 天` },
+    { label: '上次更换', value: thing.lastAt ?? '未记录' },
+    { label: '位置', value: thing.place ?? '未记录' },
   ]
+})
+
+const sheetNote = computed(() => {
+  const thing = activeThing.value
+  if (!thing) {
+    return ''
+  }
+  if (thing.form === 'consume') {
+    return '按历史单件天数估算，开封一件库存自动减一'
+  }
+  return thing.lastAt ? `换新后归零重算，上次 ${thing.lastAt}` : '换新后归零重算'
 })
 
 function openThing(thing: TempoThing) {
@@ -266,14 +645,19 @@ function openThing(thing: TempoThing) {
   sheetVisible.value = true
 }
 
-function openTile(tile: RhythmTileData) {
-  if (tile.kind === 'item') {
-    uni.navigateTo({ url: `/pages/item/detail?id=${tile.id}` })
-    return
+function openEntry(entry: HomeEntry) {
+  if (entry.thing) {
+    openThing(entry.thing)
+  } else if (entry.item) {
+    goDetail(entry.item)
   }
-  const thing = today.things.find((row) => row.id === tile.id)
-  if (thing) {
-    openThing(thing)
+}
+
+function handleEntry(entry: HomeEntry) {
+  if (entry.thing) {
+    openThing(entry.thing)
+  } else if (entry.item) {
+    finishItem(entry.item)
   }
 }
 
@@ -309,7 +693,7 @@ function finishItem(item: TempoItem) {
   toast.success('已完成')
 }
 
-/* ── 头部指标与跳转 ───────────────────────────── */
+/* ── 头部指标 ────────────────────────────────── */
 
 function toKey(target: Date): string {
   const month = `${target.getMonth() + 1}`.padStart(2, '0')
@@ -332,8 +716,6 @@ const weekDone = computed(() => {
   return sum
 })
 
-const refillCount = computed(() => refillThings.value.length)
-
 function goDetail(item: TempoItem) {
   uni.navigateTo({ url: `/pages/item/detail?id=${item.id}` })
 }
@@ -346,136 +728,223 @@ function goDetail(item: TempoItem) {
   max-width: 900rpx;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 0 32rpx calc(120rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
 
-/* 原生导航栏显示日期，这里只留一行状态：该动几件、本周完成、几件该补 */
-.status {
+/* 分段器上方只回答一件事：今天欠了多少、已经还了多少、连着坚持了几天 */
+.overview {
   display: flex;
-  flex-wrap: wrap;
+  gap: 28rpx;
   align-items: baseline;
-  gap: 2rpx 10rpx;
-  padding: 22rpx 2rpx 20rpx;
+  padding: 12rpx 4rpx 0;
 }
-.sub {
+
+.metric {
+  display: flex;
+  gap: 8rpx;
+  align-items: baseline;
+}
+
+.metric-tail {
+  margin-left: auto;
+}
+
+.metric-label {
   color: $tempo-ink3;
-  font-size: 23rpx;
+  font-size: 24rpx;
   line-height: 1.4;
 }
-.sub.is-alert {
+
+.metric-num {
+  color: $tempo-ink;
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.metric-num.is-late {
   color: $tempo-red;
 }
 
-/* 小程序不支持 css grid，且父级改不到子组件根节点（样式隔离），
-   所以宽度交给页面自己的 .cell 包裹层，子组件内部只负责撑满 */
-.grid {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0 -6rpx;
+.tabs {
+  margin-top: 24rpx;
+  overflow: hidden;
+  border-radius: 12rpx;
 }
-.cell {
-  box-sizing: border-box;
-  padding: 0 6rpx 12rpx;
-}
-.cell-two {
-  width: 50%;
-}
-.cell-three {
-  width: 33.3333%;
+
+.tab-body {
+  margin-top: 24rpx;
 }
 
 .panel {
+  overflow: hidden;
   border-radius: 8px;
   background: $tempo-panel;
 }
-.panel.list {
-  padding: 0 24rpx;
-}
+
 .empty-panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 180rpx;
-  padding: 20rpx 0;
+  min-height: 240rpx;
+  padding: 16rpx 32rpx;
 }
 
-.done {
-  margin-top: 28rpx;
-  overflow: hidden;
+.empty-text {
+  color: $tempo-ink3;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
+/* 两列格子：用百分比分宽，避免 calc 里混 rpx 在 H5 与小程序两端表现不一致 */
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 16rpx;
+}
+
+.grid-item {
+  display: flex;
+  width: 49%;
+}
+
+/* 卡片直接写在本页：小程序里自定义组件节点是行内节点，
+   放在 flex 容器里只会按内容宽度收缩，两列宽度会塌掉 */
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8rpx;
+  padding: 24rpx;
   border-radius: 8px;
   background: $tempo-panel;
 }
-.done-row {
+
+.card-hover {
+  background: $tempo-fill;
+}
+
+.card-head {
   display: flex;
-  align-items: baseline;
-  gap: 16rpx;
-  padding: 14rpx 0;
-  border-top: 1rpx solid $tempo-line;
+  gap: 8rpx;
+  align-items: flex-start;
 }
-.done-time {
+
+.card-ring {
   flex-shrink: 0;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.4;
 }
-.done-title {
+
+.card-copy {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+  padding-top: 2rpx;
+}
+
+.card-title {
   overflow: hidden;
-  color: $tempo-ink2;
-  font-size: 26rpx;
+  min-width: 0;
+  color: $tempo-ink;
+  font-size: 28rpx;
+  font-weight: 500;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.done-meta {
-  flex-shrink: 0;
+
+.card-cat {
+  overflow: hidden;
   color: $tempo-ink3;
   font-size: 21rpx;
-  line-height: 1.4;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.foot {
-  display: block;
-  margin-top: 36rpx;
+.card-value {
+  margin-top: auto;
+  overflow: hidden;
+  color: $tempo-ink2;
+  font-size: 24rpx;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-value.is-overdue {
+  color: $tempo-red;
+}
+
+.card-value.is-soon {
+  color: $tempo-amber;
+}
+
+/* 即将到期的倒数块与已完成的时间块，都占左区固定宽度 */
+.lead-days {
+  min-width: 36rpx;
+  color: $tempo-ink;
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.lead-unit {
+  margin-left: 4rpx;
   color: $tempo-ink3;
-  font-size: 21rpx;
-  line-height: 1.6;
-  text-align: center;
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.lead-time {
+  width: 100rpx;
+  color: $tempo-ink3;
+  font-size: 26rpx;
+  line-height: 1.5;
 }
 
 /* 物件面板 */
 .sheet {
-  padding: 32rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+  padding: 40rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
 }
-.sheet-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16rpx;
-  padding-bottom: 22rpx;
-}
-.sheet-title-box {
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
-  min-width: 0;
-}
+
 .sheet-title {
+  display: block;
   color: $tempo-ink;
   font-size: 36rpx;
   font-weight: 600;
   line-height: 1.3;
 }
+
 .sheet-sub {
+  display: block;
+  margin-top: 6rpx;
   color: $tempo-ink3;
   font-size: 23rpx;
-  line-height: 1.3;
+  line-height: 1.4;
 }
+
+.sheet-panel {
+  margin-top: 24rpx;
+}
+
+.sheet-note {
+  display: block;
+  margin: 16rpx 8rpx 0;
+  color: $tempo-ink3;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+
 .sheet-foot {
   display: flex;
   flex-direction: column;
   gap: 16rpx;
-  margin-top: 30rpx;
+  margin-top: 32rpx;
 }
 </style>
