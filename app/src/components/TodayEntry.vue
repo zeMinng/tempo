@@ -13,29 +13,26 @@
 
       <view class="row-main">
         <text class="row-title">{{ title }}</text>
-        <text v-if="subtitle" class="row-sub">{{ subtitle }}</text>
+        <text v-if="meta" class="row-sub">{{ meta }}</text>
       </view>
 
       <text v-if="value" :class="['row-value', tone ? `is-${tone}` : '']">{{ value }}</text>
 
       <view v-if="action" class="row-action" @click.stop="emit('action')">
-        <wd-button size="small" type="primary">{{ action }}</wd-button>
+        <wd-button size="small" variant="plain" type="info">{{ action }}</wd-button>
       </view>
     </view>
   </wd-cell>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 /**
  * 首页的一条记录，直接用「我的」页那套 wd-cell（size=large）：
  * 32rpx 内边距、32rpx 标题、内缩 24rpx 的半分隔线、行尾箭头都是组件自带的。
- * 内容整块塞进默认插槽，好让名称、类别、状态值、按钮排在一行里不被 50/50 分栏切碎。
+ * 主行只放名称，第二行放「类型 · 日期」这类元数据，状态值单独靠右。
  */
 const {
   title,
-  category = '',
   meta = '',
   value = '',
   tone = undefined,
@@ -45,7 +42,6 @@ const {
   readonly = false,
 } = defineProps<{
   title: string
-  category?: string
   meta?: string
   value?: string
   tone?: 'overdue' | 'soon'
@@ -60,8 +56,6 @@ const emit = defineEmits<{
   action: []
 }>()
 
-const subtitle = computed(() => [category, meta].filter(Boolean).join(' · '))
-
 function onOpen() {
   if (!readonly) {
     emit('open')
@@ -72,7 +66,7 @@ function onOpen() {
 <style lang="scss" scoped>
 .row {
   display: flex;
-  gap: 16rpx;
+  gap: 20rpx;
   align-items: center;
   width: 100%;
   min-width: 0;
@@ -80,45 +74,50 @@ function onOpen() {
   text-align: left;
 }
 
+/* 倒数块跟标题首行对齐，不跟着两行内容居中，否则会浮在中间 */
 .row-lead {
   display: flex;
   flex-shrink: 0;
+  align-self: flex-start;
   align-items: baseline;
 }
 
 .row-main {
   display: flex;
   flex: 1;
-  gap: 12rpx;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 6rpx;
   min-width: 0;
 }
 .row-title {
-  flex-shrink: 1;
-  min-width: 0;
   overflow: hidden;
   color: $tempo-ink;
   font-size: 32rpx;
-  line-height: 1.5;
+  font-weight: 500;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .row-sub {
-  flex-shrink: 2;
-  min-width: 0;
   overflow: hidden;
   color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.5;
+  font-size: 24rpx;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* 状态是这一行真正要看的东西：与标题同级、加粗、固定列宽右对齐，竖着扫也能对上 */
 .row-value {
   flex-shrink: 0;
-  color: $tempo-ink2;
-  font-size: 30rpx;
-  line-height: 1.5;
+  width: 176rpx;
+  overflow: hidden;
+  color: $tempo-ink;
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: right;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .row-value.is-overdue {

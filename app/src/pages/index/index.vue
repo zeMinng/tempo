@@ -1,27 +1,18 @@
 <template>
   <view class="page">
-    <view class="overview">
-      <view class="metric">
-        <text class="metric-label">逾期</text>
-        <text :class="['metric-num', overdueCount ? 'is-late' : '']">{{ overdueCount }}</text>
-      </view>
-      <view class="metric">
-        <text class="metric-label">今天</text>
-        <text class="metric-num">{{ dueTodayCount }}</text>
-      </view>
-      <view class="metric">
-        <text class="metric-label">本周完成</text>
-        <text class="metric-num">{{ weekDone }}</text>
-      </view>
-      <view class="metric metric-tail">
-        <text class="metric-label">连续</text>
-        <text class="metric-num">{{ streakDays }}</text>
-        <text class="metric-label">天</text>
-      </view>
+    <!-- 排序：只换读法，不换数据；「正在进行」按形态分桶，不受这里影响 -->
+    <view v-if="activeTab !== 'progress'" class="toolbar">
+      <wd-drop-menu class="toolbar-menu" :duration="150">
+        <wd-drop-menu-item
+          v-model="sortMode"
+          :options="sortOptions"
+          @change="onSortChange"
+        />
+      </wd-drop-menu>
     </view>
 
     <view class="tabs">
-      <wd-tabs v-model="activeTab" swipeable animated color="#171717" inactive-color="#9a9a97">
+      <wd-tabs v-model="activeTab" color="#171717" inactive-color="#9a9a97">
         <!-- 今天要处理：行式，能原地完成 -->
         <wd-tab
           :title="tabTitles.action"
@@ -30,21 +21,28 @@
           :lazy="false"
         >
           <view class="tab-body">
-            <wd-cell-group v-if="todayActions.length" insert custom-style="margin: 0">
-              <TodayEntry
-                v-for="(entry, index) in todayActions"
-                :key="entry.id"
-                :action="entry.action"
-                :border="index > 0"
-                :category="entry.category"
-                :meta="entry.meta"
-                :tone="entry.tone"
-                :title="entry.title"
-                :value="entry.value"
-                @action="handleEntry(entry)"
-                @open="openEntry(entry)"
-              />
-            </wd-cell-group>
+            <template v-if="actionGroups.length">
+              <view v-for="group in actionGroups" :key="group.key" class="group">
+                <view v-if="group.label" class="group-head">
+                  <text class="group-label">{{ group.label }}</text>
+                  <text class="group-count">{{ group.rows.length }}</text>
+                </view>
+                <wd-cell-group insert custom-style="margin: 0">
+                  <TodayEntry
+                    v-for="(entry, index) in group.rows"
+                    :key="entry.id"
+                    :action="entry.action"
+                    :border="index > 0"
+                    :meta="entry.meta"
+                    :tone="entry.tone"
+                    :title="entry.title"
+                    :value="entry.value"
+                    @action="handleEntry(entry)"
+                    @open="openEntry(entry)"
+                  />
+                </wd-cell-group>
+              </view>
+            </template>
             <view v-else class="panel empty-panel">
               <text class="empty-text">今天没有要处理的事</text>
             </view>
@@ -96,23 +94,30 @@
           :lazy="false"
         >
           <view class="tab-body">
-            <wd-cell-group v-if="upcoming.length" insert custom-style="margin: 0">
-              <TodayEntry
-                v-for="(entry, index) in upcoming"
-                :key="entry.id"
-                :border="index > 0"
-                link
-                :category="entry.category"
-                :meta="entry.meta"
-                :title="entry.title"
-                @open="openEntry(entry)"
-              >
-                <template #leading>
-                  <text class="lead-days">{{ urgency(entry) }}</text>
-                  <text class="lead-unit">天</text>
-                </template>
-              </TodayEntry>
-            </wd-cell-group>
+            <template v-if="upcomingGroups.length">
+              <view v-for="group in upcomingGroups" :key="group.key" class="group">
+                <view v-if="group.label" class="group-head">
+                  <text class="group-label">{{ group.label }}</text>
+                  <text class="group-count">{{ group.rows.length }}</text>
+                </view>
+                <wd-cell-group insert custom-style="margin: 0">
+                  <TodayEntry
+                    v-for="(entry, index) in group.rows"
+                    :key="entry.id"
+                    :border="index > 0"
+                    link
+                    :meta="entry.meta"
+                    :title="entry.title"
+                    @open="openEntry(entry)"
+                  >
+                    <template #leading>
+                      <text class="lead-days">{{ urgency(entry) }}</text>
+                      <text class="lead-unit">天</text>
+                    </template>
+                  </TodayEntry>
+                </wd-cell-group>
+              </view>
+            </template>
             <view v-else class="panel empty-panel">
               <text class="empty-text">未来七天没有到期</text>
             </view>
@@ -288,6 +293,38 @@ function itemTone(item: TempoItem): HomeEntry['tone'] {
   return undefined
 }
 
+/** 类型用用户词，不露「周期性 / 频次性」这类模型说法 */
+const TYPE_LABELS: Record<TypeKey, string> = {
+  consume: '消耗',
+  cycle: '周期',
+  frequency: '频次',
+  once: '一次性',
+  remind: '提醒',
+  replace: '更换',
+  total: '累计',
+}
+
+/** 日期只回答「哪天到期」，与右侧「还剩 3 天」分工，不重复 */
+function dateOf(offsetDays: number): string {
+  const day = new Date()
+  day.setDate(day.getDate() + offsetDays)
+  return `${day.getMonth() + 1}月${day.getDate()}日`
+}
+
+/** 事项的日期：提醒给时刻，周期与一次性给到期日；频次和累计的进度已经写在本轮文案里 */
+function whenOfItem(item: TempoItem): string {
+  if (item.type === 'remind') {
+    return item.remind ?? ''
+  }
+  if (item.type === 'frequency' || item.type === 'total') {
+    return ''
+  }
+  if (item.daysLeft === 0) {
+    return '今天到期'
+  }
+  return item.nextDue ? `${item.nextDue}到期` : ''
+}
+
 function itemEntry(item: TempoItem, action?: string): HomeEntry {
   return {
     action,
@@ -296,7 +333,7 @@ function itemEntry(item: TempoItem, action?: string): HomeEntry {
     item,
     kind: 'item',
     typeKey: item.type,
-    meta: typeName(item.type),
+    meta: [TYPE_LABELS[item.type], whenOfItem(item)].filter(Boolean).join(' · '),
     title: item.title,
     tone: itemTone(item),
     value: itemValue(item),
@@ -329,13 +366,23 @@ function thingEntry(thing: TempoThing, action?: string): HomeEntry {
     category: displayCategory(thing.category),
     id: `thing-${thing.id}`,
     kind: 'thing',
-    meta: consume ? '消耗' : '更换',
+    meta: [consume ? TYPE_LABELS.consume : TYPE_LABELS.replace, whenOfThing(thing, left)]
+      .filter(Boolean)
+      .join(' · '),
     typeKey: consume ? 'consume' : 'replace',
     thing,
     title: thing.title,
     tone,
     value,
   }
+}
+
+/** 物件的日期：剩 0 天落到今天，其余按剩余天数反推到期/用完那天 */
+function whenOfThing(thing: TempoThing, left: number): string {
+  if (left === 0) {
+    return thing.form === 'consume' ? '今天用完' : '今天到期'
+  }
+  return thing.form === 'consume' ? `${dateOf(left)}用完` : `${dateOf(left)}到期`
 }
 
 /** 排序只看「离动手还有多久」，逾期为负，数字越小越靠前 */
@@ -391,32 +438,6 @@ const todayActions = computed<HomeEntry[]>(() => {
 
   return sortBy([...dueThings, ...dueItems], byUrgency)
 })
-
-/** 逾期与今天的拆分，比「待处理」这个总数更能说明现在该先动哪一个 */
-const overdueCount = computed(() => todayActions.value.filter((row) => urgency(row) < 0).length)
-const dueTodayCount = computed(() => todayActions.value.filter((row) => urgency(row) === 0).length)
-
-/** 连续有完成的天数：今天还没完成就从昨天往前数，断一天就停 */
-const streakDays = computed(() => {
-  let cursor = new Date()
-  if (!hasDone(cursor)) {
-    cursor.setDate(cursor.getDate() - 1)
-  }
-  let streak = 0
-  for (let step = 0; step < 60; step += 1) {
-    if (!hasDone(cursor)) {
-      break
-    }
-    streak += 1
-    cursor = new Date(cursor)
-    cursor.setDate(cursor.getDate() - 1)
-  }
-  return streak
-})
-
-function hasDone(day: Date): boolean {
-  return today.recordsOf(toKey(day)).some((row) => row.status === 'done')
-}
 
 /** 正在使用的物件与常驻进度项，预览优先覆盖不同形态和进度类型 */
 const inProgress = computed<HomeEntry[]>(() => {
@@ -540,6 +561,96 @@ const upcoming = computed<HomeEntry[]>(() => {
 
   return sortBy([...nearThings, ...nearItems], byUrgency)
 })
+
+/* ── 排序：同一批数据换读法 ──────────────────────── */
+
+type SortMode = 'urgent' | 'type' | 'category' | 'place'
+
+const SORT_KEY = 'tempo:home-sort'
+
+const SORT_OPTIONS: { hint: string; key: SortMode; label: string }[] = [
+  { hint: '逾期在前', key: 'urgent', label: '按紧急' },
+  { hint: '更换 / 消耗…', key: 'type', label: '按类型' },
+  { hint: '生活 / 健康…', key: 'category', label: '按类别' },
+  { hint: '主卫 / 厨房…', key: 'place', label: '按位置' },
+]
+
+/** 分组顺序按用户最先要看的顺序排：要动手的形态在前，只读的度量在后 */
+const TYPE_ORDER: TypeKey[] = ['replace', 'consume', 'remind', 'cycle', 'frequency', 'once', 'total']
+
+function initialSort(): SortMode {
+  const saved = uni.getStorageSync(SORT_KEY) as SortMode | ''
+  return SORT_OPTIONS.some((option) => option.key === saved) ? (saved as SortMode) : 'urgent'
+}
+
+const sortMode = ref<SortMode>(initialSort())
+
+/** 下拉菜单选项：tip 说明这档怎么排 */
+const sortOptions = computed(() =>
+  SORT_OPTIONS.map((option) => ({
+    label: option.label,
+    tip: option.hint,
+    value: option.key,
+  })),
+)
+
+function onSortChange(payload: { value: string | number }) {
+  const key = payload.value as SortMode
+  if (SORT_OPTIONS.some((option) => option.key === key)) {
+    sortMode.value = key
+    uni.setStorageSync(SORT_KEY, key)
+  }
+}
+
+/** 一组同类的行；紧急排序只有一组且不显示标题，卡片就是原来那一张 */
+interface EntryGroup {
+  key: string
+  label: string
+  rows: HomeEntry[]
+}
+
+function groupHead(entry: HomeEntry): { key: string; label: string; order: number } {
+  if (sortMode.value === 'type') {
+    return {
+      key: entry.typeKey,
+      label: TYPE_LABELS[entry.typeKey],
+      order: TYPE_ORDER.indexOf(entry.typeKey),
+    }
+  }
+  if (sortMode.value === 'category') {
+    return { key: entry.category, label: entry.category, order: 0 }
+  }
+  const label = entry.thing?.place ?? '无位置'
+  return { key: label, label, order: 0 }
+}
+
+function groupsOf(rows: HomeEntry[]): EntryGroup[] {
+  const sorted = sortBy(rows, byUrgency)
+  if (sortMode.value === 'urgent') {
+    return sorted.length > 0 ? [{ key: 'all', label: '', rows: sorted }] : []
+  }
+
+  const buckets = new Map<string, { label: string; order: number; rows: HomeEntry[] }>()
+  for (const entry of sorted) {
+    const head = groupHead(entry)
+    const bucket = buckets.get(head.key) ?? { label: head.label, order: head.order, rows: [] }
+    bucket.rows.push(entry)
+    buckets.set(head.key, bucket)
+  }
+
+  const ordered = [...buckets.values()]
+  // eslint-disable-next-line unicorn/no-array-sort -- 已复制一份，不动 buckets
+  ordered.sort((left, right) =>
+    left.order === right.order
+      ? left.label.localeCompare(right.label, 'zh')
+      : left.order - right.order,
+  )
+
+  return ordered.map((bucket) => ({ key: bucket.label, label: bucket.label, rows: bucket.rows }))
+}
+
+const actionGroups = computed(() => groupsOf(todayActions.value))
+const upcomingGroups = computed(() => groupsOf(upcoming.value))
 
 /* ── 今天已完成：物件事件与事项记录合并 ───────────── */
 
@@ -693,29 +804,6 @@ function finishItem(item: TempoItem) {
   toast.success('已完成')
 }
 
-/* ── 头部指标 ────────────────────────────────── */
-
-function toKey(target: Date): string {
-  const month = `${target.getMonth() + 1}`.padStart(2, '0')
-  const day = `${target.getDate()}`.padStart(2, '0')
-  return `${target.getFullYear()}-${month}-${day}`
-}
-
-/** 本周一到今天完成的条数，物件事件也算一条 */
-const weekDone = computed(() => {
-  const now = new Date()
-  const offset = (now.getDay() + 6) % 7
-  let sum = 0
-
-  for (let index = 0; index <= offset; index += 1) {
-    const day = new Date(now)
-    day.setDate(now.getDate() - (offset - index))
-    sum += today.recordsOf(toKey(day)).filter((row) => row.status === 'done').length
-  }
-
-  return sum
-})
-
 function goDetail(item: TempoItem) {
   uni.navigateTo({ url: `/pages/item/detail?id=${item.id}` })
 }
@@ -723,58 +811,50 @@ function goDetail(item: TempoItem) {
 
 <style lang="scss" scoped>
 .page {
-  box-sizing: border-box;
   width: 100%;
-  max-width: 900rpx;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
-  background: $tempo-bg;
-}
-
-/* 分段器上方只回答一件事：今天欠了多少、已经还了多少、连着坚持了几天 */
-.overview {
-  display: flex;
-  gap: 28rpx;
-  align-items: baseline;
-  padding: 12rpx 4rpx 0;
-}
-
-.metric {
-  display: flex;
-  gap: 8rpx;
-  align-items: baseline;
-}
-
-.metric-tail {
-  margin-left: auto;
-}
-
-.metric-label {
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  line-height: 1.4;
-}
-
-.metric-num {
-  color: $tempo-ink;
-  font-size: 34rpx;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.metric-num.is-late {
-  color: $tempo-red;
+  height: 100%;
 }
 
 .tabs {
   margin-top: 24rpx;
-  overflow: hidden;
-  border-radius: 12rpx;
 }
 
-.tab-body {
+/* 分组标题：24rpx 灰字 + 右侧计数，与「我的」页小节同一套尺寸 */
+.group + .group {
+  margin-top: 40rpx;
+}
+
+/* 左右 32rpx 与 wd-cell 的内容内距对齐；标题不再贴着屏幕边 */
+.group-head {
+  display: flex;
+  gap: 16rpx;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 32rpx 12rpx;
+}
+
+/* 第一组顶着 tab 导航，单独补一点上间距；紧急排序没有标题，这条自然不生效 */
+.group:first-child .group-head {
   margin-top: 24rpx;
+}
+
+.group-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-count {
+  flex-shrink: 0;
+  color: $tempo-ink3;
+  font-size: 22rpx;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 .panel {
