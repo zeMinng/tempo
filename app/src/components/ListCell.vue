@@ -1,10 +1,6 @@
 <template>
   <view class="list-cell">
-    <wd-cell-group
-      insert
-      size="large"
-      custom-style="margin: 0"
-    >
+    <wd-cell-group insert size="large" custom-style="margin: 0">
       <wd-cell
         v-for="(item, index) in items"
         :key="item.key"

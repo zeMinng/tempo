@@ -40,6 +40,8 @@ const props = defineProps<{
   unitText?: string
   /** 覆盖弧长比例（0–1），频次与累计型按完成度而非剩余天数 */
   ratio?: number
+  /** 覆盖环心数字字号（rpx），列表行里缩小环径时用来保住可读性 */
+  valueSize?: number
 }>()
 
 const diameter = computed(() => props.size ?? 180)
@@ -67,7 +69,7 @@ const innerStyle = computed(() => ({
 }))
 
 const valueStyle = computed(() => ({
-  fontSize: `${Math.min(64, Math.round(diameter.value * 0.27))}rpx`,
+  fontSize: `${props.valueSize ?? Math.min(64, Math.round(diameter.value * 0.27))}rpx`,
 }))
 const unitStyle = computed(() => ({ fontSize: `${Math.round(diameter.value * 0.12)}rpx` }))
 

@@ -1,0 +1,359 @@
+<template>
+  <view class="page">
+    <view v-if="!thing" class="card empty">
+      <text class="empty-text">物件不存在或已被删除</text>
+    </view>
+
+    <template v-else>
+      <view class="hero">
+        <text class="kicker">{{ kicker }}</text>
+
+        <view class="ring-wrap">
+          <ProgressRing
+            :days-left="left"
+            :label="left <= 0 ? shortLabel : undefined"
+            :paused="thing.paused"
+            :ratio="ringRatio"
+            :size="280"
+            :total-days="thing.spanDays"
+            :unit-text="left <= 0 ? '' : thing.form === 'consume' ? '天' : '天后'"
+          />
+        </view>
+
+        <text class="title">{{ thing.title }}</text>
+        <text class="state" :class="{ 'is-alert': left < 0 }">{{ stateText }}</text>
+        <text class="sub">{{ subline }}</text>
+      </view>
+
+      <view class="panel cells">
+        <wd-cell-group>
+          <wd-cell
+            v-for="(cell, index) in cells"
+            :key="cell.label"
+            :border="index > 0"
+            size="large"
+            :title="cell.label"
+            :value="cell.value"
+          />
+        </wd-cell-group>
+      </view>
+
+      <!-- 与更换型物件一对一的周期事项，从这里回到事项视角 -->
+      <view v-if="linkedItem" class="panel link" @click="openItem">
+        <text class="link-label">对应事项</text>
+        <text class="link-title">{{ linkedItem.title }}</text>
+        <text class="link-arrow">→</text>
+      </view>
+
+      <text class="footnote">所有动作都在这一步完成，首页只负责展示</text>
+    </template>
+
+    <view v-if="thing" class="bar">
+      <view class="bar-inner">
+        <template v-if="thing.form === 'consume'">
+          <wd-button block size="large" variant="plain" @click="doFinish">用完了</wd-button>
+          <wd-button block size="large" type="primary" @click="doRestock">又买了一瓶</wd-button>
+        </template>
+        <template v-else>
+          <wd-button block size="large" type="primary" @click="doReplace">换新了</wd-button>
+          <wd-button block size="large" variant="plain" type="info" @click="togglePause">
+            {{ thing.paused ? '恢复' : '暂停' }}
+          </wd-button>
+        </template>
+      </view>
+    </view>
+
+    <wd-toast selector="thing-detail" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { onLoad } from '@dcloudio/uni-app'
+import { useToast } from '@wot-ui/ui'
+import { computed, ref } from 'vue'
+
+import ProgressRing from '@/components/ProgressRing.vue'
+import { useTodayStore } from '@/stores/today'
+import type { TempoThing } from '@/types/item'
+import { buildThingEntry, displayCategory, remainingOf } from '@/utils/home-entry'
+
+const toast = useToast('thing-detail')
+const today = useTodayStore()
+const thing = ref<TempoThing | null>(null)
+
+onLoad((query) => {
+  const id = typeof query?.id === 'string' ? query.id : ''
+  if (id) {
+    thing.value = today.findThingById(id)
+  }
+})
+
+/** 展示文案与首页同一套口径，不在这里另写一遍 */
+const entry = computed(() =>
+  thing.value
+    ? buildThingEntry(thing.value)
+    : { category: '', place: '', progressText: '', stateText: '', typeLabel: '' },
+)
+
+const left = computed(() => (thing.value ? remainingOf(thing.value) : 0))
+
+/** 环画「还剩多少」；已经到期就画满，红环比空环保留信息 */
+const ringRatio = computed(() => {
+  const span = thing.value?.spanDays ?? 0
+  if (span <= 0) {
+    return 0
+  }
+  if (left.value < 0) {
+    return 1
+  }
+  return Math.min(1, Math.max(0, left.value / span))
+})
+
+const shortLabel = computed(() => (thing.value?.form === 'consume' ? '该补货' : '该换'))
+
+const kicker = computed(() =>
+  [thing.value?.form === 'consume' ? '消耗品' : '更换物件', entry.value.category]
+    .filter(Boolean)
+    .join(' · '),
+)
+
+/** 环已经说了还剩多久，这里补一句「用了多久 / 该补货」 */
+const stateText = computed(() => {
+  const current = thing.value
+  if (!current) {
+    return ''
+  }
+  if (current.paused) {
+    return '已暂停'
+  }
+  if (current.form === 'consume') {
+    return entry.value.stateText
+  }
+  return `已用 ${current.usedDays ?? 0} 天 · 每 ${current.spanDays ?? 0} 天`
+})
+
+const subline = computed(() => entry.value.place)
+
+const cells = computed<{ label: string; value: string }[]>(() => {
+  const current = thing.value
+  if (!current) {
+    return []
+  }
+
+  const rows: { label: string; value: string }[] = [
+    { label: '形态', value: current.form === 'consume' ? '消耗品' : '更换物件' },
+    { label: '类别', value: displayCategory(current.category) },
+    { label: '位置', value: current.place || '未标注' },
+  ]
+
+  if (current.form === 'consume') {
+    rows.push(
+      { label: '单件可用', value: `${current.spanDays ?? 0} 天` },
+      { label: '库存', value: `${current.stock ?? 0} 件` },
+      { label: '上次购买', value: current.lastAt ?? '未记录' },
+      { label: '上次价格', value: current.lastPrice ? `¥${current.lastPrice}` : '未记录' },
+      { label: '当前单价', value: current.price ? `¥${current.price}` : '未记录' },
+    )
+    return rows
+  }
+
+  rows.push(
+    { label: '更换间隔', value: `每 ${current.spanDays ?? 0} 天` },
+    { label: '已用', value: `${current.usedDays ?? 0} 天` },
+    {
+      label: '剩余',
+      value: left.value < 0 ? `已逾期 ${-left.value} 天` : `${left.value} 天`,
+    },
+    { label: '上次更换', value: current.lastAt ?? '未记录' },
+  )
+  return rows
+})
+
+const linkedItem = computed(() => {
+  const id = thing.value?.itemId
+  return id ? today.findById(id) : null
+})
+
+function openItem() {
+  if (linkedItem.value) {
+    uni.navigateTo({ url: `/pages/item/detail?id=${linkedItem.value.id}` })
+  }
+}
+
+/** 换新是一次完整闭环，回首页看结果；消耗品的用完与补货留在本页连着做 */
+function backToHome() {
+  setTimeout(() => {
+    uni.navigateBack()
+  }, 400)
+}
+
+function doReplace() {
+  if (!thing.value) {
+    return
+  }
+  today.replaceThing(thing.value)
+  toast.success('已换新，下一轮从现在开始')
+  backToHome()
+}
+
+function doFinish() {
+  if (!thing.value) {
+    return
+  }
+  today.finishThing(thing.value)
+  toast.info('已记为用完，记得补货')
+}
+
+function doRestock() {
+  if (!thing.value) {
+    return
+  }
+  today.restockThing(thing.value)
+  toast.success('已入库，按新的一瓶重新计时')
+}
+
+function togglePause() {
+  if (!thing.value) {
+    return
+  }
+  today.toggleThingPause(thing.value)
+  toast.info(thing.value.paused ? '已暂停' : '已恢复')
+}
+</script>
+
+<style lang="scss" scoped>
+.page {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 8rpx 32rpx calc(300rpx + env(safe-area-inset-bottom));
+  background: $tempo-bg;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24rpx 0 8rpx;
+}
+
+.kicker {
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+.ring-wrap {
+  padding: 24rpx;
+  margin-top: 16rpx;
+}
+
+.title {
+  margin-top: 16rpx;
+  color: $tempo-ink;
+  font-size: 44rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.state {
+  margin-top: 8rpx;
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+.state.is-alert {
+  color: $tempo-red;
+}
+
+.sub {
+  margin-top: 12rpx;
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.panel {
+  overflow: hidden;
+  margin-top: 32rpx;
+  border-radius: 8px;
+  background: $tempo-panel;
+}
+
+.cells {
+  margin-top: 40rpx;
+}
+
+.link {
+  display: flex;
+  gap: 16rpx;
+  align-items: baseline;
+  padding: 32rpx;
+}
+
+.link-label {
+  flex-shrink: 0;
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.link-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: $tempo-ink;
+  font-size: 30rpx;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-arrow {
+  flex-shrink: 0;
+  color: $tempo-ink3;
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
+.footnote {
+  display: block;
+  margin-top: 32rpx;
+  color: $tempo-ink3;
+  font-size: 22rpx;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240rpx;
+}
+.empty-text {
+  color: $tempo-ink3;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
+.bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1px solid $tempo-line;
+  background: $tempo-panel;
+}
+.bar-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  max-width: 100%;
+  margin: 0 auto;
+}
+</style>

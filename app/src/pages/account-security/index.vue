@@ -4,12 +4,7 @@
     <ListCell :items="identityItems" @select="onIdentitySelect" />
 
     <view class="tabs-wrap">
-      <wd-tabs
-        v-model="activeTab"
-        color="#171717"
-        inactive-color="#9a9a97"
-        line-theme="underline"
-      >
+      <wd-tabs v-model="activeTab" color="#171717" inactive-color="#9a9a97" line-theme="underline">
         <wd-tab title="绑定手机/邮箱" name="bind">
           <view class="panel">
             <text class="panel-desc">绑定新的手机号或邮箱，用于登录与找回账号</text>
@@ -125,7 +120,13 @@
               </wd-form-item>
             </wd-form>
             <view class="panel-action">
-              <wd-button type="primary" size="large" block :loading="savingPassword" @click="savePassword">
+              <wd-button
+                type="primary"
+                size="large"
+                block
+                :loading="savingPassword"
+                @click="savePassword"
+              >
                 验证并设置密码
               </wd-button>
             </view>
@@ -143,7 +144,6 @@
 import { type FormSchema, useToast } from '@wot-ui/ui'
 import { computed, onMounted, reactive, ref } from 'vue'
 
-import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import {
   type AppIdentity,
   bindIdentity,
@@ -152,6 +152,7 @@ import {
   sendAuthCode,
   setPassword,
 } from '@/api/auth'
+import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import { useCountdown } from '@/composables/use-countdown'
 import { resolveIdentityType } from '@/utils/identity'
 
@@ -197,7 +198,8 @@ const identityItems = computed<ListCellItem[]>(() => [
 const bindSchema: FormSchema = {
   validate(model) {
     const issues = []
-    if (!String(model.target ?? '').trim()) issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
+    if (!String(model.target ?? '').trim())
+      issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
     if (!String(model.code ?? '').trim()) issues.push({ path: ['code'], message: '请输入验证码' })
     return issues
   },
@@ -206,7 +208,8 @@ const bindSchema: FormSchema = {
 const pwdSchema: FormSchema = {
   validate(model) {
     const issues = []
-    if (!String(model.target ?? '').trim()) issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
+    if (!String(model.target ?? '').trim())
+      issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
     if (!String(model.code ?? '').trim()) issues.push({ path: ['code'], message: '请输入验证码' })
     if (!String(model.password ?? '')) issues.push({ path: ['password'], message: '请输入密码' })
     if (!String(model.confirmPassword ?? '')) {

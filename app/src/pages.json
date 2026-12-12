@@ -25,6 +25,12 @@
       }
     },
     {
+      "path": "pages/thing/detail",
+      "style": {
+        "navigationBarTitleText": "物件详情"
+      }
+    },
+    {
       "path": "pages/calendar/index",
       "style": {
         "navigationBarTitleText": "日历"

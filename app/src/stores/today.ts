@@ -25,17 +25,15 @@ function addDays(days: number): string {
   return `${day.getMonth() + 1}月${day.getDate()}日`
 }
 
-/** 物件剩余天数：更换型按「间隔 − 已用」推，消耗型直接读预估剩余 */
-function remainingOf(thing: TempoThing): number {
-  if (thing.form === 'consume') {
-    return thing.daysLeft ?? 0
-  }
-  return (thing.spanDays ?? 0) - (thing.usedDays ?? 0)
-}
-
+/** 物件剩余天数由 utils/home-entry 统一算，store 不再自己推一遍 */
 function togglePause(item: TempoItem) {
   item.paused = !item.paused
   item.stateLabel = item.paused ? '已暂停' : '今天'
+}
+
+/** 物件的暂停与事项同义：只影响首页分区，不动时间轴 */
+function toggleThingPause(thing: TempoThing) {
+  thing.paused = !thing.paused
 }
 
 /**
@@ -86,130 +84,6 @@ export const useTodayStore = defineStore('today', () => {
   /** 唯一数据源：四层面板都从这里派生，不各自维护列表 */
   const items = ref<TempoItem[]>([
     // ── 周期：逾期 ────────────────────────────────
-    {
-      category: '生活 › 家居',
-      createdAt: '2025-09-12',
-      cycle: '每 90 天',
-      cycleLabel: '每 90 天',
-      daysLeft: -5,
-      fields: [
-        { label: '滤芯型号', value: 'RO-400G' },
-        { label: '安装位置', value: '橱柜下方' },
-      ],
-      firstDate: '2025-09-12',
-      id: 'o1',
-      lastDone: '9月1日',
-      lastLog: {
-        at: '9月1日 10:20',
-        fields: [
-          { label: '滤芯型号', value: 'RO-400G' },
-          { label: '出水流量', unit: 'L/min', value: '1.2' },
-        ],
-      },
-      nextDue: '11月30日',
-      note: '滤芯收在阳台柜第二层。更换后先放水 3 分钟再喝。',
-      periodEnd: '11-30',
-      periodStart: '09-01',
-      remind: '提前 3 天 09:00',
-      stateLabel: '逾期 5 天',
-      tags: '耗材',
-      title: '换净水器滤芯',
-      totalDays: 90,
-      type: 'cycle',
-    },
-    {
-      category: '交通 › 车辆',
-      createdAt: '2024-12-03',
-      cycle: '每 180 天',
-      cycleLabel: '每 180 天',
-      daysLeft: -2,
-      fields: [
-        { label: '机油规格', value: '5W-30' },
-        { label: '上次里程', unit: 'km', value: '42600' },
-      ],
-      firstDate: '2024-12-03',
-      id: 'o2',
-      lastDone: '6月5日',
-      lastLog: {
-        at: '6月5日 15:40',
-        fields: [
-          { label: '里程', unit: 'km', value: '42600' },
-          { label: '金额', unit: '元', value: '680' },
-        ],
-      },
-      nextDue: '12月3日',
-      note: '间隔 5,000 km 或 6 个月，以先到者为准。',
-      periodEnd: '12-03',
-      periodStart: '06-05',
-      remind: '提前 7 天 09:00',
-      stateLabel: '逾期 2 天',
-      tags: '保养',
-      title: '汽车保养',
-      totalDays: 180,
-      type: 'cycle',
-    },
-    {
-      category: '生活 › 家居',
-      createdAt: '2025-09-12',
-      cycle: '每 90 天',
-      cycleLabel: '每 90 天',
-      daysLeft: -5,
-      fields: [
-        { label: '滤芯型号', value: 'RO-400G' },
-        { label: '安装位置', value: '橱柜下方' },
-      ],
-      firstDate: '2025-09-12',
-      id: 'o1',
-      lastDone: '9月1日',
-      lastLog: {
-        at: '9月1日 10:20',
-        fields: [
-          { label: '滤芯型号', value: 'RO-400G' },
-          { label: '出水流量', unit: 'L/min', value: '1.2' },
-        ],
-      },
-      nextDue: '11月30日',
-      note: '滤芯收在阳台柜第二层。更换后先放水 3 分钟再喝。',
-      periodEnd: '11-30',
-      periodStart: '09-01',
-      remind: '提前 3 天 09:00',
-      stateLabel: '逾期 5 天',
-      tags: '耗材',
-      title: '换净水器滤芯',
-      totalDays: 90,
-      type: 'cycle',
-    },
-    {
-      category: '交通 › 车辆',
-      createdAt: '2024-12-03',
-      cycle: '每 180 天',
-      cycleLabel: '每 180 天',
-      daysLeft: -2,
-      fields: [
-        { label: '机油规格', value: '5W-30' },
-        { label: '上次里程', unit: 'km', value: '42600' },
-      ],
-      firstDate: '2024-12-03',
-      id: 'o2',
-      lastDone: '6月5日',
-      lastLog: {
-        at: '6月5日 15:40',
-        fields: [
-          { label: '里程', unit: 'km', value: '42600' },
-          { label: '金额', unit: '元', value: '680' },
-        ],
-      },
-      nextDue: '12月3日',
-      note: '间隔 5,000 km 或 6 个月，以先到者为准。',
-      periodEnd: '12-03',
-      periodStart: '06-05',
-      remind: '提前 7 天 09:00',
-      stateLabel: '逾期 2 天',
-      tags: '保养',
-      title: '汽车保养',
-      totalDays: 180,
-      type: 'cycle',
-    },
     {
       category: '生活 › 家居',
       createdAt: '2025-09-12',
@@ -680,67 +554,9 @@ export const useTodayStore = defineStore('today', () => {
     },
   ])
 
-  /** 第 1 层：周期项里逾期与今天到期的，一屏 4 张正好两行 */
-  const actionableList = computed(() =>
-    items.value
-      .filter((row) => row.type === 'cycle' && !row.doneAt && (row.daysLeft ?? 1) <= 0)
-      .toSorted((left, right) => (left.daysLeft ?? 0) - (right.daysLeft ?? 0)),
-  )
-
-  /** 第 2 层：周期 / 频次 / 累计全部常驻，已完成也不消失 */
-  const rhythmList = computed(() => {
-    const groupOrder: Record<string, number> = { cycle: 0, frequency: 1, total: 2 }
-    return items.value
-      .filter((row) => row.type === 'cycle' || row.type === 'frequency' || row.type === 'total')
-      .toSorted((left, right) => {
-        const leftLeft = left.daysLeft ?? 999
-        const rightLeft = right.daysLeft ?? 999
-        if (leftLeft !== rightLeft) {
-          return leftLeft - rightLeft
-        }
-        return (groupOrder[left.type] ?? 9) - (groupOrder[right.type] ?? 9)
-      })
-  })
-
-  /** 第 3 层：提醒与一次性，完成即离场 */
-  const todoList = computed(() =>
-    items.value.filter((row) => (row.type === 'remind' || row.type === 'once') && !row.doneAt),
-  )
-
-  /** 第 4 层：今天已完成，按时间倒序 */
+  /** 今天已完成，写进日历记录用；按时间倒序 */
   const doneList = computed(() =>
     items.value
-      .filter((row) => Boolean(row.doneAt))
-      .toSorted((left, right) => (right.doneAt ?? '').localeCompare(left.doneAt ?? '')),
-  )
-
-  const overdueCount = computed(
-    () => actionableList.value.filter((row) => (row.daysLeft ?? 0) < 0).length,
-  )
-  const dueCount = computed(() => actionableList.value.length - overdueCount.value)
-
-  /** 今天该动：逾期的、今天到期的、已经用完该补的，都从这里进第一层 */
-  const actionThings = computed(() =>
-    things.value
-      .filter((row) => !row.paused && !row.doneAt && remainingOf(row) <= 0)
-      .toSorted((left, right) => remainingOf(left) - remainingOf(right)),
-  )
-
-  /** 节律：还在周期里的物件常驻，完成也不消失，只是顺延到下一轮 */
-  const rhythmThings = computed(() =>
-    things.value
-      .filter((row) => !row.paused && remainingOf(row) > 0)
-      .toSorted((left, right) => remainingOf(left) - remainingOf(right)),
-  )
-
-  /** 头部「N 件该补」：一周内会用完的消耗品，含已经用完的 */
-  const refillThings = computed(() =>
-    things.value.filter((row) => row.form === 'consume' && (row.daysLeft ?? 0) <= 7),
-  )
-
-  /** 今天已完成的物件，与事项的完成记录合并进第四层 */
-  const doneThings = computed(() =>
-    things.value
       .filter((row) => Boolean(row.doneAt))
       .toSorted((left, right) => (right.doneAt ?? '').localeCompare(left.doneAt ?? '')),
   )
@@ -982,28 +798,23 @@ export const useTodayStore = defineStore('today', () => {
     return items.value.find((row) => row.id === id) ?? null
   }
 
+  function findThingById(id: string): TempoThing | null {
+    return things.value.find((row) => row.id === id) ?? null
+  }
+
   return {
-    actionThings,
-    actionableList,
-    doneList,
-    doneThings,
-    dueCount,
     findById,
+    findThingById,
     finish,
     finishThing,
     items,
-    overdueCount,
     recordDates,
     recordsOf,
-    refillThings,
-    remainingOf,
     replaceThing,
     restockThing,
-    rhythmList,
-    rhythmThings,
     skip,
     things,
-    todoList,
     togglePause,
+    toggleThingPause,
   }
 })
