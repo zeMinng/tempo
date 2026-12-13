@@ -85,7 +85,7 @@ const identityItems = computed<ListCellItem[]>(() => {
       title: row.label,
       value: row.value,
       link: true,
-      to: '/pages/account-security/index',
+      to: '/packageMine/pages/account-security/index',
     }))
   }
   return [
@@ -94,16 +94,16 @@ const identityItems = computed<ListCellItem[]>(() => {
       title: '登录方式',
       value: loading.value ? '' : '暂无',
       link: true,
-      to: '/pages/account-security/index',
+      to: '/packageMine/pages/account-security/index',
     },
   ]
 })
 
 const preferenceItems: ListCellItem[] = [
-  { key: 'spaces', title: '空间与成员', value: '个人空间', to: '/pages/spaces/index' },
+  { key: 'spaces', title: '空间与成员', value: '个人空间', to: '/packageMine/pages/spaces/index' },
   { key: 'notify', title: '通知偏好', link: true },
   { key: 'theme', title: '外观设置', link: true },
-  { key: 'about', title: '关于 Tempo', to: '/pages/about/index' },
+  { key: 'about', title: '关于 Tempo', to: '/packageMine/pages/about/index' },
 ]
 
 function showComingSoon(name: string) {

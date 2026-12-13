@@ -82,11 +82,11 @@ async function handleLogin() {
 }
 
 function openReset() {
-  uni.navigateTo({ url: '/pages/login/password-reset/index' })
+  uni.navigateTo({ url: '/pages/login/password-reset' })
 }
 
 function openRegister() {
-  uni.navigateTo({ url: '/pages/login/register/index' })
+  uni.navigateTo({ url: '/pages/login/register' })
 }
 </script>
 

@@ -41,7 +41,7 @@
     </view>
 
     <view class="submit">
-      <wd-button type="primary" size="large" block @click="showComingSoon">新建事项</wd-button>
+      <wd-button type="primary" size="large" block @click="openCreate">新建</wd-button>
     </view>
     <wd-toast selector="items" />
   </view>
@@ -65,8 +65,8 @@ function handleSearch() {
   }
 }
 
-function showComingSoon() {
-  toast.info('事项创建功能即将开放')
+function openCreate() {
+  uni.navigateTo({ url: '/packageRecord/pages/item/create' })
 }
 </script>
 

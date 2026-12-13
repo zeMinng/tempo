@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import type { TempoItem, TempoRecord, TempoThing } from '@/types/item'
+import { SEED_ITEMS, SEED_THINGS } from '@/config/seeds'
+import type { ItemDraft, TempoItem, TempoRecord, TempoThing, ThingDraft } from '@/types/item'
 
 /** 今天的 YYYY-MM-DD，日历与记录共用同一个自然日口径 */
 function todayKey(): string {
@@ -23,6 +24,170 @@ function addDays(days: number): string {
   const day = new Date()
   day.setDate(day.getDate() + days)
   return `${day.getMonth() + 1}月${day.getDate()}日`
+}
+
+/** YYYY-MM-DD 解析成当天零点：新建表单传的是纯日期，不能走 Date 的字符串解析 */
+function toDate(iso?: string): Date | null {
+  if (!iso) {
+    return null
+  }
+  const parts = iso.split('-').map(Number)
+  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) {
+    return null
+  }
+  return new Date(parts[0], parts[1] - 1, parts[2])
+}
+
+/** 某个纯日期到今天隔了几天，未来日期按 0 处理（新建时不该出现负数已用天数） */
+function daysSince(iso?: string): number {
+  const from = toDate(iso)
+  if (!from) {
+    return 0
+  }
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const diff = Math.round((todayStart.getTime() - from.getTime()) / 86_400_000)
+  return Math.max(0, diff)
+}
+
+/** 到某个纯日期还剩几天，负数是已过期；没填就是不设期限 */
+function daysUntil(iso?: string): number | undefined {
+  const to = toDate(iso)
+  if (!to) {
+    return undefined
+  }
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((to.getTime() - todayStart.getTime()) / 86_400_000)
+}
+
+/** 日期戳 → `9月12日`，详情页展示口径 */
+function shortOf(iso?: string): string {
+  const date = toDate(iso)
+  return date ? `${date.getMonth() + 1}月${date.getDate()}日` : ''
+}
+
+/** 新建 id 先按时间戳生成，接口接上后由后端返回 */
+function newId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+}
+
+/** 一句话倒计时：逾期、今天、还剩，只在这一处拼 */
+function deadlineLabel(left: number | undefined): string {
+  if (left === undefined) {
+    return '待处理'
+  }
+  if (left < 0) {
+    return `逾期 ${-left} 天`
+  }
+  return left === 0 ? '今天到期' : `还剩 ${left} 天`
+}
+
+/** 草稿 → 物件：档案只存参数，更换按间隔推已用，消耗按单件天数推剩余 */
+function thingFrom(draft: ThingDraft): TempoThing {
+  const attrs = (draft.attrs ?? []).filter((attr) => attr.label || attr.value)
+  const base = {
+    attrs,
+    category: draft.category,
+    form: draft.form,
+    id: newId('th'),
+    note: draft.note,
+    place: draft.place,
+    title: draft.title.trim(),
+  }
+
+  if (draft.form === 'archive') {
+    return base
+  }
+
+  if (draft.form === 'replace') {
+    return {
+      ...base,
+      lastAt: shortOf(draft.lastAt) || '今天',
+      spanDays: Math.max(1, Math.round(draft.replaceDays ?? 90)),
+      usedDays: daysSince(draft.lastAt),
+    }
+  }
+
+  const span = Math.max(1, Math.round(draft.daysPerUnit ?? 30))
+  const used = daysSince(draft.lastAt)
+  return {
+    ...base,
+    channel: draft.channel,
+    daysLeft: span - used,
+    lastAt: shortOf(draft.lastAt) || '今天',
+    lastPrice: draft.price,
+    price: draft.price,
+    spanDays: span,
+    spec: draft.spec,
+    stock: Math.max(0, Math.round(draft.stock ?? 0)),
+    usedDays: used,
+  }
+}
+
+/** 草稿 → 事项：五类各自补齐必需结构，缺字段会被首页算成「无期限」 */
+function itemFrom(draft: ItemDraft): TempoItem {
+  const fields = (draft.fields ?? []).filter((field) => field.label || field.value)
+  const base = {
+    category: draft.category,
+    createdAt: todayKey(),
+    fields,
+    id: newId('it'),
+    note: draft.note,
+    title: draft.title.trim(),
+    type: draft.type,
+  }
+
+  if (draft.type === 'frequency') {
+    const target = Math.max(1, Math.round(draft.quotaTarget ?? 1))
+    const period = draft.quotaPeriod || '本周'
+    return {
+      ...base,
+      cycleLabel: `0/${target} 次`,
+      quota: { done: 0, period, target },
+      stateLabel: `${period} 0/${target}`,
+    }
+  }
+
+  if (draft.type === 'remind') {
+    const when =
+      [shortOf(draft.remindDate) || '今天', draft.remindTime].filter(Boolean).join(' ') || '今天'
+    return { ...base, cycleLabel: when, remind: when, stateLabel: '待办' }
+  }
+
+  if (draft.type === 'total') {
+    const target = Math.max(1, Math.round(draft.totalTarget ?? 1))
+    const unit = draft.totalUnit || '次'
+    return {
+      ...base,
+      cycleLabel: `0/${target} ${unit}`,
+      progress: { target, unit, value: 0 },
+      stateLabel: `0/${target} ${unit}`,
+    }
+  }
+
+  if (draft.type === 'once') {
+    const left = daysUntil(draft.deadline)
+    return {
+      ...base,
+      cycleLabel: left === undefined ? '不设期限' : '一次性',
+      daysLeft: left,
+      nextDue: shortOf(draft.deadline),
+      stateLabel: deadlineLabel(left),
+    }
+  }
+
+  const total = Math.max(1, Math.round(draft.cycleDays ?? 7))
+  return {
+    ...base,
+    cycle: `每 ${total} 天`,
+    cycleLabel: `每 ${total} 天`,
+    daysLeft: total,
+    firstDate: todayKey(),
+    nextDue: addDays(total),
+    stateLabel: `${total} 天后`,
+    totalDays: total,
+  }
 }
 
 /** 物件剩余天数由 utils/home-entry 统一算，store 不再自己推一遍 */
@@ -81,642 +246,24 @@ function skip(item: TempoItem) {
 
 /** 今天看板的静态数据与操作；接口接入后由 /app/dashboard/today 替换初始值 */
 export const useTodayStore = defineStore('today', () => {
-  /** 唯一数据源：四层面板都从这里派生，不各自维护列表 */
-  const items = ref<TempoItem[]>([
-    // ── 周期：逾期 ────────────────────────────────
-    {
-      category: '生活 › 家居',
-      createdAt: '2025-09-12',
-      cycle: '每 90 天',
-      cycleLabel: '每 90 天',
-      daysLeft: -5,
-      fields: [
-        { label: '滤芯型号', value: 'RO-400G' },
-        { label: '安装位置', value: '橱柜下方' },
-      ],
-      firstDate: '2025-09-12',
-      id: 'o1',
-      lastDone: '9月1日',
-      lastLog: {
-        at: '9月1日 10:20',
-        fields: [
-          { label: '滤芯型号', value: 'RO-400G' },
-          { label: '出水流量', unit: 'L/min', value: '1.2' },
-        ],
-      },
-      nextDue: '11月30日',
-      note: '滤芯收在阳台柜第二层。更换后先放水 3 分钟再喝。',
-      periodEnd: '11-30',
-      periodStart: '09-01',
-      remind: '提前 3 天 09:00',
-      stateLabel: '逾期 5 天',
-      tags: '耗材',
-      title: '换净水器滤芯',
-      totalDays: 90,
-      type: 'cycle',
-    },
-    {
-      category: '交通 › 车辆',
-      createdAt: '2024-12-03',
-      cycle: '每 180 天',
-      cycleLabel: '每 180 天',
-      daysLeft: -2,
-      fields: [
-        { label: '机油规格', value: '5W-30' },
-        { label: '上次里程', unit: 'km', value: '42600' },
-      ],
-      firstDate: '2024-12-03',
-      id: 'o2',
-      lastDone: '6月5日',
-      lastLog: {
-        at: '6月5日 15:40',
-        fields: [
-          { label: '里程', unit: 'km', value: '42600' },
-          { label: '金额', unit: '元', value: '680' },
-        ],
-      },
-      nextDue: '12月3日',
-      note: '间隔 5,000 km 或 6 个月，以先到者为准。',
-      periodEnd: '12-03',
-      periodStart: '06-05',
-      remind: '提前 7 天 09:00',
-      stateLabel: '逾期 2 天',
-      tags: '保养',
-      title: '汽车保养',
-      totalDays: 180,
-      type: 'cycle',
-    },
-
-    // ── 周期：今天到期 ────────────────────────────
-    {
-      category: '植物 › 阳台',
-      createdAt: '2026-11-06',
-      cycle: '每 7 天',
-      cycleLabel: '每 7 天',
-      daysLeft: 0,
-      fields: [
-        { label: '位置', value: '客厅南窗' },
-        { label: '盆径', unit: 'cm', value: '18' },
-      ],
-      firstDate: '2026-11-06',
-      id: 'm1',
-      lastDone: '11月28日',
-      lastLog: {
-        at: '11月28日 19:05',
-        fields: [
-          { label: '是否施肥', value: '否' },
-          { label: '浇水量', unit: 'ml', value: '400' },
-        ],
-      },
-      nextDue: '12月5日',
-      note: '见干见湿，土表两指深干了再浇，忌积水。',
-      periodEnd: '12-05',
-      periodStart: '11-28',
-      remind: '提前 1 天 09:00',
-      stateLabel: '今天',
-      tags: '阳台',
-      title: '浇绿萝',
-      totalDays: 7,
-      type: 'cycle',
-    },
-    {
-      category: '生活 › 家居',
-      createdAt: '2026-06-04',
-      cycle: '每 30 天',
-      cycleLabel: '每 30 天',
-      daysLeft: 0,
-      firstDate: '2026-06-04',
-      id: 'd1',
-      lastDone: '11月5日',
-      nextDue: '12月5日',
-      periodEnd: '12-05',
-      periodStart: '11-05',
-      remind: '提前 1 天 09:00',
-      stateLabel: '今天',
-      title: '洗空调滤网',
-      totalDays: 30,
-      type: 'cycle',
-    },
-
-    // ── 周期：未来 ────────────────────────────────
-    {
-      category: '交通 › 电动车',
-      carrier: '小牛 U1',
-      createdAt: '2026-10-08',
-      cycle: '每 4 天',
-      cycleLabel: '每 4 天',
-      daysLeft: 1,
-      fields: [
-        { label: '电池', value: '48V 24Ah' },
-        { label: '上次里程', unit: 'km', value: '3820' },
-      ],
-      firstDate: '2026-10-08',
-      id: 'r1',
-      lastDone: '12月2日',
-      lastLog: {
-        at: '12月2日 21:10',
-        fields: [
-          { label: '充电前里程', unit: 'km', value: '3764' },
-          { label: '充电时长', unit: '小时', value: '6.5' },
-          { label: '距上次骑行', unit: 'km', value: '56' },
-        ],
-      },
-      nextDue: '12月6日',
-      note: '低于 30% 再充，充到跳灯即拔，避免整夜浮充。',
-      periodEnd: '12-06',
-      periodStart: '12-02',
-      remind: '提前 1 天 20:00',
-      stateLabel: '明天',
-      title: '电动车充电',
-      totalDays: 4,
-      type: 'cycle',
-    },
-    {
-      category: '交通 › 车辆',
-      createdAt: '2026-08-07',
-      cycle: '每 30 天',
-      cycleLabel: '每 30 天',
-      daysLeft: 2,
-      firstDate: '2026-08-07',
-      id: 'r2',
-      lastDone: '11月7日',
-      nextDue: '12月7日',
-      periodEnd: '12-07',
-      periodStart: '11-07',
-      stateLabel: '2 天后',
-      tags: '户外',
-      title: '洗车',
-      totalDays: 30,
-      type: 'cycle',
-    },
-    {
-      category: '生活 › 家居',
-      createdAt: '2026-06-01',
-      cycle: '每 7 天',
-      cycleLabel: '每 7 天',
-      daysLeft: 3,
-      firstDate: '2026-06-01',
-      id: 'r3',
-      lastDone: '12月1日',
-      nextDue: '12月8日',
-      periodEnd: '12-08',
-      periodStart: '12-01',
-      stateLabel: '3 天后',
-      tags: '清洁',
-      title: '换床单',
-      totalDays: 7,
-      type: 'cycle',
-    },
-    {
-      category: '生活 › 家居',
-      createdAt: '2026-09-11',
-      cycle: '每 90 天',
-      cycleLabel: '每 90 天',
-      daysLeft: 5,
-      firstDate: '2026-09-11',
-      id: 'r4',
-      lastDone: '9月11日',
-      nextDue: '12月10日',
-      periodEnd: '12-10',
-      periodStart: '09-11',
-      stateLabel: '5 天后',
-      tags: '五金',
-      title: '换龙头起泡器',
-      totalDays: 90,
-      type: 'cycle',
-    },
-    {
-      category: '植物 › 阳台',
-      createdAt: '2026-09-20',
-      cycle: '每 7 天',
-      cycleLabel: '每 7 天',
-      daysLeft: 7,
-      doneAt: '09:12',
-      fields: [
-        { label: '位置', value: '书房东窗' },
-        { label: '盆径', unit: 'cm', value: '24' },
-      ],
-      firstDate: '2026-09-20',
-      id: 'r5',
-      lastDone: '今天 09:12',
-      lastLog: {
-        at: '今天 09:12',
-        fields: [
-          { label: '是否施肥', value: '否' },
-          { label: '浇水量', unit: 'ml', value: '600' },
-        ],
-      },
-      nextDue: '12月12日',
-      note: '叶片发黏说明有介壳虫，用湿布擦。',
-      periodEnd: '12-12',
-      periodStart: '12-05',
-      stateLabel: '7 天后',
-      tags: '阳台',
-      title: '浇龟背竹',
-      totalDays: 7,
-      type: 'cycle',
-    },
-    {
-      category: '生活 › 个护',
-      createdAt: '2026-09-17',
-      cycle: '每 90 天',
-      cycleLabel: '每 90 天',
-      daysLeft: 11,
-      firstDate: '2026-09-17',
-      id: 'r6',
-      lastDone: '9月17日',
-      nextDue: '12月16日',
-      periodEnd: '12-16',
-      periodStart: '09-17',
-      stateLabel: '11 天后',
-      tags: '耗材',
-      title: '换牙刷头',
-      totalDays: 90,
-      type: 'cycle',
-    },
-
-    // ── 频次 ─────────────────────────────────────
-    {
-      category: '健康 › 运动',
-      createdAt: '2026-11-02',
-      cycleLabel: '每周 3 次',
-      daysLeft: 2,
-      id: 'f1',
-      lastDone: '今天 07:30',
-      nextDue: '12月7日',
-      quota: { done: 1, period: '本周', resetAt: '12月7日', target: 3 },
-      stateLabel: '本周 1/3',
-      title: '运动',
-      type: 'frequency',
-    },
-    {
-      category: '健康 › 饮食',
-      createdAt: '2026-11-20',
-      cycleLabel: '每天 8 杯',
-      daysLeft: 0,
-      id: 'f2',
-      lastDone: '今天 15:20',
-      quota: { done: 5, period: '今天', target: 8 },
-      stateLabel: '今天 5/8',
-      title: '喝水',
-      type: 'frequency',
-    },
-
-    // ── 累计 ─────────────────────────────────────
-    {
-      category: '学习 › 阅读',
-      createdAt: '2026-01-05',
-      cycleLabel: '今年 20 本',
-      id: 't1',
-      progress: { target: 20, unit: '本', value: 7 },
-      stateLabel: '7/20 本',
-      title: '读 20 本书',
-      type: 'total',
-    },
-    {
-      category: '健康 › 运动',
-      createdAt: '2026-03-01',
-      cycleLabel: '今年 100 km',
-      id: 't2',
-      progress: { target: 100, unit: 'km', value: 62 },
-      stateLabel: '62/100 km',
-      title: '跑步 100 km',
-      type: 'total',
-    },
-
-    // ── 提醒 ─────────────────────────────────────
-    {
-      category: '健康 › 用药',
-      createdAt: '2026-11-10',
-      cycleLabel: '每天 2 次',
-      doneAt: '08:10',
-      id: 'n1',
-      lastDone: '今天 08:10',
-      nextDue: '今晚 21:00',
-      remind: '早 8:00 / 晚 21:00',
-      stateLabel: '已完成',
-      title: '吃药',
-      type: 'remind',
-    },
-    {
-      category: '健康 › 体检',
-      createdAt: '2026-10-12',
-      cycleLabel: '每周 2 次',
-      id: 'n2',
-      lastDone: '12月3日 20:15',
-      remind: '晚 20:00',
-      stateLabel: '2 天前',
-      title: '量血压',
-      type: 'remind',
-    },
-
-    // ── 一次性 ───────────────────────────────────
-    {
-      category: '生活 › 缴费',
-      createdAt: '2026-11-25',
-      cycleLabel: '单次',
-      daysLeft: 5,
-      id: 's1',
-      nextDue: '12月10日',
-      note: '本月用电 186 度。',
-      periodEnd: '12月10日',
-      remind: '提前 3 天 09:00',
-      stateLabel: '还剩 5 天',
-      title: '交电费',
-      type: 'once',
-    },
-    {
-      category: '证件 › 驾照',
-      createdAt: '2020-12-20',
-      cycleLabel: '单次',
-      daysLeft: 15,
-      id: 's2',
-      nextDue: '12月20日',
-      note: '需体检报告与一寸白底照片，可提前 90 天办理。',
-      periodEnd: '12月20日',
-      remind: '提前 30 / 7 天',
-      stateLabel: '还剩 15 天',
-      title: '驾驶证换证',
-      type: 'once',
-    },
-  ])
-
+  /** 唯一数据源：首页三段都从这里派生，不各自维护列表 */
+  const items = ref<TempoItem[]>(SEED_ITEMS.map((draft) => itemFrom(draft)))
   /**
    * 物件：首页第一、二层的数据源。更换型与周期性事项一对一（itemId 指回去），
    * 消耗型只在这里，不生成固定事项
    */
-  const things = ref<TempoThing[]>([
-    {
-      category: '生活 › 洗护',
-      form: 'replace',
-      id: 'th-towel',
-      lastAt: '9月20日',
-      place: '主卫',
-      spanDays: 90,
-      title: '主卫毛巾',
-      usedDays: 78,
-    },
-    {
-      category: '生活 › 洗护',
-      form: 'replace',
-      id: 'th-brush',
-      itemId: 'r6',
-      place: '主卫',
-      spanDays: 90,
-      title: '电动牙刷头',
-      usedDays: 86,
-    },
-    {
-      category: '生活 › 家居',
-      form: 'replace',
-      id: 'th-filter',
-      itemId: 'o1',
-      place: '厨房',
-      spanDays: 90,
-      title: '净水器滤芯',
-      usedDays: 95,
-    },
-    {
-      category: '生活 › 家居',
-      form: 'replace',
-      id: 'th-sheet',
-      itemId: 'r3',
-      place: '主卧',
-      spanDays: 7,
-      title: '床单',
-      usedDays: 7,
-    },
-    {
-      category: '生活 › 洗护',
-      form: 'replace',
-      id: 'th-razor',
-      place: '主卫',
-      spanDays: 60,
-      title: '剃须刀头',
-      usedDays: 66,
-    },
-    {
-      category: '生活 › 洗护',
-      form: 'replace',
-      id: 'th-bathtowel',
-      place: '主卫',
-      spanDays: 180,
-      title: '浴巾',
-      usedDays: 150,
-    },
-    {
-      category: '生活 › 洗护',
-      form: 'consume',
-      id: 'th-cleanser',
-      lastAt: '9月12日',
-      lastPrice: 109,
-      place: '浴室柜',
-      price: 89,
-      spanDays: 82,
-      daysLeft: 12,
-      stock: 0,
-      title: '洗面奶',
-    },
-    {
-      category: '生活 › 洗护',
-      daysLeft: 3,
-      form: 'consume',
-      id: 'th-toothpaste',
-      place: '浴室柜',
-      price: 26,
-      spanDays: 60,
-      stock: 1,
-      title: '牙膏',
-    },
-    {
-      category: '生活 › 清洁',
-      daysLeft: 40,
-      form: 'consume',
-      id: 'th-laundry',
-      place: '阳台',
-      price: 59,
-      spanDays: 120,
-      stock: 2,
-      title: '洗衣液',
-    },
-    {
-      category: '饮食 › 咖啡',
-      daysLeft: 0,
-      form: 'consume',
-      id: 'th-coffee',
-      lastAt: '11月8日',
-      lastPrice: 78,
-      place: '厨房',
-      price: 88,
-      spanDays: 30,
-      stock: 0,
-      title: '咖啡豆',
-    },
-  ])
+  const things = ref<TempoThing[]>(SEED_THINGS.map((draft) => thingFrom(draft)))
 
   /** 今天已完成，写进日历记录用；按时间倒序 */
   const doneList = computed(() =>
-    items.value
+    [...items.value]
       .filter((row) => Boolean(row.doneAt))
-      .toSorted((left, right) => (right.doneAt ?? '').localeCompare(left.doneAt ?? '')),
+      // eslint-disable-next-line unicorn/no-array-sort -- 已复制一份，不动调用方的数组
+      .sort((left, right) => (right.doneAt ?? '').localeCompare(left.doneAt ?? '')),
   )
 
   /** 历史记录：日历回看只读这一份，事项后来怎么改都不影响已写入的快照 */
-  const records = ref<TempoRecord[]>([
-    {
-      category: '植物 › 阳台',
-      date: '2026-11-28',
-      id: 'h281',
-      time: '19:05',
-      title: '浇绿萝',
-      type: 'cycle',
-      status: 'done',
-    },
-    {
-      category: '交通 › 车辆',
-      date: '2026-11-30',
-      id: 'h301',
-      time: '10:20',
-      title: '洗车',
-      type: 'cycle',
-      status: 'done',
-    },
-    {
-      category: '健康 › 用药',
-      date: '2026-11-30',
-      id: 'h302',
-      time: '21:00',
-      title: '吃药',
-      type: 'remind',
-      status: 'done',
-    },
-    {
-      category: '健康 › 用药',
-      date: '2026-12-01',
-      id: 'h011',
-      time: '08:00',
-      title: '吃药',
-      type: 'remind',
-      status: 'done',
-    },
-    {
-      category: '生活 › 家居',
-      date: '2026-12-01',
-      id: 'h012',
-      time: '10:05',
-      title: '换床单',
-      type: 'cycle',
-      status: 'done',
-    },
-    {
-      category: '植物 › 阳台',
-      date: '2026-12-01',
-      id: 'h013',
-      time: '19:20',
-      title: '浇龟背竹',
-      type: 'cycle',
-      fields: [{ label: '是否施肥', value: '否' }],
-      status: 'done',
-    },
-    {
-      category: '健康 › 用药',
-      date: '2026-12-02',
-      id: 'h021',
-      time: '08:05',
-      title: '吃药',
-      type: 'remind',
-      status: 'done',
-    },
-    {
-      category: '健康 › 体检',
-      date: '2026-12-02',
-      id: 'h022',
-      time: '20:15',
-      title: '量血压',
-      type: 'remind',
-      status: 'done',
-    },
-    {
-      category: '交通 › 电动车',
-      date: '2026-12-02',
-      fields: [
-        { label: '充电前里程', unit: 'km', value: '3764' },
-        { label: '充电时长', unit: '小时', value: '6.5' },
-      ],
-      id: 'h023',
-      time: '21:10',
-      title: '电动车充电',
-      type: 'cycle',
-      status: 'done',
-    },
-    {
-      category: '健康 › 用药',
-      date: '2026-12-03',
-      id: 'h031',
-      time: '08:10',
-      title: '吃药',
-      type: 'remind',
-      status: 'done',
-    },
-    {
-      category: '交通 › 车辆',
-      date: '2026-12-03',
-      id: 'h032',
-      time: '15:40',
-      title: '汽车保养',
-      type: 'cycle',
-      status: 'skipped',
-    },
-    {
-      category: '健康 › 体检',
-      date: '2026-12-03',
-      id: 'h033',
-      time: '20:15',
-      title: '量血压',
-      type: 'remind',
-      status: 'done',
-    },
-    {
-      category: '健康 › 运动',
-      date: '2026-12-04',
-      id: 'h041',
-      time: '07:30',
-      title: '运动',
-      type: 'frequency',
-      status: 'done',
-    },
-    {
-      category: '健康 › 用药',
-      date: '2026-12-04',
-      id: 'h042',
-      time: '08:10',
-      title: '吃药',
-      type: 'remind',
-      status: 'done',
-    },
-    {
-      category: '生活 › 家居',
-      date: '2026-12-04',
-      id: 'h043',
-      time: '10:30',
-      title: '洗空调滤网',
-      type: 'cycle',
-      status: 'done',
-    },
-    {
-      category: '植物 › 阳台',
-      date: '2026-12-04',
-      id: 'h044',
-      time: '19:05',
-      title: '浇绿萝',
-      type: 'cycle',
-      fields: [
-        { label: '是否施肥', value: '否' },
-        { label: '浇水量', unit: 'ml', value: '400' },
-      ],
-      status: 'done',
-    },
-  ])
+  const records = ref<TempoRecord[]>([])
 
   /** 今天完成的项实时转成记录，日历里立刻能看到 */
   const todayRecords = computed<TempoRecord[]>(() =>
@@ -736,7 +283,8 @@ export const useTodayStore = defineStore('today', () => {
   function recordsOf(date: string): TempoRecord[] {
     const merged = date === todayKey() ? [...todayRecords.value] : []
     merged.push(...records.value.filter((row) => row.date === date))
-    return merged.toSorted((left, right) => right.time.localeCompare(left.time))
+    // eslint-disable-next-line unicorn/no-array-sort -- merged 是新数组，可以原地排
+    return merged.sort((left, right) => right.time.localeCompare(left.time))
   }
 
   /** 月历打点用：历史日期 + 今天 */
@@ -745,6 +293,53 @@ export const useTodayStore = defineStore('today', () => {
     set.add(todayKey())
     return set
   })
+
+  /**
+   * 接口未通前先用本地缓存兜住新建的数据，否则热启动就没了。
+   * 种子数据换过一轮就要抬版本号，否则旧快照会把上一版内容灌回首页。
+   */
+  const SNAPSHOT_KEY = 'tempo:snapshot:v4'
+
+  interface Snapshot {
+    items: TempoItem[]
+    things: TempoThing[]
+    records: TempoRecord[]
+  }
+
+  function readSnapshot(): Snapshot | null {
+    try {
+      const raw = uni.getStorageSync(SNAPSHOT_KEY) as Snapshot | string | ''
+      if (!raw) {
+        return null
+      }
+      const parsed = typeof raw === 'string' ? (JSON.parse(raw) as Snapshot) : raw
+      return Array.isArray(parsed?.items) && Array.isArray(parsed?.things) ? parsed : null
+    } catch {
+      return null
+    }
+  }
+
+  const snapshot = readSnapshot()
+  if (snapshot) {
+    items.value = snapshot.items
+    things.value = snapshot.things
+    records.value = Array.isArray(snapshot.records) ? snapshot.records : []
+  }
+
+  watch(
+    [items, things, records],
+    () => {
+      try {
+        uni.setStorageSync(
+          SNAPSHOT_KEY,
+          JSON.stringify({ items: items.value, records: records.value, things: things.value }),
+        )
+      } catch {
+        /* 超出单键容量时先不落盘，下一次变更会再写一遍 */
+      }
+    },
+    { deep: true },
+  )
 
   /** 一次动作写一条事件；接口接上后换成 POST /app/things/{id}/logs */
   function writeThingRecord(thing: TempoThing, at: string) {
@@ -794,6 +389,26 @@ export const useTodayStore = defineStore('today', () => {
     writeThingRecord(thing, at)
   }
 
+  /**
+   * 新建物件：页面只给天数与日期，已用天数、剩余天数、展示文案全在 thingFrom 里换算，
+   * 保证新物件与种子数据同一口径，buildBuckets 不需要为新数据单开分支。
+   */
+  function addThing(draft: ThingDraft): TempoThing {
+    const thing = thingFrom(draft)
+    things.value.unshift(thing)
+    return thing
+  }
+
+  /**
+   * 新建事项：五类各自补齐必需的进度结构，
+   * 缺字段的事项在首页会被算成「无期限」，所以 itemFrom 一律给全。
+   */
+  function addItem(draft: ItemDraft): TempoItem {
+    const item = itemFrom(draft)
+    items.value.unshift(item)
+    return item
+  }
+
   function findById(id: string): TempoItem | null {
     return items.value.find((row) => row.id === id) ?? null
   }
@@ -803,6 +418,8 @@ export const useTodayStore = defineStore('today', () => {
   }
 
   return {
+    addItem,
+    addThing,
     findById,
     findThingById,
     finish,

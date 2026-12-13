@@ -53,8 +53,8 @@ const aboutItems: ListCellItem[] = [
   { key: 'license', title: '开源许可', value: 'MIT' },
   { key: 'author', title: '项目作者', value: 'zeMinng' },
   { key: 'repo', title: '源码仓库', value: repoShort.value, link: true, ellipsis: true },
-  { key: 'agreement', title: '用户协议', to: '/pages/agreement/index?type=user' },
-  { key: 'privacy', title: '隐私政策', to: '/pages/agreement/index?type=privacy' },
+  { key: 'agreement', title: '用户协议', to: '/packageMine/pages/agreement/index?type=user' },
+  { key: 'privacy', title: '隐私政策', to: '/packageMine/pages/agreement/index?type=privacy' },
   { key: 'issues', title: '反馈建议', link: true },
   { key: 'update', title: '检查更新', link: true },
 ]

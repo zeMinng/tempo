@@ -8,7 +8,7 @@
       <view class="hero">
         <text class="kicker">{{ kicker }}</text>
 
-        <view class="ring-wrap">
+        <view v-if="!isArchive" class="ring-wrap">
           <ProgressRing
             :days-left="left"
             :label="left <= 0 ? shortLabel : undefined"
@@ -48,7 +48,7 @@
       <text class="footnote">所有动作都在这一步完成，首页只负责展示</text>
     </template>
 
-    <view v-if="thing" class="bar">
+    <view v-if="thing && !isArchive" class="bar">
       <view class="bar-inner">
         <template v-if="thing.form === 'consume'">
           <wd-button block size="large" variant="plain" @click="doFinish">用完了</wd-button>
@@ -97,6 +97,9 @@ const entry = computed(() =>
 
 const left = computed(() => (thing.value ? remainingOf(thing.value) : 0))
 
+/** 档案型没有时间轴，环与动作条都不适用，只列参数 */
+const isArchive = computed(() => thing.value?.form === 'archive')
+
 /** 环画「还剩多少」；已经到期就画满，红环比空环保留信息 */
 const ringRatio = computed(() => {
   const span = thing.value?.spanDays ?? 0
@@ -111,11 +114,14 @@ const ringRatio = computed(() => {
 
 const shortLabel = computed(() => (thing.value?.form === 'consume' ? '该补货' : '该换'))
 
-const kicker = computed(() =>
-  [thing.value?.form === 'consume' ? '消耗品' : '更换物件', entry.value.category]
-    .filter(Boolean)
-    .join(' · '),
-)
+/** 三形态的用户话术，页面只查表不判断 */
+const FORM_TEXT: Record<string, string> = { archive: '档案', consume: '消耗品', replace: '更换物件' }
+
+const kicker = computed(() => {
+  const form = thing.value?.form
+  const kind = form ? FORM_TEXT[form] : ''
+  return [kind, entry.value.category].filter(Boolean).join(' · ')
+})
 
 /** 环已经说了还剩多久，这里补一句「用了多久 / 该补货」 */
 const stateText = computed(() => {
@@ -125,6 +131,9 @@ const stateText = computed(() => {
   }
   if (current.paused) {
     return '已暂停'
+  }
+  if (current.form === 'archive') {
+    return '只记参数 · 不进首页'
   }
   if (current.form === 'consume') {
     return entry.value.stateText
@@ -141,12 +150,26 @@ const cells = computed<{ label: string; value: string }[]>(() => {
   }
 
   const rows: { label: string; value: string }[] = [
-    { label: '形态', value: current.form === 'consume' ? '消耗品' : '更换物件' },
+    { label: '形态', value: FORM_TEXT[current.form] ?? '' },
     { label: '类别', value: displayCategory(current.category) },
     { label: '位置', value: current.place || '未标注' },
   ]
 
+  /* 档案型只答「参数是多少」，一屏到底不折叠 */
+  if (current.form === 'archive') {
+    for (const attr of current.attrs ?? []) {
+      rows.push({ label: attr.label || '参数', value: attr.value || '未填' })
+    }
+    if (current.note) {
+      rows.push({ label: '备注', value: current.note })
+    }
+    return rows
+  }
+
   if (current.form === 'consume') {
+    if (current.spec) {
+      rows.push({ label: '规格', value: current.spec })
+    }
     rows.push(
       { label: '单件可用', value: `${current.spanDays ?? 0} 天` },
       { label: '库存', value: `${current.stock ?? 0} 件` },
@@ -154,6 +177,15 @@ const cells = computed<{ label: string; value: string }[]>(() => {
       { label: '上次价格', value: current.lastPrice ? `¥${current.lastPrice}` : '未记录' },
       { label: '当前单价', value: current.price ? `¥${current.price}` : '未记录' },
     )
+    if (current.channel) {
+      rows.push({ label: '购买渠道', value: current.channel })
+    }
+    for (const attr of current.attrs ?? []) {
+      rows.push({ label: attr.label || '参数', value: attr.value || '未填' })
+    }
+    if (current.note) {
+      rows.push({ label: '备注', value: current.note })
+    }
     return rows
   }
 
@@ -166,6 +198,12 @@ const cells = computed<{ label: string; value: string }[]>(() => {
     },
     { label: '上次更换', value: current.lastAt ?? '未记录' },
   )
+  for (const attr of current.attrs ?? []) {
+    rows.push({ label: attr.label || '参数', value: attr.value || '未填' })
+  }
+  if (current.note) {
+    rows.push({ label: '备注', value: current.note })
+  }
   return rows
 })
 
@@ -176,7 +214,7 @@ const linkedItem = computed(() => {
 
 function openItem() {
   if (linkedItem.value) {
-    uni.navigateTo({ url: `/pages/item/detail?id=${linkedItem.value.id}` })
+    uni.navigateTo({ url: `/packageRecord/pages/item/detail?id=${linkedItem.value.id}` })
   }
 }
 

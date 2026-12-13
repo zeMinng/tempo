@@ -103,6 +103,63 @@ export interface TempoThing {
   paused?: boolean
   /** 今天完成的时间（HH:mm），有值即归入「今天已完成」 */
   doneAt?: string
+  /** 档案型的自定义参数，一屏列全，不做折叠 */
+  attrs?: ItemField[]
+  /** 消耗型规格，如 120g / 500ml，只作展示 */
+  spec?: string
+  /** 购买渠道，复购时用来对比「还是那家吗」 */
+  channel?: string
+  /** 备注：收在哪、注意什么 */
+  note?: string
+  /** 已退役：不再参与首页与提醒，历史记录仍保留 */
+  retired?: boolean
+}
+
+/**
+ * 新增物件的草稿：页面只收集用户填的原始值（天数、日期都是纯数字或 YYYY-MM-DD），
+ * 换算成 usedDays / daysLeft 是 store 的事，页面不算时间。
+ */
+export interface ThingDraft {
+  title: string
+  form: ThingForm
+  category?: string
+  place?: string
+  note?: string
+  attrs?: ItemField[]
+  /** 更换型：多久换一次 */
+  replaceDays?: number
+  /** 更换型与消耗型：上一次动作的日期，YYYY-MM-DD；空即今天 */
+  lastAt?: string
+  /** 消耗型：规格、单件可用天数、囤货件数 */
+  spec?: string
+  daysPerUnit?: number
+  stock?: number
+  /** 消耗型首笔购买：金额、渠道，金额为 0 视为赠品，不进均价 */
+  price?: number
+  channel?: string
+}
+
+/** 新增事项的草稿，同样只收集原始值 */
+export interface ItemDraft {
+  title: string
+  type: ItemType
+  category?: string
+  note?: string
+  /** 周期：每隔多少天 */
+  cycleDays?: number
+  /** 频次：本轮周期口径与目标次数 */
+  quotaPeriod?: string
+  quotaTarget?: number
+  /** 累计：目标值与单位 */
+  totalTarget?: number
+  totalUnit?: string
+  /** 一次性：截止日期 YYYY-MM-DD */
+  deadline?: string
+  /** 提醒：提醒日期 YYYY-MM-DD 与时刻 HH:mm */
+  remindDate?: string
+  remindTime?: string
+  /** 自定义字段：内置项不够用时自己加，如「距离 5 公里」 */
+  fields?: ItemField[]
 }
 
 /**

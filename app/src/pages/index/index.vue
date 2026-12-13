@@ -201,10 +201,10 @@ function valueOf(tab: HomeTab, entry: HomeEntry): string {
 /** 首页只读：点哪一行都去详情页，状态变更只在详情页发生 */
 function detailUrlOf(entry: HomeEntry): string | undefined {
   if (entry.thing) {
-    return `/pages/thing/detail?id=${entry.thing.id}`
+    return `/packageRecord/pages/thing/detail?id=${entry.thing.id}`
   }
   if (entry.item) {
-    return `/pages/item/detail?id=${entry.item.id}`
+    return `/packageRecord/pages/item/detail?id=${entry.item.id}`
   }
   return undefined
 }

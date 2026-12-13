@@ -19,27 +19,9 @@
       }
     },
     {
-      "path": "pages/item/detail",
-      "style": {
-        "navigationBarTitleText": "事项详情"
-      }
-    },
-    {
-      "path": "pages/thing/detail",
-      "style": {
-        "navigationBarTitleText": "物件详情"
-      }
-    },
-    {
       "path": "pages/calendar/index",
       "style": {
         "navigationBarTitleText": "日历"
-      }
-    },
-    {
-      "path": "pages/spaces/index",
-      "style": {
-        "navigationBarTitleText": "空间"
       }
     },
     {
@@ -59,30 +41,74 @@
       }
     },
     {
-      "path": "pages/login/method/index",
+      "path": "pages/login/account",
       "style": { "navigationBarTitleText": "账号登录" }
     },
     {
-      "path": "pages/login/register/index",
+      "path": "pages/login/register",
       "style": { "navigationBarTitleText": "注册 Tempo" }
     },
     {
-      "path": "pages/login/password-reset/index",
+      "path": "pages/login/password-reset",
       "style": { "navigationBarTitleText": "重置密码" }
-    },
-    {
-      "path": "pages/account-security/index",
-      "style": { "navigationBarTitleText": "账号安全" }
-    },
-    {
-      "path": "pages/about/index",
-      "style": { "navigationBarTitleText": "关于 Tempo" }
-    },
-    {
-      "path": "pages/agreement/index",
-      "style": { "navigationBarTitleText": "用户协议" }
     }
   ],
+  "subPackages": [
+    {
+      "root": "packageRecord",
+      "pages": [
+        {
+          "path": "pages/item/create",
+          "style": {
+            "navigationBarTitleText": "新增"
+          }
+        },
+        {
+          "path": "pages/item/detail",
+          "style": {
+            "navigationBarTitleText": "事项详情"
+          }
+        },
+        {
+          "path": "pages/thing/detail",
+          "style": {
+            "navigationBarTitleText": "物件详情"
+          }
+        }
+      ]
+    },
+    {
+      "root": "packageMine",
+      "pages": [
+        {
+          "path": "pages/account-security/index",
+          "style": { "navigationBarTitleText": "账号安全" }
+        },
+        {
+          "path": "pages/about/index",
+          "style": { "navigationBarTitleText": "关于 Tempo" }
+        },
+        {
+          "path": "pages/agreement/index",
+          "style": { "navigationBarTitleText": "用户协议" }
+        },
+        {
+          "path": "pages/spaces/index",
+          "style": { "navigationBarTitleText": "空间" }
+        }
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/items/index": {
+      "network": "all",
+      "packages": ["packageRecord"]
+    },
+    "pages/mine/index": {
+      "network": "all",
+      "packages": ["packageMine"]
+    }
+  },
   "tabBar": {
     "color": "#9A9A97",
     "selectedColor": "#171717",

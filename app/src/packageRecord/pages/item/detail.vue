@@ -380,7 +380,7 @@ const gridItems = computed(() => {
   switch (current.type) {
     case 'frequency': {
       rows.push(
-        { label: '周期口径', value: current.cycleLabel },
+        { label: '周期口径', value: current.quota?.period ?? current.cycleLabel },
         { label: '本轮结算', value: current.quota?.resetAt ?? '—' },
         { label: '上次完成', value: current.lastDone ?? '—' },
         { label: '提醒', value: current.remind ?? '未设置' },

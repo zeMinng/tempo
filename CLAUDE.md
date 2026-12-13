@@ -183,3 +183,9 @@ CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
 
 - app 用 `oxlint` + `oxfmt` 做规范检查与格式化，提交前应跑 `lint` 与 `format`。
 - app 的 `.agents/skills/` 与 `skills-lock.json` 是 `wot-ui/open-wot` 提供的开发工具技能（wot-ui 主题/迁移/openspec 等），与业务无关，改动业务时不要触碰。
+
+## 待办（后端/后台开工后回填）
+
+- **类别字典静态化中**：新增页的类别、位置、档案参数模板写在 `app/src/config/dict.ts`。后端建字典表、admin 做维护界面后，改成接口下发并删掉这份静态文件——走到后端与 admin 时记得提醒。
+- 新增只落本地缓存（`tempo:snapshot:v1`）；接口通了换成 `POST /app/items`、`POST /app/things`，并删掉 watch 里的落盘。
+- 更换型物件暂不自动生成一对一周期事项，只由物件自身驱动首页分区；等提醒通道落地再决定是否补。
