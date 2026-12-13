@@ -4,7 +4,9 @@
     <view class="content">
       <view class="hero">
         <view class="brand">
-          <view class="brand-mark" @click="handleBrandClick"><text class="brand-mark-text">时</text></view>
+          <view class="brand-mark" @click="handleBrandClick"
+            ><text class="brand-mark-text">时</text></view
+          >
           <text class="brand-wordmark">TEMPO</text>
           <text class="brand-title">{{ config.appName }}</text>
           <text class="brand-slogan">{{ slogan }}</text>
@@ -92,8 +94,8 @@ async function handleWechatLogin() {
     uni.reLaunch({ url: '/pages/index/index' })
   } catch (error) {
     const err = error as { errMsg?: string; message?: string }
-    if (!err.errMsg?.includes('cancel'))
-      uni.showToast({ icon: 'none', title: err.message || '登录失败，请稍后重试' })
+    if (err.errMsg?.includes('cancel')) return
+    uni.showToast({ icon: 'none', title: err.message || '登录失败，请稍后重试' })
   } finally {
     loading.value = false
   }

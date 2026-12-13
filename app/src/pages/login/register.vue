@@ -70,49 +70,53 @@
 </template>
 
 <script setup lang="ts">
-import { useToast, type FormSchema } from '@wot-ui/ui'
-import { onUnmounted, reactive, ref } from 'vue'
+import { type FormSchema, useToast } from '@wot-ui/ui'
+import { reactive, ref } from 'vue'
 
 import { sendAuthCode } from '@/api/auth'
+import { useCountdown } from '@/composables/use-countdown'
 import { useUserStore } from '@/stores/user'
+import type { VerifyCodeFormModel } from '@/types/auth'
+import { createIssueCollector } from '@/utils/auth-form'
 import { resolveIdentityType } from '@/utils/identity'
 
 const toast = useToast('register')
 const userStore = useUserStore()
 const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
-const formModel = reactive({ target: '', code: '', password: '', confirmPassword: '' })
+const formModel = reactive<VerifyCodeFormModel>({
+  target: '',
+  code: '',
+  password: '',
+  confirmPassword: '',
+})
+const { countdown, sending, start: startCountdown } = useCountdown()
+const loading = ref(false)
+
 const formSchema: FormSchema = {
   validate(model) {
-    const issues = []
-    if (!String(model.target ?? '').trim())
-      issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
-    if (!String(model.code ?? '').trim()) issues.push({ path: ['code'], message: '请输入验证码' })
-    if (!String(model.password ?? '')) issues.push({ path: ['password'], message: '请输入密码' })
-    if (!String(model.confirmPassword ?? ''))
-      issues.push({ path: ['confirmPassword'], message: '请再次输入密码' })
-    else if (model.password !== model.confirmPassword)
-      issues.push({ path: ['confirmPassword'], message: '两次输入的密码不一致' })
-    return issues
+    const data = model as VerifyCodeFormModel
+    const form = createIssueCollector<VerifyCodeFormModel>()
+    form.required('target', data.target, '请输入手机号或邮箱')
+    form.required('code', data.code, '请输入验证码')
+    form.required('password', data.password, '请输入密码')
+    form.confirm(data.password, data.confirmPassword, {
+      empty: '请再次输入密码',
+      mismatch: '两次输入的密码不一致',
+    })
+    return form.issues
   },
 }
-const loading = ref(false)
-const sending = ref(false)
-const countdown = ref(0)
-let timer: ReturnType<typeof setInterval> | undefined
 
 async function sendCode() {
-  if (!formModel.target.trim()) {
+  const target = formModel.target.trim()
+  if (!target) {
     toast.info('请输入手机号或邮箱')
     return
   }
   sending.value = true
   try {
-    await sendAuthCode(resolveIdentityType(formModel.target.trim()), formModel.target.trim())
-    countdown.value = 60
-    timer = setInterval(() => {
-      if (countdown.value > 0) countdown.value -= 1
-      else if (timer) clearInterval(timer)
-    }, 1000)
+    await sendAuthCode(resolveIdentityType(target), target)
+    startCountdown()
     toast.success('验证码已发送')
   } catch (error) {
     toast.error(error instanceof Error ? error.message : '验证码发送失败')
@@ -125,11 +129,12 @@ async function register() {
   const validation = await formRef.value?.validate()
   if (!validation?.valid) return
 
+  const target = formModel.target.trim()
   loading.value = true
   try {
     await userStore.registerByCode(
-      resolveIdentityType(formModel.target.trim()),
-      formModel.target.trim(),
+      resolveIdentityType(target),
+      target,
       formModel.code.trim(),
       formModel.password,
     )
@@ -141,24 +146,17 @@ async function register() {
     loading.value = false
   }
 }
-
-onUnmounted(() => {
-  if (timer) clearInterval(timer)
-})
 </script>
 
 <style lang="scss" scoped>
 .page {
   height: 100%;
-  padding: 40rpx 48rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
 }
-
 :deep(.form-card) {
-  background: #fff;
   border-radius: 8px;
   overflow: hidden;
 }
-
 .auth-submit-button {
   margin-top: 24rpx;
 }

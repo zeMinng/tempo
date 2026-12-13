@@ -43,23 +43,25 @@
 </template>
 
 <script setup lang="ts">
-import { useToast, type FormSchema } from '@wot-ui/ui'
+import { type FormSchema, useToast } from '@wot-ui/ui'
 import { reactive, ref } from 'vue'
 
 import { useUserStore } from '@/stores/user'
+import type { AccountFormModel } from '@/types/auth'
+import { createIssueCollector } from '@/utils/auth-form'
 import { resolveIdentityType } from '@/utils/identity'
 
 const userStore = useUserStore()
 const toast = useToast('login-method')
 const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
-const formModel = reactive({ target: '', password: '' })
+const formModel = reactive<AccountFormModel>({ target: '', password: '' })
 const formSchema: FormSchema = {
   validate(model) {
-    const issues = []
-    if (!String(model.target ?? '').trim())
-      issues.push({ path: ['target'], message: '请输入手机号或邮箱' })
-    if (!String(model.password ?? '')) issues.push({ path: ['password'], message: '请输入密码' })
-    return issues
+    const data = model as AccountFormModel
+    const form = createIssueCollector<AccountFormModel>()
+    form.required('target', data.target, '请输入手机号或邮箱')
+    form.required('password', data.password, '请输入密码')
+    return form.issues
   },
 }
 const loading = ref(false)
@@ -93,15 +95,11 @@ function openRegister() {
 <style lang="scss" scoped>
 .page {
   height: 100%;
-  padding: 40rpx 48rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
 }
 :deep(.form-card) {
-  background: #fff;
   border-radius: 8px;
   overflow: hidden;
-}
-:deep(.auth-input) {
-  padding: 0;
 }
 .auth-submit-button {
   margin-top: 24rpx;
