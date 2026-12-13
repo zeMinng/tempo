@@ -1,335 +1,298 @@
 <template>
   <view class="page">
-    <!-- 起手先选要记什么：两张大卡比两条分段器好懂，也不用先理解八个概念 -->
-    <view v-if="!kindChosen" class="kind-pick">
-      <text class="kind-lede">要记什么？</text>
+    <view class="body-inner">
+      <wd-form
+        ref="formRef"
+        :model="form"
+        :schema="formSchema"
+        value-align="right"
+        error-type="message"
+        size="large"
+        border
+        center
+        custom-class="form-card"
+      >
+        <!-- 一、是什么：所有形态都躲不开的几项 -->
+        <wd-form-item prop="title" title="名称" required>
+          <wd-input
+            v-model="form.title"
+            clearable
+            :maxlength="40"
+            :placeholder="titlePlaceholder"
+            align-right
+          />
+        </wd-form-item>
 
-      <view class="kind-item" @click="chooseKind('管物件')">
-        <wd-card custom-class="kind-card" custom-style="margin: 0">
-          <view class="kind-head">
-            <text class="kind-title">记一个东西</text>
-            <wd-tag variant="light">物件</wd-tag>
+        <wd-form-item
+          title="类别"
+          is-link
+          :value="categoryText"
+          placeholder="选择"
+          @click="categoryShow = true"
+        />
+
+        <wd-form-item
+          v-if="isThing"
+          title="位置"
+          is-link
+          :value="form.place"
+          placeholder="不填也行"
+          @click="placeShow = true"
+        />
+
+        <!-- 二、怎么记：形态由入口页定死，这里只问这一种要的字段 -->
+        <!-- 更换：多久换一次 -->
+        <template v-if="isReplace">
+          <wd-form-item prop="replaceDays" title="更换周期">
+            <wd-input
+              v-model="form.replaceDays"
+              custom-class="form-input"
+              type="digit"
+              :maxlength="5"
+              align-right
+            >
+              <template #suffix>
+                <text class="unit">天</text>
+              </template>
+            </wd-input>
+          </wd-form-item>
+          <wd-form-item
+            title="上次更换"
+            is-link
+            :value="humanDate(form.lastAt, '')"
+            placeholder="今天"
+            @click="openDate('lastAt')"
+          />
+        </template>
+
+        <!-- 消耗：一屏记完规格、节奏与首笔购买 -->
+        <template v-if="isConsume">
+          <wd-form-item title="规格">
+            <wd-input
+              v-model="form.spec"
+              custom-class="form-input"
+              :maxlength="20"
+              placeholder="如 120g / 500ml"
+            />
+          </wd-form-item>
+          <wd-form-item prop="daysPerUnit" title="单件可用">
+            <wd-input
+              v-model="form.daysPerUnit"
+              custom-class="form-input"
+              type="digit"
+              :maxlength="4"
+              align-right
+            >
+              <template #suffix>
+                <text class="unit">天</text>
+              </template>
+            </wd-input>
+          </wd-form-item>
+          <wd-form-item title="另外囤货">
+            <wd-input
+              v-model="form.stock"
+              custom-class="form-input"
+              type="digit"
+              :maxlength="2"
+              align-right
+            >
+              <template #suffix>
+                <text class="unit">件</text>
+              </template>
+            </wd-input>
+          </wd-form-item>
+          <wd-form-item title="购买金额">
+            <wd-input
+              v-model="form.price"
+              custom-class="form-input"
+              type="digit"
+              :maxlength="8"
+              placeholder="赠品填 0，不参与均价"
+            />
+          </wd-form-item>
+          <wd-form-item title="购买渠道">
+            <wd-input
+              v-model="form.channel"
+              custom-class="form-input"
+              :maxlength="20"
+              placeholder="如 京东 / 超市"
+            />
+          </wd-form-item>
+          <wd-form-item
+            title="购买日期"
+            is-link
+            :value="humanDate(form.lastAt, '')"
+            placeholder="今天"
+            @click="openDate('lastAt')"
+          />
+        </template>
+
+        <!-- 事项五类，只有选中的那类展开 -->
+        <wd-form-item v-if="isCycle" prop="cycleDays" title="每隔">
+          <wd-input
+            v-model="form.cycleDays"
+            custom-class="form-input"
+            type="digit"
+            :maxlength="5"
+            align-right
+          >
+            <template #suffix>
+              <text class="unit">天</text>
+            </template>
+          </wd-input>
+        </wd-form-item>
+
+        <template v-if="isFrequency">
+          <wd-form-item
+            title="本轮周期"
+            is-link
+            :value="form.quotaPeriod"
+            @click="periodShow = true"
+          />
+          <wd-form-item prop="quotaTarget" title="目标次数">
+            <wd-input
+              v-model="form.quotaTarget"
+              custom-class="form-input"
+              type="digit"
+              :maxlength="3"
+              align-right
+            >
+              <template #suffix>
+                <text class="unit">次</text>
+              </template>
+            </wd-input>
+          </wd-form-item>
+        </template>
+
+        <template v-if="isTotal">
+          <wd-form-item prop="totalTarget" title="目标值">
+            <wd-input
+              v-model="form.totalTarget"
+              custom-class="form-input"
+              type="digit"
+              :maxlength="6"
+            />
+          </wd-form-item>
+          <wd-form-item title="单位">
+            <wd-input
+              v-model="form.totalUnit"
+              custom-class="form-input"
+              :maxlength="6"
+              placeholder="次 / 本 / km"
+            />
+          </wd-form-item>
+        </template>
+
+        <template v-if="isRemind">
+          <wd-form-item
+            title="提醒日期"
+            is-link
+            :value="humanDate(form.remindDate, '')"
+            placeholder="今天"
+            @click="openDate('remindDate')"
+          />
+          <wd-form-item
+            title="提醒时刻"
+            is-link
+            :value="form.remindTime"
+            @click="timeShow = true"
+          />
+        </template>
+
+        <wd-form-item
+          v-if="isOnce"
+          title="截止日期"
+          is-link
+          :value="humanDate(form.deadline, '')"
+          placeholder="不设期限"
+          @click="openDate('deadline')"
+        />
+
+        <!-- 三、附加：不折叠，字段就排下去，省掉一层「点开才看得见」 -->
+        <wd-form-item
+          v-if="isArchive"
+          title="参数模板"
+          is-link
+          :value="templateLabel === '未选' ? '' : templateLabel"
+          placeholder="点这里按模板填"
+          @click="templateShow = true"
+        />
+
+        <wd-form-item :title="attrTitle" :value="attrHint" />
+
+        <wd-form-item
+          v-for="(row, index) in isThing ? form.attrs : form.fields"
+          :key="index"
+          :title-width="0"
+        >
+          <view class="attr">
+            <wd-input
+              v-model="row.label"
+              custom-class="attr-key"
+              :placeholder="isThing ? '如 尺寸' : '如 距离'"
+            />
+            <wd-input v-model="row.value" custom-class="attr-value" placeholder="填值" />
+            <view class="attr-del" @click="removeAttr(isThing ? 'attrs' : 'fields', index)">
+              <wd-icon name="delete" size="32rpx" />
+            </view>
           </view>
-          <text class="kind-desc">毛巾、滤芯、洗面奶 —— 会到期，会用完</text>
-        </wd-card>
-      </view>
+        </wd-form-item>
 
-      <view class="kind-item" @click="chooseKind('记事情')">
-        <wd-card custom-class="kind-card" custom-style="margin: 0">
-          <view class="kind-head">
-            <text class="kind-title">记一件事情</text>
-            <wd-tag variant="light">事项</wd-tag>
+        <wd-form-item :title-width="0">
+          <wd-button
+            size="small"
+            variant="text"
+            custom-class="attr-add"
+            @click="addAttr(isThing ? 'attrs' : 'fields')"
+          >
+            + 加一条
+          </wd-button>
+        </wd-form-item>
+
+        <wd-form-item :title-width="0" value-align="left">
+          <view class="note">
+            <text class="note-label">备注</text>
+            <wd-textarea
+              v-model="form.note"
+              :maxlength="200"
+              :placeholder="notePlaceholder"
+              show-word-limit
+            />
           </view>
-          <text class="kind-desc">浇花、体检、跑步 —— 有自己的节奏</text>
-        </wd-card>
-      </view>
-
-      <text class="kind-foot">选完之后，只会问你用得上的字段</text>
+        </wd-form-item>
+      </wd-form>
+    </view>
+    <view class="submit">
+      <wd-button type="primary" size="large" block :loading="saving" @click="save">保存</wd-button>
     </view>
 
-    <template v-else>
-      <view class="topbar">
-        <text class="topbar-text">{{ isThing ? '记一个东西' : '记一件事情' }}</text>
-        <wd-button size="mini" variant="plain" custom-class="topbar-swap" @click="backToKind">
-          换
-        </wd-button>
-      </view>
-
-      <scroll-view class="body" scroll-y>
-        <view class="body-inner">
-          <wd-form
-            ref="formRef"
-            :model="form"
-            :schema="formSchema"
-            error-type="message"
-            size="large"
-            border
-            center
-          >
-            <!-- 一、是什么：所有形态都躲不开的几项 -->
-            <wd-card custom-class="block" custom-style="margin: 0" title="是什么">
-              <wd-form-item prop="title" title="名称" required>
-                <wd-input
-                  v-model="form.title"
-                  custom-class="form-input"
-                  :maxlength="40"
-                  clearable
-                  :placeholder="titlePlaceholder"
-                />
-              </wd-form-item>
-
-              <wd-form-item title="类别">
-                <view class="pick" :class="{ 'is-empty': !form.categoryRoot }" @click="pickRoot">
-                  {{ categoryText }}
-                </view>
-              </wd-form-item>
-
-              <wd-form-item v-if="isThing" title="位置">
-                <view class="pick" :class="{ 'is-empty': !form.place }" @click="pickPlace">
-                  {{ form.place || '不填也行' }}
-                </view>
-              </wd-form-item>
-            </wd-card>
-
-            <!-- 二、怎么记：形态决定这里问什么，切换只动这一块 -->
-            <wd-card custom-class="block" custom-style="margin: 24rpx 0 0" title="怎么记">
-              <wd-segmented
-                v-model:value="subLabel"
-                custom-class="seg"
-                :options="subOptions"
-                vibrate-short
-              />
-              <text class="hint">{{ formHint }}</text>
-
-              <!-- 更换：多久换一次 -->
-              <template v-if="isReplace">
-                <wd-form-item prop="replaceDays" title="更换周期">
-                  <view class="num">
-                    <wd-input
-                      v-model="form.replaceDays"
-                      custom-class="form-input num-input"
-                      type="digit"
-                      :maxlength="5"
-                    />
-                    <text class="unit">天</text>
-                  </view>
-                </wd-form-item>
-                <wd-form-item title="上次更换">
-                  <view class="pick" @click="openDate('lastAt')">{{
-                    humanDate(form.lastAt, '今天')
-                  }}</view>
-                </wd-form-item>
-              </template>
-
-              <!-- 消耗：一屏记完规格、节奏与首笔购买 -->
-              <template v-if="isConsume">
-                <wd-form-item title="规格">
-                  <wd-input
-                    v-model="form.spec"
-                    custom-class="form-input"
-                    :maxlength="20"
-                    placeholder="如 120g / 500ml"
-                  />
-                </wd-form-item>
-                <wd-form-item prop="daysPerUnit" title="单件可用">
-                  <view class="num">
-                    <wd-input
-                      v-model="form.daysPerUnit"
-                      custom-class="form-input num-input"
-                      type="digit"
-                      :maxlength="4"
-                    />
-                    <text class="unit">天</text>
-                  </view>
-                </wd-form-item>
-                <wd-form-item title="另外囤货">
-                  <view class="num">
-                    <wd-input
-                      v-model="form.stock"
-                      custom-class="form-input num-input"
-                      type="digit"
-                      :maxlength="2"
-                    />
-                    <text class="unit">件</text>
-                  </view>
-                </wd-form-item>
-                <wd-form-item title="购买金额">
-                  <wd-input
-                    v-model="form.price"
-                    custom-class="form-input"
-                    type="digit"
-                    :maxlength="8"
-                    placeholder="赠品填 0，不参与均价"
-                  />
-                </wd-form-item>
-                <wd-form-item title="购买渠道">
-                  <wd-input
-                    v-model="form.channel"
-                    custom-class="form-input"
-                    :maxlength="20"
-                    placeholder="如 京东 / 超市"
-                  />
-                </wd-form-item>
-                <wd-form-item title="购买日期">
-                  <view class="pick" @click="openDate('lastAt')">{{
-                    humanDate(form.lastAt, '今天')
-                  }}</view>
-                </wd-form-item>
-              </template>
-
-              <!-- 事项五类，只有选中的那类展开 -->
-              <wd-form-item v-if="isCycle" prop="cycleDays" title="每隔">
-                <view class="num">
-                  <wd-input
-                    v-model="form.cycleDays"
-                    custom-class="form-input num-input"
-                    type="digit"
-                    :maxlength="5"
-                  />
-                  <text class="unit">天</text>
-                </view>
-              </wd-form-item>
-
-              <template v-if="isFrequency">
-                <wd-form-item title="本轮周期">
-                  <view class="pick" @click="pickPeriod">{{ form.quotaPeriod }}</view>
-                </wd-form-item>
-                <wd-form-item prop="quotaTarget" title="目标次数">
-                  <view class="num">
-                    <wd-input
-                      v-model="form.quotaTarget"
-                      custom-class="form-input num-input"
-                      type="digit"
-                      :maxlength="3"
-                    />
-                    <text class="unit">次</text>
-                  </view>
-                </wd-form-item>
-              </template>
-
-              <template v-if="isTotal">
-                <wd-form-item prop="totalTarget" title="目标值">
-                  <wd-input
-                    v-model="form.totalTarget"
-                    custom-class="form-input"
-                    type="digit"
-                    :maxlength="6"
-                  />
-                </wd-form-item>
-                <wd-form-item title="单位">
-                  <wd-input
-                    v-model="form.totalUnit"
-                    custom-class="form-input"
-                    :maxlength="6"
-                    placeholder="次 / 本 / km"
-                  />
-                </wd-form-item>
-              </template>
-
-              <template v-if="isRemind">
-                <wd-form-item title="提醒日期">
-                  <view class="pick" @click="openDate('remindDate')">
-                    {{ humanDate(form.remindDate, '今天') }}
-                  </view>
-                </wd-form-item>
-                <wd-form-item title="提醒时刻">
-                  <wd-input
-                    v-model="form.remindTime"
-                    custom-class="form-input"
-                    :maxlength="5"
-                    placeholder="09:00"
-                  />
-                </wd-form-item>
-              </template>
-
-              <wd-form-item v-if="isOnce" title="截止日期">
-                <view class="pick" @click="openDate('deadline')">{{
-                  humanDate(form.deadline, '不设期限')
-                }}</view>
-              </wd-form-item>
-            </wd-card>
-
-            <!-- 三、附加：折叠交给 wd-collapse；档案的参数是必填，所以不许收 -->
-            <wd-collapse v-model="moreNames" custom-class="block" custom-style="margin: 24rpx 0 0">
-              <wd-collapse-item :title="moreTitle" name="more" :border="false" :disabled="isArchive">
-                <wd-form-item v-if="isArchive" title="参数模板">
-                  <view class="pick" @click="pickTemplate">{{
-                    templateLabel === '未选' ? '点这里按模板填' : templateLabel
-                  }}</view>
-                </wd-form-item>
-
-                <wd-form-item :title-width="0">
-                  <view class="attr-head">
-                    <text class="attr-title">{{ attrTitle }}</text>
-                    <text class="attr-hint">{{ attrHint }}</text>
-                  </view>
-                </wd-form-item>
-
-                <wd-form-item
-                  v-for="(row, index) in isThing ? form.attrs : form.fields"
-                  :key="index"
-                  :title-width="0"
-                >
-                  <view class="attr">
-                    <wd-input
-                      v-model="row.label"
-                      custom-class="attr-key"
-                      :placeholder="isThing ? '如 尺寸' : '如 距离'"
-                    />
-                    <wd-input
-                      v-model="row.value"
-                      custom-class="attr-value"
-                      :placeholder="isThing ? '如 40cm' : '如 5'"
-                    />
-                    <wd-button
-                      size="mini"
-                      variant="text"
-                      type="danger"
-                      custom-class="attr-del"
-                      @click="removeAttr(isThing ? 'attrs' : 'fields', index)"
-                    >
-                      删除
-                    </wd-button>
-                  </view>
-                </wd-form-item>
-
-                <wd-form-item :title-width="0">
-                  <wd-button
-                    size="small"
-                    variant="text"
-                    custom-class="attr-add"
-                    @click="addAttr(isThing ? 'attrs' : 'fields')"
-                  >
-                    + 加一条
-                  </wd-button>
-                </wd-form-item>
-
-                <wd-form-item :title-width="0">
-                  <view class="note">
-                    <text class="note-label">备注</text>
-                    <wd-textarea
-                      v-model="form.note"
-                      :maxlength="200"
-                      :placeholder="notePlaceholder"
-                      show-word-limit
-                    />
-                  </view>
-                </wd-form-item>
-              </wd-collapse-item>
-            </wd-collapse>
-          </wd-form>
-        </view>
-      </scroll-view>
-
-      <view class="submit">
-        <wd-button type="primary" size="large" block :loading="saving" @click="save">保存</wd-button>
-      </view>
-    </template>
-
-    <!-- 选择交给 wd-picker：弹层与 picker-view 都是 wot-ui 自带，滚动由原生 picker 管，
-         不用自己拼 popup + scroll-view，也就没有 view 滚不动的坑 -->
-    <wd-picker
-      v-model="rootValue"
-      v-model:visible="rootShow"
-      :columns="rootColumns"
-      title="一级类别"
-      @confirm="onRootConfirm"
+    <!--
+      行只负责显示 :value 和箭头，弹层自己收值：
+      单级列表用 wd-picker 的滚轮（modelValue 按列给，单列就包一层数组），两级的类别用 wd-cascader。
+    -->
+    <wd-cascader
+      v-model="categoryValue"
+      v-model:visible="categoryShow"
+      :options="categoryOptions"
+      title="类别"
+      @confirm="onCategoryConfirm"
     />
     <wd-picker
-      v-model="leafValue"
-      v-model:visible="leafShow"
-      :columns="leafColumns"
-      title="二级类别"
+      :model-value="placeValue"
+      v-model:visible="placeShow"
+      :columns="placeColumns"
+      title="位置"
+      @confirm="onPlaceConfirm"
     />
-    <wd-picker v-model="placeValue" v-model:visible="placeShow" :columns="placeColumns" title="位置" />
     <wd-picker
-      v-model="periodValue"
+      :model-value="periodValue"
       v-model:visible="periodShow"
       :columns="periodColumns"
       title="本轮周期"
+      @confirm="onPeriodConfirm"
     />
     <wd-picker
-      v-model="templateValue"
+      :model-value="templateValue"
       v-model:visible="templateShow"
       :columns="templateColumns"
       title="参数模板"
@@ -340,9 +303,19 @@
       v-model="picker.value"
       v-model:visible="picker.show"
       type="date"
-      title="选择日期"
+      :title="dateTitle"
+      :min-date="dateMin"
+      :max-date="dateMax"
       @confirm="onDateConfirm"
       @cancel="picker.show = false"
+    />
+    <wd-datetime-picker
+      :model-value="form.remindTime"
+      v-model:visible="timeShow"
+      type="time"
+      title="提醒时刻"
+      @confirm="onTimeConfirm"
+      @cancel="timeShow = false"
     />
 
     <wd-toast selector="item-create" />
@@ -350,36 +323,22 @@
 </template>
 
 <script setup lang="ts">
+import { onLoad } from '@dcloudio/uni-app'
 import { type FormSchema, useToast } from '@wot-ui/ui'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
-import { ATTR_TEMPLATES, CATEGORY_TREE, childrenOf, joinCategory, PLACES } from '@/config/dict'
+import { ATTR_TEMPLATES, CATEGORY_TREE, joinCategory, PLACES } from '@/config/dict'
 import { useTodayStore } from '@/stores/today'
 import type { ItemField, ItemType, ThingForm } from '@/types/item'
 
 const toast = useToast('item-create')
 const today = useTodayStore()
 
-const KIND_LABELS = ['管物件', '记事情']
 const FORM_LABELS = ['档案', '更换', '消耗']
 const TYPE_LABELS = ['周期', '频次', '累计', '提醒', '单次']
 const PERIODS = ['今天', '本周', '本月']
 
-/**
- * 八个形态只给四个字，光看标签分不清档案和更换、周期和提醒。
- * 选到哪个就解释哪个：一句人话 + 一个例子，名称与备注的占位也随它变。
- */
-const HINTS: Record<string, string> = {
-  archive: '只存参数（尺寸、型号），不进首页',
-  consume: '按件用完提示补货，如洗面奶、洗衣液',
-  cycle: '每隔几天做一次，做完自动顺延',
-  frequency: '一个周期内做够几次，如每周跑 3 次',
-  once: '有截止日期，做完就离场',
-  remind: '到日子提醒一次，如体检、缴电费',
-  replace: '用够天数提示换新，如滤芯、毛巾',
-  total: '累计到目标值，如读满 100 页',
-}
-
+/** 名称占位给例子：八个形态各举两样，比一句说明更省地方 */
 const TITLE_SAMPLES: Record<string, string> = {
   archive: '主卫毛巾、牛仔裤',
   consume: '洗面奶、洗衣液',
@@ -397,7 +356,11 @@ const NOTE_HINTS: Record<string, string> = {
   replace: '收在哪、多久换一次，写一句就够',
 }
 
-const FORM_BY_LABEL: Record<string, ThingForm> = { 档案: 'archive', 更换: 'replace', 消耗: 'consume' }
+const FORM_BY_LABEL: Record<string, ThingForm> = {
+  档案: 'archive',
+  更换: 'replace',
+  消耗: 'consume',
+}
 const TYPE_BY_LABEL: Record<string, ItemType> = {
   周期: 'cycle',
   频次: 'frequency',
@@ -406,14 +369,47 @@ const TYPE_BY_LABEL: Record<string, ItemType> = {
   单次: 'once',
 }
 
-const kindLabel = ref(KIND_LABELS[0])
+const LABEL_BY_FORM: Record<ThingForm, string> = {
+  archive: '档案',
+  consume: '消耗',
+  replace: '更换',
+}
+const LABEL_BY_TYPE: Record<ItemType, string> = {
+  cycle: '周期',
+  frequency: '频次',
+  once: '单次',
+  remind: '提醒',
+  total: '累计',
+}
+
+/** 入口页把类型选好再进来，本页只负责填表单 */
+const kind = ref<'item' | 'thing'>('thing')
 const formLabel = ref(FORM_LABELS[1])
 const typeLabel = ref(TYPE_LABELS[0])
 
-/** 第一屏只问「东西还是事情」，选完才露出表单，八个概念不用一次摊开 */
-const kindChosen = ref(false)
+const isThing = computed(() => kind.value === 'thing')
 
-const isThing = computed(() => kindLabel.value === KIND_LABELS[0])
+/** 入口页把形态 / 类型带在 query 上，这里只负责落到本地状态 */
+onLoad((query) => {
+  const nextKind = query?.kind === 'item' ? 'item' : 'thing'
+  kind.value = nextKind
+
+  if (nextKind === 'thing') {
+    const form = query?.form as ThingForm | undefined
+    if (form && LABEL_BY_FORM[form]) {
+      formLabel.value = LABEL_BY_FORM[form]
+    }
+  } else {
+    const type = query?.type as ItemType | undefined
+    if (type && LABEL_BY_TYPE[type]) {
+      typeLabel.value = LABEL_BY_TYPE[type]
+    }
+  }
+
+  // 刚 setup 时 kind 还是默认值，标题要等 onLoad 把状态落下来再报一次
+  syncTitle()
+})
+
 const thingForm = computed<ThingForm>(() => FORM_BY_LABEL[formLabel.value] ?? 'replace')
 const itemType = computed<ItemType>(() => TYPE_BY_LABEL[typeLabel.value] ?? 'cycle')
 
@@ -430,7 +426,6 @@ const isOnce = computed(() => !isThing.value && itemType.value === 'once')
 /** 当前形态或类型，作为查表键：物件看形态，事项看类型 */
 const formKey = computed(() => (isThing.value ? thingForm.value : itemType.value))
 
-const formHint = computed(() => HINTS[formKey.value] ?? '')
 const titlePlaceholder = computed(() => `例如 ${TITLE_SAMPLES[formKey.value] ?? ''}`)
 const notePlaceholder = computed(() =>
   isThing.value
@@ -438,21 +433,7 @@ const notePlaceholder = computed(() =>
     : '为什么要做、做到什么算完，写一句就够',
 )
 
-/** 分段器：物件给三形态，事项给五类型；切大类时各自记住上次选的 */
-const subOptions = computed(() => (isThing.value ? FORM_LABELS : TYPE_LABELS))
-
-const subLabel = computed({
-  get: () => (isThing.value ? formLabel.value : typeLabel.value),
-  set: (value: string) => {
-    if (isThing.value) {
-      formLabel.value = value
-    } else {
-      typeLabel.value = value
-    }
-  },
-})
-
-/** 一级 + 二级合成一行显示，点开先选一级，选完自动接二级 */
+/** 一级 + 二级合成一行显示，点开是级联两列 */
 const categoryText = computed(() => {
   if (!form.categoryRoot) {
     return '选择'
@@ -489,27 +470,11 @@ const form = reactive({
 
 const templateLabel = ref('未选')
 
-/** 附加区默认收起，少挡首屏；档案的参数是必填，所以档案常开且不许收 */
-const moreNames = ref<string[]>([])
-const moreTitle = computed(() => (isArchive.value ? '参数' : '附加'))
-
-watch(
-  isArchive,
-  (archive) => {
-    if (archive) {
-      moreNames.value = ['more']
-    }
-  },
-  { immediate: true },
-)
-
-function chooseKind(label: string) {
-  kindLabel.value = label
-  kindChosen.value = true
-}
-
-function backToKind() {
-  kindChosen.value = false
+/** 标题跟着形态走：进来就是「新增 · 消耗」，返回箭头回入口页换个记法 */
+function syncTitle() {
+  uni.setNavigationBarTitle({
+    title: `新增 · ${isThing.value ? formLabel.value : typeLabel.value}`,
+  })
 }
 
 /**
@@ -548,6 +513,36 @@ const formSchema: FormSchema = {
 
 const picker = reactive({ show: false, target: '', value: Date.now() })
 
+/** 同一个日期面板被三处复用，标题跟着当前字段走，别永远是「选择日期」 */
+const dateTitle = computed(() => {
+  if (picker.target === 'remindDate') {
+    return '提醒日期'
+  }
+  if (picker.target === 'deadline') {
+    return '截止日期'
+  }
+  return isConsume.value ? '购买日期' : '上次更换'
+})
+
+const TEN_YEARS_AGO = new Date(new Date().getFullYear() - 10, 0, 1).getTime()
+const TEN_YEARS_LATER = new Date(new Date().getFullYear() + 10, 11, 31, 23, 59, 59).getTime()
+
+function startOfToday(): number {
+  const date = new Date()
+  date.setHours(0, 0, 0, 0)
+  return date.getTime()
+}
+
+function endOfToday(): number {
+  const date = new Date()
+  date.setHours(23, 59, 59, 999)
+  return date.getTime()
+}
+
+/** 已经发生的事（上次更换、购买）不选未来；约定的事（提醒、截止）不选过去 */
+const dateMin = computed(() => (picker.target === 'lastAt' ? TEN_YEARS_AGO : startOfToday()))
+const dateMax = computed(() => (picker.target === 'lastAt' ? endOfToday() : TEN_YEARS_LATER))
+
 function isoOf(timestamp: number): string {
   const date = new Date(timestamp)
   const month = `${date.getMonth() + 1}`.padStart(2, '0')
@@ -559,8 +554,9 @@ function humanDate(iso: string, fallback: string): string {
   if (!iso) {
     return fallback
   }
-  const parts = iso.split('-').map(Number)
-  return `${parts[1]}月${parts[2]}日`
+  const [year, month, day] = iso.split('-').map(Number)
+  /* 跨年才写年份，今年的日期写「12月13日」最短也最好认 */
+  return year === new Date().getFullYear() ? `${month}月${day}日` : `${year}年${month}月${day}日`
 }
 
 function openDate(target: 'deadline' | 'lastAt' | 'remindDate') {
@@ -578,106 +574,96 @@ function onDateConfirm() {
   picker.show = false
 }
 
-/* ── 单选：wd-picker 自带弹层与 picker-view，滚动由原生 picker 负责 ───────── */
-
-type PickerValue = (string | number)[]
+/* ── 单选：单级列表用 wd-select-picker，两级类别用 wd-cascader ───────── */
 
 function toColumns(labels: string[]) {
   return labels.map((label) => ({ label, value: label }))
 }
 
-const rootShow = ref(false)
-const leafShow = ref(false)
 const placeShow = ref(false)
 const periodShow = ref(false)
 const templateShow = ref(false)
+const categoryShow = ref(false)
+const timeShow = ref(false)
 
-const rootColumns = computed(() => toColumns(CATEGORY_TREE.map((node) => node.label)))
-const leafColumns = computed(() => toColumns(childrenOf(form.categoryRoot)))
-const placeColumns = computed(() => toColumns(PLACES))
+/** 位置选错了要能退回去，列表第一项给个「不填」，值存空串 */
+const placeColumns = computed(() => [{ label: '不填', value: '' }, ...toColumns(PLACES)])
 const periodColumns = computed(() => toColumns(PERIODS))
+/** 滚轮的 modelValue 是数组（按列给值），单列就包一层 */
+const periodValue = computed(() => [form.quotaPeriod])
+const placeValue = computed(() => [form.place])
+const templateValue = computed(() => (templateLabel.value === '未选' ? [] : [templateLabel.value]))
 const templateColumns = computed(() => toColumns(ATTR_TEMPLATES.map((template) => template.label)))
 
-const rootValue = computed<PickerValue>({
-  get: () => (form.categoryRoot ? [form.categoryRoot] : []),
-  set: (values) => {
-    const next = String(values[0] ?? '')
-    if (next && next !== form.categoryRoot) {
-      form.categoryRoot = next
-      form.categoryLeaf = ''
-    }
-  },
-})
+/**
+ * 类别两级，wd-cascader 一屏两列点完，不用先弹一级再等二级。
+ * value 用下标拼：一级「证件」和它下面的二级「证件」同名，直接用文字会撞值，回显就落错叶子。
+ */
+const categoryOptions = CATEGORY_TREE.map((node, index) => ({
+  children: node.children.map((leaf, leafIndex) => ({
+    text: leaf,
+    value: `${index}-${leafIndex}`,
+  })),
+  text: node.label,
+  value: `${index}`,
+}))
 
-const leafValue = computed<PickerValue>({
-  get: () => (form.categoryLeaf ? [form.categoryLeaf] : []),
-  set: (values) => {
-    const next = String(values[0] ?? '')
-    if (next) {
-      form.categoryLeaf = next
-    }
-  },
-})
+/** 记住选中的叶子值，下次打开直接停在上次那一列；文字从 confirm 的 selectedOptions 里取 */
+const categoryValue = ref<string | number>('')
 
-const placeValue = computed<PickerValue>({
-  get: () => (form.place ? [form.place] : []),
-  set: (values) => {
-    const next = String(values[0] ?? '')
-    if (next) {
-      form.place = next
-    }
-  },
-})
-
-const periodValue = computed<PickerValue>({
-  get: () => [form.quotaPeriod],
-  set: (values) => {
-    const next = String(values[0] ?? '')
-    if (next) {
-      form.quotaPeriod = next
-    }
-  },
-})
-
-const templateValue = computed<PickerValue>({
-  get: () => (templateLabel.value === '未选' ? [] : [templateLabel.value]),
-  set: (values) => {
-    const next = String(values[0] ?? '')
-    if (next) {
-      templateLabel.value = next
-    }
-  },
-})
-
-function pickRoot() {
-  rootShow.value = true
+function onCategoryConfirm(payload: {
+  value: string | number
+  selectedOptions: { text?: string }[]
+}) {
+  const { selectedOptions } = payload
+  form.categoryRoot = selectedOptions[0]?.text ?? ''
+  form.categoryLeaf =
+    selectedOptions.length > 1 ? (selectedOptions[selectedOptions.length - 1]?.text ?? '') : ''
 }
 
-function pickPlace() {
-  placeShow.value = true
+function onPlaceConfirm(payload: { value: (string | number)[] }) {
+  form.place = String(payload.value?.[0] ?? '')
 }
 
-function pickPeriod() {
-  periodShow.value = true
+function onPeriodConfirm(payload: { value: (string | number)[] }) {
+  form.quotaPeriod = String(payload.value?.[0] ?? '本周')
 }
 
-function pickTemplate() {
-  templateShow.value = true
-}
-
-/** 一级选完直接弹二级，少点一次；留出前一个弹层收起的动画时间，别让两层顶在一起 */
-function onRootConfirm() {
-  if (!form.categoryRoot || !leafColumns.value.length) {
+function onTemplateConfirm(payload: { value: (string | number)[] }) {
+  const label = String(payload.value?.[0] ?? '')
+  const template = ATTR_TEMPLATES.find((row) => row.label === label)
+  if (!template) {
     return
   }
-  setTimeout(() => {
-    leafShow.value = true
-  }, 360)
+
+  /* 换模板等于重填参数，已经写过的先问一句，别手一滑把尺寸全清了；点回同一个模板不算换 */
+  const filled =
+    label !== templateLabel.value &&
+    form.attrs.some((attr) => attr.label.trim() || attr.value.trim())
+  const apply = () => {
+    templateLabel.value = label
+    form.attrs = template.fields.map((field) => ({ label: field, value: '' }))
+  }
+
+  if (!filled) {
+    apply()
+    return
+  }
+
+  uni.showModal({
+    cancelText: '先不改',
+    confirmText: '换模板',
+    content: `换模板会清掉现在填的 ${form.attrs.length} 项参数`,
+    success(result) {
+      if (result.confirm) {
+        apply()
+      }
+    },
+  })
 }
 
-function onTemplateConfirm() {
-  const template = ATTR_TEMPLATES.find((row) => row.label === templateLabel.value)
-  form.attrs = (template?.fields ?? []).map((label) => ({ label, value: '' }))
+function onTimeConfirm(payload: { value: string | number | (string | number)[] }) {
+  form.remindTime = String(payload.value)
 }
 
 /** 加一行自定义项：物件写 attrs，事项写 fields，同一套增删 */
@@ -744,7 +730,7 @@ async function save() {
         replaceDays: Number(form.replaceDays) || 1,
         spec: form.spec.trim() || undefined,
         stock: Number(form.stock) || 0,
-        title: form.title,
+        title: form.title.trim(),
       })
 
       toast.success('已添加')
@@ -766,7 +752,7 @@ async function save() {
       quotaTarget: Number(form.quotaTarget) || 1,
       remindDate: form.remindDate || undefined,
       remindTime: form.remindTime.trim() || undefined,
-      title: form.title,
+      title: form.title.trim(),
       totalTarget: Number(form.totalTarget) || 1,
       totalUnit: form.totalUnit.trim() || undefined,
       type: itemType.value,
@@ -784,243 +770,63 @@ async function save() {
 
 <style lang="scss" scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
   width: 100%;
-  /* 100vh 含原生导航栏，直接用会把底部的保存按钮顶出屏幕；扣掉 window 变量才是可视高度 */
-  height: calc(100vh - var(--window-top) - var(--window-bottom));
-  /* 左右 48rpx 与登录表单同一条基准线，两种表单的卡片宽度才对得上 */
-  padding: 0 48rpx;
+  padding: 20rpx 32rpx calc(200rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
 
-/* ── 起手：两张大卡，底板交给 wd-card，只调间距 ── */
-
-.kind-pick {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  padding-bottom: 10vh;
-}
-
-.kind-lede {
-  margin-bottom: 20rpx;
-  color: $tempo-ink2;
-  font-size: 28rpx;
-}
-
-.kind-item + .kind-item {
-  margin-top: 20rpx;
-}
-
-.kind-card {
-  border-radius: 16rpx;
-}
-
-.kind-card :deep(.wd-card__content) {
-  padding: 32rpx;
-}
-
-.kind-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.kind-title {
-  color: $tempo-ink;
-  font-size: 34rpx;
-  font-weight: 600;
-}
-
-.kind-desc {
-  display: block;
-  margin-top: 12rpx;
-  color: $tempo-ink3;
-  font-size: 26rpx;
-  line-height: 1.5;
-}
-
-.kind-foot {
-  margin-top: 12rpx;
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  text-align: center;
-}
-
-/* ── 表单态：顶栏 + 三段卡片 ────────────────── */
-
-.topbar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 20rpx;
-}
-
-.topbar-text {
-  color: $tempo-ink2;
-  font-size: 26rpx;
-}
-
-.body {
-  flex: 1;
-  min-height: 0;
-  margin-top: 16rpx;
-}
-
-.body-inner {
-  padding-bottom: 32rpx;
-}
-
-/* wd-card 的标题当分组名用：字号压到辅助级，内容区不要内边距，行由 form-item 出 */
-.block {
+:deep(.form-card) {
   border-radius: 8px;
+  overflow: hidden;
 }
 
-.block :deep(.wd-card__title) {
-  padding: 24rpx 32rpx 0;
-}
-
-.block :deep(.wd-card__title-text) {
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  font-weight: 400;
-}
-
-.block :deep(.wd-card__content) {
-  padding: 0;
-}
-
-.block :deep(.wd-collapse-item__header) {
-  padding: 24rpx 32rpx;
-}
-
-.block :deep(.wd-collapse-item__title) {
-  color: $tempo-ink3;
-  font-size: 24rpx;
-}
-
-.block :deep(.wd-collapse-item__body) {
-  padding: 0;
-}
-
-/* 档案的参数必填：面板常开且点不动，别让它被收起后看不见 */
-.block :deep(.wd-collapse-item.is-disabled) {
-  opacity: 1;
-}
-
-.block :deep(.wd-collapse-item.is-disabled .wd-collapse-item__arrow) {
-  display: none;
-}
-
-.seg {
-  margin: 12rpx 32rpx 0;
-}
-
-/* 与登录表单的 auth-input 同一处理：去掉输入框自带内边距，文字才对得齐 */
-:deep(.form-input) {
-  padding: 0;
-}
-
-.pick {
-  flex: 1;
-  color: $tempo-ink;
-  font-size: 30rpx;
-  line-height: 1.5;
-  text-align: right;
-}
-
-.pick.is-empty {
-  color: $tempo-ink3;
-}
-
-.hint {
-  display: block;
-  padding: 14rpx 32rpx 0;
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  line-height: 1.5;
-}
-
-.num {
-  display: flex;
-  flex: 1;
-  gap: 12rpx;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.num-input {
-  width: 180rpx;
-  text-align: right;
-}
-
-.unit {
-  color: $tempo-ink3;
-  font-size: 26rpx;
-}
-
-.attr-head {
-  display: flex;
-  flex: 1;
-  gap: 16rpx;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.attr-title {
-  flex-shrink: 0;
-  color: $tempo-ink;
-  font-size: 28rpx;
-  line-height: 1.5;
-}
-
-.attr-hint {
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.5;
-  text-align: right;
-}
-
+/* 参数行是唯一要自己排的行：两格输入 + 一个删除，外加数字后面的单位 */
 .attr {
   display: flex;
   flex: 1;
   gap: 16rpx;
   align-items: center;
+  min-width: 0;
 }
 
-.attr-key {
-  flex: 0 0 200rpx;
-  padding: 0;
-}
-
+.attr-key,
 .attr-value {
   flex: 1;
-  padding: 0;
+  min-width: 0;
 }
 
 .attr-del {
-  flex-shrink: 0;
+  flex: none;
+  color: $tempo-ink3;
+}
+
+.unit {
+  margin-left: 4rpx;
+  color: $tempo-ink3;
+  font-size: 26rpx;
 }
 
 .note {
+  display: flex;
   flex: 1;
-  padding: 8rpx 0;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
 }
 
 .note-label {
-  display: block;
-  margin-bottom: 12rpx;
   color: $tempo-ink3;
   font-size: 24rpx;
-  line-height: 1.4;
 }
 
 .submit {
-  flex-shrink: 0;
-  padding: 20rpx 0 calc(20rpx + env(safe-area-inset-bottom));
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1px solid $tempo-line;
+  background: $tempo-panel;
 }
 </style>

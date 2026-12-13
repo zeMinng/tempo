@@ -66,7 +66,7 @@ function handleSearch() {
 }
 
 function openCreate() {
-  uni.navigateTo({ url: '/packageRecord/pages/item/create' })
+  uni.navigateTo({ url: '/packageRecord/pages/item/entry' })
 }
 </script>
 

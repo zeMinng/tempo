@@ -38,3 +38,11 @@ scroll-view {
 button::after {
   border: none;
 }
+
+/* wd-cell 右侧内容（值 + 箭头）垂直居中：
+ * 行内组件样式打不进 wot 组件内部，只能放在 app 级全局样式里生效；
+ * 默认 .wd-cell__body 是 flex 但不居中，字号/行高不一致时值和箭头会偏上偏下。
+ */
+.wd-cell__body {
+  align-items: center;
+}

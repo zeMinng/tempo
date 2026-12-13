@@ -58,6 +58,12 @@
       "root": "packageRecord",
       "pages": [
         {
+          "path": "pages/item/entry",
+          "style": {
+            "navigationBarTitleText": "新增"
+          }
+        },
+        {
           "path": "pages/item/create",
           "style": {
             "navigationBarTitleText": "新增"
