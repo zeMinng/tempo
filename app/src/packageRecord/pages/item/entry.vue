@@ -1,5 +1,8 @@
 <template>
   <view class="page">
+    <text class="section">个人档案</text>
+    <ListCell :items="ARCHIVE_ITEMS" />
+
     <text class="section">物件</text>
     <ListCell :items="THING_ITEMS" />
 
@@ -13,22 +16,29 @@
 <script setup lang="ts">
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 
-/** 物件三形态：只存参数、按天数换新、按余量补货 */
-const THING_ITEMS: ListCellItem[] = [
+/**
+ * 档案型物件单独成组：它不进首页、也不催提醒，
+ * 录完就躺在「我的 › 个人档案」里，做的是尺码、型号这类备查资料。
+ */
+const ARCHIVE_ITEMS: ListCellItem[] = [
   {
-    value: '只存参数',
+    value: '存尺码型号',
     key: 'archive',
-    title: '档案',
+    title: '登记',
     to: '/packageRecord/pages/item/create?kind=thing&form=archive',
   },
+]
+
+/** 物件两形态：按天数换新、按余量补货 */
+const THING_ITEMS: ListCellItem[] = [
   {
-    value: '到天数换新',
+    value: '到期换新',
     key: 'replace',
     title: '更换',
     to: '/packageRecord/pages/item/create?kind=thing&form=replace',
   },
   {
-    value: '用完提示补货',
+    value: '用完补货',
     key: 'consume',
     title: '消耗',
     to: '/packageRecord/pages/item/create?kind=thing&form=consume',
@@ -38,31 +48,31 @@ const THING_ITEMS: ListCellItem[] = [
 /** 事项五类：一句话说清它按什么算进度 */
 const ITEM_ITEMS: ListCellItem[] = [
   {
-    value: '隔几天做一次',
+    value: '隔几天一次',
     key: 'cycle',
     title: '周期',
     to: '/packageRecord/pages/item/create?kind=item&type=cycle',
   },
   {
-    value: '一周期做够几次',
+    value: '一周几次',
     key: 'frequency',
     title: '频次',
     to: '/packageRecord/pages/item/create?kind=item&type=frequency',
   },
   {
-    value: '攒到目标值',
+    value: '攒到目标',
     key: 'total',
     title: '累计',
     to: '/packageRecord/pages/item/create?kind=item&type=total',
   },
   {
-    value: '到日子提醒一次',
+    value: '到期提醒',
     key: 'remind',
     title: '提醒',
     to: '/packageRecord/pages/item/create?kind=item&type=remind',
   },
   {
-    value: '有截止日期',
+    value: '按截止日',
     key: 'once',
     title: '单次',
     to: '/packageRecord/pages/item/create?kind=item&type=once',

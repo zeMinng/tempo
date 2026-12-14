@@ -100,6 +100,12 @@ const identityItems = computed<ListCellItem[]>(() => {
 })
 
 const preferenceItems: ListCellItem[] = [
+  {
+    key: 'profile',
+    title: '个人档案',
+    value: '',
+    to: '/packageMine/pages/profile/index',
+  },
   { key: 'spaces', title: '空间与成员', value: '个人空间', to: '/packageMine/pages/spaces/index' },
   { key: 'notify', title: '通知偏好', link: true },
   { key: 'theme', title: '外观设置', link: true },

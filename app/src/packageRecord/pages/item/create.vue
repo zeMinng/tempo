@@ -334,8 +334,6 @@ import type { ItemField, ItemType, ThingForm } from '@/types/item'
 const toast = useToast('item-create')
 const today = useTodayStore()
 
-const FORM_LABELS = ['档案', '更换', '消耗']
-const TYPE_LABELS = ['周期', '频次', '累计', '提醒', '单次']
 const PERIODS = ['今天', '本周', '本月']
 
 /** 名称占位给例子：八个形态各举两样，比一句说明更省地方 */
@@ -356,19 +354,6 @@ const NOTE_HINTS: Record<string, string> = {
   replace: '收在哪、多久换一次，写一句就够',
 }
 
-const FORM_BY_LABEL: Record<string, ThingForm> = {
-  档案: 'archive',
-  更换: 'replace',
-  消耗: 'consume',
-}
-const TYPE_BY_LABEL: Record<string, ItemType> = {
-  周期: 'cycle',
-  频次: 'frequency',
-  累计: 'total',
-  提醒: 'remind',
-  单次: 'once',
-}
-
 const LABEL_BY_FORM: Record<ThingForm, string> = {
   archive: '档案',
   consume: '消耗',
@@ -382,36 +367,12 @@ const LABEL_BY_TYPE: Record<ItemType, string> = {
   total: '累计',
 }
 
-/** 入口页把类型选好再进来，本页只负责填表单 */
+/** 入口页把类型选好再进来，本页只负责填表单；状态一律存原始值，展示名再查表 */
 const kind = ref<'item' | 'thing'>('thing')
-const formLabel = ref(FORM_LABELS[1])
-const typeLabel = ref(TYPE_LABELS[0])
+const thingForm = ref<ThingForm>('replace')
+const itemType = ref<ItemType>('cycle')
 
 const isThing = computed(() => kind.value === 'thing')
-
-/** 入口页把形态 / 类型带在 query 上，这里只负责落到本地状态 */
-onLoad((query) => {
-  const nextKind = query?.kind === 'item' ? 'item' : 'thing'
-  kind.value = nextKind
-
-  if (nextKind === 'thing') {
-    const form = query?.form as ThingForm | undefined
-    if (form && LABEL_BY_FORM[form]) {
-      formLabel.value = LABEL_BY_FORM[form]
-    }
-  } else {
-    const type = query?.type as ItemType | undefined
-    if (type && LABEL_BY_TYPE[type]) {
-      typeLabel.value = LABEL_BY_TYPE[type]
-    }
-  }
-
-  // 刚 setup 时 kind 还是默认值，标题要等 onLoad 把状态落下来再报一次
-  syncTitle()
-})
-
-const thingForm = computed<ThingForm>(() => FORM_BY_LABEL[formLabel.value] ?? 'replace')
-const itemType = computed<ItemType>(() => TYPE_BY_LABEL[typeLabel.value] ?? 'cycle')
 
 const isArchive = computed(() => isThing.value && thingForm.value === 'archive')
 const isReplace = computed(() => isThing.value && thingForm.value === 'replace')
@@ -422,6 +383,40 @@ const isFrequency = computed(() => !isThing.value && itemType.value === 'frequen
 const isTotal = computed(() => !isThing.value && itemType.value === 'total')
 const isRemind = computed(() => !isThing.value && itemType.value === 'remind')
 const isOnce = computed(() => !isThing.value && itemType.value === 'once')
+
+/**
+ * 标题只由这一处派生：档案单独叫「新增档案」——它不进首页、也不催提醒，
+ * 其余带上是物件还是事项，回退时一眼知道刚才在填什么。
+ */
+const navTitle = computed(() => {
+  if (isArchive.value) {
+    return '新增登记'
+  }
+  return isThing.value
+    ? `新增物件 · ${LABEL_BY_FORM[thingForm.value]}`
+    : `新增事项 · ${LABEL_BY_TYPE[itemType.value]}`
+})
+
+/** 入口页把形态 / 类型带在 query 上，这里只负责落到本地状态 */
+onLoad((query) => {
+  const nextKind = query?.kind === 'item' ? 'item' : 'thing'
+  kind.value = nextKind
+
+  if (nextKind === 'thing') {
+    const form = query?.form as ThingForm | undefined
+    if (form && LABEL_BY_FORM[form]) {
+      thingForm.value = form
+    }
+  } else {
+    const type = query?.type as ItemType | undefined
+    if (type && LABEL_BY_TYPE[type]) {
+      itemType.value = type
+    }
+  }
+
+  // 状态落定后再报标题：setup 阶段报的那次会被 onLoad 覆盖，白闪一下
+  uni.setNavigationBarTitle({ title: navTitle.value })
+})
 
 /** 当前形态或类型，作为查表键：物件看形态，事项看类型 */
 const formKey = computed(() => (isThing.value ? thingForm.value : itemType.value))
@@ -469,13 +464,6 @@ const form = reactive({
 })
 
 const templateLabel = ref('未选')
-
-/** 标题跟着形态走：进来就是「新增 · 消耗」，返回箭头回入口页换个记法 */
-function syncTitle() {
-  uni.setNavigationBarTitle({
-    title: `新增 · ${isThing.value ? formLabel.value : typeLabel.value}`,
-  })
-}
 
 /**
  * 校验照登录表单的写法：wd-form 收 schema、form-item 收 prop，

@@ -20,6 +20,8 @@ export const CATEGORY_TREE: DictNode[] = [
   { children: ['阅读', '课程'], label: '学习' },
   { children: ['驾照', '证件', '会员'], label: '证件' },
   { children: ['设备', '配件'], label: '数码' },
+  // 衣橱的筛选胶囊按这一级的叶子取，顺序即胶囊顺序
+  { children: ['上衣', '裤子', '鞋', '外套', '配饰'], label: '衣物' },
 ]
 
 /** 物件的载体位置，档案型必填、其余选填 */
@@ -35,6 +37,7 @@ export const PLACES = [
   '书桌',
   '工位',
   '储物间',
+  '衣柜',
   '随身',
 ]
 

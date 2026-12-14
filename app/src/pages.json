@@ -101,6 +101,26 @@
         {
           "path": "pages/spaces/index",
           "style": { "navigationBarTitleText": "空间" }
+        },
+        {
+          "path": "pages/profile/index",
+          "style": { "navigationBarTitleText": "个人档案" }
+        },
+        {
+          "path": "pages/profile/edit",
+          "style": { "navigationBarTitleText": "身材尺码" }
+        },
+        {
+          "path": "pages/profile/closet/index",
+          "style": { "navigationBarTitleText": "衣橱" }
+        },
+        {
+          "path": "pages/profile/thing/detail",
+          "style": { "navigationBarTitleText": "物件档案" }
+        },
+        {
+          "path": "pages/profile/archive/index",
+          "style": { "navigationBarTitleText": "其他档案" }
         }
       ]
     }

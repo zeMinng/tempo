@@ -39,5 +39,19 @@ export function createIssueCollector<TModel>() {
     }
   }
 
-  return { required, confirm, issues }
+  /** 数值区间：留空视为不填、不报错；填了就必须落在 [min, max] 内 */
+  function range(
+    field: keyof TModel & string,
+    value: unknown,
+    rule: { min: number; max: number; message: string },
+  ) {
+    const input = String(value ?? '').trim()
+    if (!input) return
+    const num = Number(input)
+    if (!Number.isFinite(num) || num < rule.min || num > rule.max) {
+      issues.push({ path: [field], message: rule.message })
+    }
+  }
+
+  return { required, confirm, range, issues }
 }

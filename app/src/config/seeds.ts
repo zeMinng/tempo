@@ -22,19 +22,8 @@ function offsetDate(days: number): string {
 
 const VALUE = '测试管物件-测试档案-值'
 
-/** 三种物件形态各一条 */
+/** 物件形态各一条 */
 export const SEED_THINGS: ThingDraft[] = [
-  {
-    attrs: [
-      { label: '尺寸', value: VALUE },
-      { label: '材质', value: VALUE },
-    ],
-    category: joinCategory('生活', '家居'),
-    form: 'archive',
-    note: '测试管物件-测试档案',
-    place: '主卧',
-    title: '测试管物件-测试档案',
-  },
   {
     category: joinCategory('生活', '清洁'),
     form: 'replace',
@@ -56,6 +45,119 @@ export const SEED_THINGS: ThingDraft[] = [
     spec: VALUE,
     stock: 2,
     title: '测试管物件-测试消耗',
+  },
+  // 其他档案的真实样本：家电、数码、证件各一条，用来看分组和参数表的实际观感
+  {
+    attrs: [
+      { label: '品牌', value: '米家' },
+      { label: '型号', value: 'AC-M16-SC' },
+      { label: '适用面积', value: '35–60 ㎡' },
+      { label: '滤芯', value: '米家通用滤芯' },
+      { label: '购入日期', value: '2025-11-11' },
+    ],
+    category: joinCategory('生活', '家居'),
+    form: 'archive',
+    note: '滤芯一年一换，米家 App 里能看余量，换的时候直接按型号搜',
+    place: '客厅',
+    title: '米家空气净化器 4 Pro',
+  },
+  {
+    attrs: [
+      { label: '品牌', value: 'Apple' },
+      { label: '型号', value: 'MacBook Air 13（M4）' },
+      { label: '内存', value: '16GB' },
+      { label: '硬盘', value: '512GB' },
+      { label: '电池循环', value: '38 次' },
+      { label: '保修至', value: '2027-03-02' },
+    ],
+    category: joinCategory('数码', '设备'),
+    form: 'archive',
+    note: '教育优惠入的，AppleCare+ 到 2027 年 3 月，续不续到时候再说',
+    place: '书桌',
+    title: 'MacBook Air 13 M4',
+  },
+  {
+    attrs: [
+      { label: '品牌', value: 'AOC' },
+      { label: '型号', value: 'Q27G3XMN' },
+      { label: '面板', value: '27 英寸 2K 165Hz' },
+      { label: '接口', value: 'DP ×2 / HDMI ×2' },
+      { label: 'VESA', value: '100 × 100 mm' },
+    ],
+    category: joinCategory('数码', '设备'),
+    form: 'archive',
+    note: '原装支架太占桌面，换了升降臂，孔距按 100×100 买就行',
+    place: '书桌',
+    title: 'AOC 27 英寸 2K 显示器',
+  },
+  {
+    attrs: [
+      { label: '签发机关', value: '陕西省公安厅出入境管理局' },
+      { label: '有效期', value: '2023-06 至 2033-06' },
+      { label: '页数', value: '48 页' },
+      { label: '签发地', value: '陕西 西安' },
+    ],
+    category: joinCategory('证件', '证件'),
+    form: 'archive',
+    note: '办签证看剩余有效期是否满 6 个月，空白页也留够两页',
+    place: '随身',
+    title: '普通护照',
+  },
+  // 衣橱演示样本：档案型不进首页，只是让衣橱页有内容可看，验收后整段删掉
+  {
+    attrs: [
+      { label: '裤长', value: '96' },
+      { label: '腰围', value: '78' },
+      { label: '臀围', value: '96' },
+      { label: '大腿围', value: '58' },
+      { label: '脚口', value: '18' },
+      { label: '材质', value: '棉' },
+      { label: '版型', value: '直筒' },
+    ],
+    category: joinCategory('衣物', '裤子'),
+    form: 'archive',
+    note: '优衣库，穿两年了，臀围偏紧',
+    place: '衣柜',
+    title: '直筒牛仔裤',
+  },
+  {
+    attrs: [
+      { label: '肩宽', value: '44' },
+      { label: '胸围', value: '104' },
+      { label: '衣长', value: '72' },
+      { label: '袖长', value: '60' },
+      { label: '领围', value: '39' },
+      { label: '材质', value: '牛津纺' },
+    ],
+    category: joinCategory('衣物', '上衣'),
+    form: 'archive',
+    note: '网购按胸围选就行',
+    place: '衣柜',
+    title: '白牛津纺衬衫',
+  },
+  {
+    attrs: [
+      { label: '脚长', value: '250' },
+      { label: '标准码', value: '41' },
+      { label: '楦宽', value: '标准' },
+      { label: '鞋型', value: '低帮' },
+    ],
+    category: joinCategory('衣物', '鞋'),
+    form: 'archive',
+    note: '偏大一码，平时 40 也能穿',
+    place: '衣柜',
+    title: '白色帆布鞋',
+  },
+  {
+    attrs: [
+      { label: '帽围', value: '56' },
+      { label: '材质', value: '羊毛' },
+    ],
+    category: joinCategory('衣物', '配饰'),
+    form: 'archive',
+    note: '冬天出门戴',
+    place: '随身',
+    title: '黑色针织帽',
   },
 ]
 

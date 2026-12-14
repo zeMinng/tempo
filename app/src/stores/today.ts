@@ -298,7 +298,7 @@ export const useTodayStore = defineStore('today', () => {
    * 接口未通前先用本地缓存兜住新建的数据，否则热启动就没了。
    * 种子数据换过一轮就要抬版本号，否则旧快照会把上一版内容灌回首页。
    */
-  const SNAPSHOT_KEY = 'tempo:snapshot:v4'
+  const SNAPSHOT_KEY = 'tempo:snapshot:v5'
 
   interface Snapshot {
     items: TempoItem[]
