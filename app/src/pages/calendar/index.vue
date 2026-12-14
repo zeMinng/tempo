@@ -68,7 +68,7 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 
-import { useTodayStore } from '@/stores/today'
+import { useTodayStore } from '@/store/modules/today'
 import type { TempoRecord } from '@/types/item'
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日']

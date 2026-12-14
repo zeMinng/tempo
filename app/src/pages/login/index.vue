@@ -51,8 +51,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import { wechatLogin } from '@/api/auth'
 import { config } from '@/config'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@/store/modules/user'
 
 const userStore = useUserStore()
 const loading = ref(false)
@@ -89,7 +90,8 @@ async function handleWechatLogin() {
   if (loading.value) return
   loading.value = true
   try {
-    await userStore.loginByWechat(await getWechatLoginCode())
+    const result = await wechatLogin(await getWechatLoginCode())
+    userStore.setLoginResult(result)
     uni.showToast({ icon: 'success', title: '登录成功' })
     uni.reLaunch({ url: '/pages/index/index' })
   } catch (error) {

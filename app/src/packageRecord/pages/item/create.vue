@@ -328,8 +328,8 @@ import { type FormSchema, useToast } from '@wot-ui/ui'
 import { computed, reactive, ref } from 'vue'
 
 import { joinCategory } from '@/config/dict'
-import { useProfileDictionaryStore } from '@/stores/profile-dict'
-import { useTodayStore } from '@/stores/today'
+import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
+import { useTodayStore } from '@/store/modules/today'
 import type { ItemField, ItemType, ThingForm } from '@/types/item'
 
 const toast = useToast('item-create')
@@ -415,13 +415,6 @@ onLoad((query) => {
       itemType.value = type
     }
   }
-
-  const dictionaryRequests: Promise<unknown>[] = [profileDictionary.loadCategories()]
-  if (nextKind === 'thing') {
-    dictionaryRequests.push(profileDictionary.loadPlaces())
-    if (thingForm.value === 'archive') dictionaryRequests.push(profileDictionary.loadTemplates())
-  }
-  void Promise.all(dictionaryRequests).catch(() => toast.error('档案字典暂不可用，请检查网络后重试'))
 
   // 状态落定后再报标题：setup 阶段报的那次会被 onLoad 覆盖，白闪一下
   uni.setNavigationBarTitle({ title: navTitle.value })

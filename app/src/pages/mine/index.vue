@@ -34,13 +34,13 @@
 
 <script setup lang="ts">
 import { useToast } from '@wot-ui/ui'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import { type AppIdentity, getIdentities, logout } from '@/api/auth'
 import { useAuthGuard } from '@/composables/use-auth-guard'
 import { config } from '@/config'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@/store/modules/user'
 
 const ORDER: AppIdentity['type'][] = ['PHONE', 'EMAIL', 'WECHAT']
 const LABELS: Record<AppIdentity['type'], string> = {
@@ -149,6 +149,9 @@ function handleLogout() {
         /* 服务端登出失败不阻塞本地退出 */
       }
       userStore.clear()
+      // 持久化插件是 state 变化后异步写盘，等它写完再清，否则又被写回空值
+      await nextTick()
+      uni.clearStorageSync()
       uni.reLaunch({ url: '/pages/login/index' })
     },
     title: '退出登录',

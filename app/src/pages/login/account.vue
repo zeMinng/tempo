@@ -46,7 +46,8 @@
 import { type FormSchema, useToast } from '@wot-ui/ui'
 import { reactive, ref } from 'vue'
 
-import { useUserStore } from '@/stores/user'
+import { passwordLogin } from '@/api/auth'
+import { useUserStore } from '@/store/modules/user'
 import type { AccountFormModel } from '@/types/auth'
 import { createIssueCollector } from '@/utils/auth-form'
 import { resolveIdentityType } from '@/utils/identity'
@@ -73,7 +74,8 @@ async function handleLogin() {
   loading.value = true
   try {
     const identity = resolveIdentityType(formModel.target.trim())
-    await userStore.loginByPassword(identity, formModel.target.trim(), formModel.password)
+    const result = await passwordLogin(identity, formModel.target.trim(), formModel.password)
+    userStore.setLoginResult(result)
     uni.showToast({ icon: 'success', title: '登录成功' })
     uni.reLaunch({ url: '/pages/index/index' })
   } catch (error) {

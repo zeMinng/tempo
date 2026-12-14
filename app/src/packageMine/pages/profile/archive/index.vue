@@ -38,14 +38,13 @@
 import { computed, ref } from 'vue'
 
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
-import { useProfileDictionaryStore } from '@/stores/profile-dict'
-import { useTodayStore } from '@/stores/today'
+import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
+import { useTodayStore } from '@/store/modules/today'
 import type { TempoThing } from '@/types/item'
 import { categoryRoot } from '@/utils/home-entry'
 
 /** 衣物归衣橱页，这一页收其余档案 */
 const profileDictionary = useProfileDictionaryStore()
-void profileDictionary.loadCategories().catch(() => undefined)
 const CLOTH_LEAVES = computed(
   () => profileDictionary.categories.find((node) => node.code === 'clothing')?.children.map((child) => child.label) ?? [],
 )

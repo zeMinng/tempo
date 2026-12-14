@@ -26,7 +26,7 @@ tempo/
 │   │   ├── composables/  # use-auth-guard.ts（页面登录态守卫）
 │   │   ├── config/       # index.ts：从环境变量读配置
 │   │   ├── pages/        # index 首页看板 / items 事项 / mine 我的 / login 登录
-│   │   ├── stores/       # pinia（user.ts）
+│   │   ├── store/        # pinia：index.ts 创建实例 + 出口，modules/ 放各模块
 │   │   ├── types/        # api.ts（CommonResult 等）
 │   │   ├── utils/        # request.ts（统一请求封装）
 │   │   ├── pages.json    # 路由 + tabBar + easycom（wd-* 组件）
@@ -83,7 +83,7 @@ tempo/
 
 **账号体系已落地，业务主体未开始**：
 
-- **app/**：登录链路完整——微信 `uni.login` code 登录、邮箱/手机号密码登录、验证码注册、忘记密码重置、账号安全页（绑定邮箱/手机号、绑定微信、设置密码）、启动 `refreshProfile` 恢复登录态、`useAuthGuard` 守卫 tab 页、401 统一清登录态并 `reLaunch`。**首页「今天」已做成静态演示**——五类事项 + 四层面板（`components/today/*`），数据全在 `stores/today.ts`（假数据），日历回放与事项详情页可点；**事项 / 空间仍是静态壳**（空态文案 + 「即将开放」提示，`SpaceSwitcher` 写死个人空间），业务接口尚未定义。**物件 / 衣橱尚未开始**。
+- **app/**：登录链路完整——微信 `uni.login` code 登录、邮箱/手机号密码登录、验证码注册、忘记密码重置、账号安全页（绑定邮箱/手机号、绑定微信、设置密码）、启动 `refreshProfile` 恢复登录态、`useAuthGuard` 守卫 tab 页、401 统一清登录态并 `reLaunch`。**首页「今天」已做成静态演示**——五类事项 + 四层面板（`components/today/*`），数据全在 `store/modules/today.ts`（假数据），日历回放与事项详情页可点；**事项 / 空间仍是静态壳**（空态文案 + 「即将开放」提示，`SpaceSwitcher` 写死个人空间），业务接口尚未定义。**物件 / 衣橱尚未开始**。
 - **service/**：
   - `ruoyi-app` 已实现 `/auth/*` 全套：`wechat-login`（自动建号）、`code/send`、`password-login`、`register`、`password/reset`、`password/set`、`identity/bind`、`identity/wechat-bind`、`identities`、`profile`、`logout`。
   - C 端账号独立建表（`tempo_user` / `tempo_user_wechat` / `tempo_user_identity`），与 `sys_user` 完全隔离；C 端 token 写 Redis `app_tokens:` 前缀，`JwtAuthenticationTokenFilter` 按 `/auth/*`、`/app/*` 命名空间与 admin token 互斥，跨端访问返回 403。

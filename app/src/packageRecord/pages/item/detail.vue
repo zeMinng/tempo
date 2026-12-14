@@ -150,7 +150,7 @@ import { useToast } from '@wot-ui/ui'
 import { computed, ref } from 'vue'
 
 import ProgressRing from '@/components/ProgressRing.vue'
-import { useTodayStore } from '@/stores/today'
+import { useTodayStore } from '@/store/modules/today'
 import type { TempoItem } from '@/types/item'
 import { ringRatio, ringText, typeName } from '@/utils/item-display'
 

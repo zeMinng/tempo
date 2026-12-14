@@ -28,9 +28,9 @@
 import { computed } from "vue";
 
 import ListCell, { type ListCellItem } from "@/components/ListCell.vue";
-import { useBodyStore } from "@/stores/body";
-import { useProfileDictionaryStore } from "@/stores/profile-dict";
-import { useTodayStore } from "@/stores/today";
+import { useBodyStore } from "@/store/modules/body"
+import { useProfileDictionaryStore } from "@/store/modules/profile-dict"
+import { useTodayStore } from "@/store/modules/today";
 import type { TempoThing } from "@/types/item";
 
 const MEASURE_EDIT_PAGE = "/packageMine/pages/profile/edit";
@@ -38,7 +38,6 @@ const MEASURE_EDIT_PAGE = "/packageMine/pages/profile/edit";
 const body = useBodyStore();
 const profileDictionary = useProfileDictionaryStore();
 const today = useTodayStore();
-void profileDictionary.loadCategories().catch(() => undefined);
 const CLOTH_LEAVES = computed(
   () => profileDictionary.categories.find((node) => node.code === "clothing")?.children.map((child) => child.label) ?? [],
 );

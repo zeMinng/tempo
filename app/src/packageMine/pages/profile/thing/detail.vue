@@ -65,8 +65,8 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 
-import { useBodyStore } from '@/stores/body'
-import { useTodayStore } from '@/stores/today'
+import { useBodyStore } from '@/store/modules/body'
+import { useTodayStore } from '@/store/modules/today'
 import type { TempoThing } from '@/types/item'
 import { categoryRoot, displayCategory } from '@/utils/home-entry'
 

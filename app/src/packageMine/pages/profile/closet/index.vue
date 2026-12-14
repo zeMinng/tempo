@@ -51,15 +51,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { useProfileDictionaryStore } from '@/stores/profile-dict'
-import { useTodayStore } from '@/stores/today'
+import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
+import { useTodayStore } from '@/store/modules/today'
 import type { TempoThing } from '@/types/item'
 
 /** 网格一格只放两条摘要，多了挤不进两列 */
 const SPEC_FIELDS = 2
 
 const profileDictionary = useProfileDictionaryStore()
-void profileDictionary.loadCategories().catch(() => undefined)
 const today = useTodayStore()
 const activeCat = ref('all')
 const keyword = ref('')

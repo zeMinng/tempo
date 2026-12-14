@@ -49,7 +49,7 @@
 import type { FormSchema } from '@wot-ui/ui'
 import { reactive, ref } from 'vue'
 
-import { type BodyMeasure, useBodyStore } from '@/stores/body'
+import { type BodyMeasure, useBodyStore } from '@/store/modules/body'
 import { createIssueCollector } from '@/utils/auth-form'
 
 /** 只有一个地方改的单位不改数，改的是步进和精度 */

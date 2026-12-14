@@ -48,7 +48,7 @@ import { computed, nextTick, ref } from 'vue'
 
 import ListGroup, { type ListGroupItem } from '@/components/ListGroup.vue'
 import { useAuthGuard } from '@/composables/use-auth-guard'
-import { useTodayStore } from '@/stores/today'
+import { useTodayStore } from '@/store/modules/today'
 import {
   buildBuckets,
   groupEntries,

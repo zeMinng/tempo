@@ -73,9 +73,9 @@
 import { type FormSchema, useToast } from '@wot-ui/ui'
 import { reactive, ref } from 'vue'
 
-import { sendAuthCode } from '@/api/auth'
+import { registerAccount, sendAuthCode } from '@/api/auth'
 import { useCountdown } from '@/composables/use-countdown'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@/store/modules/user'
 import type { VerifyCodeFormModel } from '@/types/auth'
 import { createIssueCollector } from '@/utils/auth-form'
 import { resolveIdentityType } from '@/utils/identity'
@@ -132,12 +132,14 @@ async function register() {
   const target = formModel.target.trim()
   loading.value = true
   try {
-    await userStore.registerByCode(
+    // 接口在页面里调，store 只负责收登录态
+    const result = await registerAccount(
       resolveIdentityType(target),
       target,
       formModel.code.trim(),
       formModel.password,
     )
+    userStore.setLoginResult(result)
     uni.showToast({ icon: 'success', title: '注册成功' })
     uni.reLaunch({ url: '/pages/index/index' })
   } catch (error) {

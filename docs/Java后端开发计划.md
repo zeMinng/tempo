@@ -15,9 +15,9 @@
 ## 当前代码基线
 
 - 原 `app/src/config/dict.ts` 定义三类档案字典：两级类别树、位置列表、参数模板及模板字段；当前 app 改为分别从三个接口读取。
-- `app/src/stores/body.ts` 定义肩宽、胸围、腰围、臀围、大腿围、脚长、身高、体重，并将值保存在本地。
+- `app/src/store/modules/body.ts` 定义肩宽、胸围、腰围、臀围、大腿围、脚长、身高、体重，并将值保存在本地。
 - 档案物件使用 `TempoThing` 的 `form=archive`，有名称、类别、位置、备注和有序的自定义参数；档案页、衣橱页和详情页从 `useTodayStore` 的本地数据读取。
-- `app/src/config/seeds.ts` 含测试档案和其他事项/物件种子；`app/src/stores/today.ts` 将列表快照写入本地。
+- `app/src/config/seeds.ts` 含测试档案和其他事项/物件种子；`app/src/store/modules/today.ts` 将列表快照写入本地。
 - `service/ruoyi-app` 目前主要处理 C 端认证与账号；`/auth/profile` 是账号资料，不是个人档案。
 - 若依已有通用字典管理（`sys_dict_type`、`sys_dict_data`）及 admin 页面，但字典数据模型是平面的标签、键值、排序和状态。类别父子关系、参数模板及其字段顺序没有专用字段。
 - 若依官方[前端手册的字典章节](https://doc.ruoyi.vip/ruoyi-vue/document/qdsc.html)说明了按字典类型加载选项并在表单中使用；文档提到树选择作为一种使用场景，但本仓库的字典数据表仍没有类别父子关系字段。

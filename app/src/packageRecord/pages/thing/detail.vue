@@ -73,7 +73,7 @@ import { useToast } from '@wot-ui/ui'
 import { computed, ref } from 'vue'
 
 import ProgressRing from '@/components/ProgressRing.vue'
-import { useTodayStore } from '@/stores/today'
+import { useTodayStore } from '@/store/modules/today'
 import type { TempoThing } from '@/types/item'
 import { buildThingEntry, displayCategory, remainingOf } from '@/utils/home-entry'
 
