@@ -89,10 +89,12 @@ function thingFrom(draft: ThingDraft): TempoThing {
   const base = {
     attrs,
     category: draft.category,
+    categoryCode: draft.categoryCode,
     form: draft.form,
     id: newId('th'),
     note: draft.note,
     place: draft.place,
+    placeCode: draft.placeCode,
     title: draft.title.trim(),
   }
 
@@ -130,6 +132,7 @@ function itemFrom(draft: ItemDraft): TempoItem {
   const fields = (draft.fields ?? []).filter((field) => field.label || field.value)
   const base = {
     category: draft.category,
+    categoryCode: draft.categoryCode,
     createdAt: todayKey(),
     fields,
     id: newId('it'),

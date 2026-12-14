@@ -327,12 +327,14 @@ import { onLoad } from '@dcloudio/uni-app'
 import { type FormSchema, useToast } from '@wot-ui/ui'
 import { computed, reactive, ref } from 'vue'
 
-import { ATTR_TEMPLATES, CATEGORY_TREE, joinCategory, PLACES } from '@/config/dict'
+import { joinCategory } from '@/config/dict'
+import { useProfileDictionaryStore } from '@/stores/profile-dict'
 import { useTodayStore } from '@/stores/today'
 import type { ItemField, ItemType, ThingForm } from '@/types/item'
 
 const toast = useToast('item-create')
 const today = useTodayStore()
+const profileDictionary = useProfileDictionaryStore()
 
 const PERIODS = ['今天', '本周', '本月']
 
@@ -414,6 +416,13 @@ onLoad((query) => {
     }
   }
 
+  const dictionaryRequests: Promise<unknown>[] = [profileDictionary.loadCategories()]
+  if (nextKind === 'thing') {
+    dictionaryRequests.push(profileDictionary.loadPlaces())
+    if (thingForm.value === 'archive') dictionaryRequests.push(profileDictionary.loadTemplates())
+  }
+  void Promise.all(dictionaryRequests).catch(() => toast.error('档案字典暂不可用，请检查网络后重试'))
+
   // 状态落定后再报标题：setup 阶段报的那次会被 onLoad 覆盖，白闪一下
   uni.setNavigationBarTitle({ title: navTitle.value })
 })
@@ -438,6 +447,7 @@ const categoryText = computed(() => {
 
 const form = reactive({
   attrs: [] as ItemField[],
+  categoryCode: '',
   categoryLeaf: '',
   categoryRoot: '',
   channel: '',
@@ -450,6 +460,7 @@ const form = reactive({
   lastAt: '',
   note: '',
   place: '',
+  placeCode: '',
   price: '',
   quotaPeriod: '本周',
   quotaTarget: '3',
@@ -464,6 +475,7 @@ const form = reactive({
 })
 
 const templateLabel = ref('未选')
+const templateCode = ref('')
 
 /**
  * 校验照登录表单的写法：wd-form 收 schema、form-item 收 prop，
@@ -575,42 +587,50 @@ const categoryShow = ref(false)
 const timeShow = ref(false)
 
 /** 位置选错了要能退回去，列表第一项给个「不填」，值存空串 */
-const placeColumns = computed(() => [{ label: '不填', value: '' }, ...toColumns(PLACES)])
+const placeColumns = computed(() => [
+  { label: '不填', value: '' },
+  ...profileDictionary.places.map((place) => ({ label: place.label, value: place.value })),
+])
 const periodColumns = computed(() => toColumns(PERIODS))
 /** 滚轮的 modelValue 是数组（按列给值），单列就包一层 */
 const periodValue = computed(() => [form.quotaPeriod])
-const placeValue = computed(() => [form.place])
-const templateValue = computed(() => (templateLabel.value === '未选' ? [] : [templateLabel.value]))
-const templateColumns = computed(() => toColumns(ATTR_TEMPLATES.map((template) => template.label)))
+const placeValue = computed(() => [form.placeCode])
+const templateValue = computed(() => (templateCode.value ? [templateCode.value] : []))
+const templateColumns = computed(() =>
+  profileDictionary.templates.map((template) => ({ label: template.label, value: template.code })),
+)
 
 /**
  * 类别两级，wd-cascader 一屏两列点完，不用先弹一级再等二级。
  * value 用下标拼：一级「证件」和它下面的二级「证件」同名，直接用文字会撞值，回显就落错叶子。
  */
-const categoryOptions = CATEGORY_TREE.map((node, index) => ({
-  children: node.children.map((leaf, leafIndex) => ({
-    text: leaf,
-    value: `${index}-${leafIndex}`,
+const categoryOptions = computed(() => profileDictionary.categories.map((node) => ({
+  children: node.children.map((leaf) => ({
+    text: leaf.label,
+    value: leaf.code,
   })),
   text: node.label,
-  value: `${index}`,
-}))
+  value: node.code,
+})))
 
 /** 记住选中的叶子值，下次打开直接停在上次那一列；文字从 confirm 的 selectedOptions 里取 */
 const categoryValue = ref<string | number>('')
 
 function onCategoryConfirm(payload: {
   value: string | number
-  selectedOptions: { text?: string }[]
+  selectedOptions: { text?: string; value?: string | number }[]
 }) {
   const { selectedOptions } = payload
   form.categoryRoot = selectedOptions[0]?.text ?? ''
   form.categoryLeaf =
     selectedOptions.length > 1 ? (selectedOptions[selectedOptions.length - 1]?.text ?? '') : ''
+  form.categoryCode = String(selectedOptions[selectedOptions.length - 1]?.value ?? '')
 }
 
 function onPlaceConfirm(payload: { value: (string | number)[] }) {
-  form.place = String(payload.value?.[0] ?? '')
+  const code = String(payload.value?.[0] ?? '')
+  form.placeCode = code
+  form.place = profileDictionary.places.find((place) => place.value === code)?.label ?? ''
 }
 
 function onPeriodConfirm(payload: { value: (string | number)[] }) {
@@ -618,19 +638,21 @@ function onPeriodConfirm(payload: { value: (string | number)[] }) {
 }
 
 function onTemplateConfirm(payload: { value: (string | number)[] }) {
-  const label = String(payload.value?.[0] ?? '')
-  const template = ATTR_TEMPLATES.find((row) => row.label === label)
+  const code = String(payload.value?.[0] ?? '')
+  const template = profileDictionary.templates.find((row) => row.code === code)
   if (!template) {
     return
   }
+  const label = template.label
 
   /* 换模板等于重填参数，已经写过的先问一句，别手一滑把尺寸全清了；点回同一个模板不算换 */
   const filled =
     label !== templateLabel.value &&
     form.attrs.some((attr) => attr.label.trim() || attr.value.trim())
   const apply = () => {
+    templateCode.value = code
     templateLabel.value = label
-    form.attrs = template.fields.map((field) => ({ label: field, value: '' }))
+    form.attrs = template.fields.map((field) => ({ label: field.label, value: '' }))
   }
 
   if (!filled) {
@@ -708,12 +730,14 @@ async function save() {
       const thing = today.addThing({
         attrs,
         category,
+        categoryCode: form.categoryCode || undefined,
         channel: form.channel.trim() || undefined,
         daysPerUnit: Number(form.daysPerUnit) || 1,
         form: thingForm.value,
         lastAt: form.lastAt || undefined,
         note: form.note.trim() || undefined,
         place: form.place || undefined,
+        placeCode: form.placeCode || undefined,
         price: Number.isFinite(price) && price > 0 ? price : undefined,
         replaceDays: Number(form.replaceDays) || 1,
         spec: form.spec.trim() || undefined,
@@ -730,6 +754,7 @@ async function save() {
 
     const item = today.addItem({
       category,
+      categoryCode: form.categoryCode || undefined,
       cycleDays: Number(form.cycleDays) || 1,
       deadline: form.deadline || undefined,
       fields: form.fields

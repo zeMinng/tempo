@@ -28,16 +28,20 @@
 import { computed } from "vue";
 
 import ListCell, { type ListCellItem } from "@/components/ListCell.vue";
-import { CATEGORY_TREE } from "@/config/dict";
 import { useBodyStore } from "@/stores/body";
+import { useProfileDictionaryStore } from "@/stores/profile-dict";
 import { useTodayStore } from "@/stores/today";
 import type { TempoThing } from "@/types/item";
 
-const CLOTH_LEAVES = CATEGORY_TREE.find((node) => node.label === "衣物")?.children ?? [];
 const MEASURE_EDIT_PAGE = "/packageMine/pages/profile/edit";
 
 const body = useBodyStore();
+const profileDictionary = useProfileDictionaryStore();
 const today = useTodayStore();
+void profileDictionary.loadCategories().catch(() => undefined);
+const CLOTH_LEAVES = computed(
+  () => profileDictionary.categories.find((node) => node.code === "clothing")?.children.map((child) => child.label) ?? [],
+);
 
 /** 表里只答「记了多少」，空值写「未填」，不留白行 */
 const bodyRows = computed(() =>
@@ -54,10 +58,10 @@ function leafOf(thing: TempoThing): string {
 
 const archives = computed(() => today.things.filter((thing) => thing.form === "archive"));
 const clothes = computed(() =>
-  archives.value.filter((thing) => CLOTH_LEAVES.includes(leafOf(thing))),
+  archives.value.filter((thing) => CLOTH_LEAVES.value.includes(leafOf(thing))),
 );
 const others = computed(() =>
-  archives.value.filter((thing) => !CLOTH_LEAVES.includes(leafOf(thing))),
+  archives.value.filter((thing) => !CLOTH_LEAVES.value.includes(leafOf(thing))),
 );
 
 const entryItems = computed<ListCellItem[]>(() => [

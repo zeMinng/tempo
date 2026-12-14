@@ -38,13 +38,17 @@
 import { computed, ref } from 'vue'
 
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
-import { CATEGORY_TREE } from '@/config/dict'
+import { useProfileDictionaryStore } from '@/stores/profile-dict'
 import { useTodayStore } from '@/stores/today'
 import type { TempoThing } from '@/types/item'
 import { categoryRoot } from '@/utils/home-entry'
 
 /** 衣物归衣橱页，这一页收其余档案 */
-const CLOTH_LEAVES = CATEGORY_TREE.find((node) => node.label === '衣物')?.children ?? []
+const profileDictionary = useProfileDictionaryStore()
+void profileDictionary.loadCategories().catch(() => undefined)
+const CLOTH_LEAVES = computed(
+  () => profileDictionary.categories.find((node) => node.code === 'clothing')?.children.map((child) => child.label) ?? [],
+)
 
 /** 行尾只放一个最有辨识度的参数，按优先级取，都没有就退回第一个参数 */
 const KEY_FIELDS = ['型号', '有效期', '额定', '规格', '尺寸']
@@ -58,7 +62,7 @@ function leafOf(thing: TempoThing): string {
 }
 
 const archives = computed(() =>
-  today.things.filter((thing) => thing.form === 'archive' && !CLOTH_LEAVES.includes(leafOf(thing))),
+  today.things.filter((thing) => thing.form === 'archive' && !CLOTH_LEAVES.value.includes(leafOf(thing))),
 )
 
 /** 分段取档案里实际出现的一级类别，顺序跟字典一致，未分类沉底 */
@@ -66,10 +70,11 @@ const groups = computed(() => {
   const labels = [...new Set(archives.value.map((thing) => categoryRoot(thing.category)))]
   // eslint-disable-next-line unicorn/no-array-sort -- 已复制一份，不动 Map
   return labels.sort((left, right) => {
-    const leftIndex = CATEGORY_TREE.findIndex((node) => node.label === left)
-    const rightIndex = CATEGORY_TREE.findIndex((node) => node.label === right)
-    const leftOrder = leftIndex === -1 ? CATEGORY_TREE.length : leftIndex
-    const rightOrder = rightIndex === -1 ? CATEGORY_TREE.length : rightIndex
+    const categories = profileDictionary.categories
+    const leftIndex = categories.findIndex((node) => node.label === left)
+    const rightIndex = categories.findIndex((node) => node.label === right)
+    const leftOrder = leftIndex === -1 ? categories.length : leftIndex
+    const rightOrder = rightIndex === -1 ? categories.length : rightIndex
     return leftOrder - rightOrder
   })
 })

@@ -45,6 +45,8 @@ export interface TempoItem {
   remind?: string
   /** 两级类别，如「生活 › 家居」 */
   category?: string
+  /** 字典类别稳定编码；category 保留展示路径 */
+  categoryCode?: string
   tags?: string
   /** 载体：这辆电动车、这盆绿萝 */
   carrier?: string
@@ -85,6 +87,8 @@ export interface TempoThing {
   category?: string
   /** 放在哪：主卫、阳台、工位 */
   place?: string
+  /** 位置字典稳定编码；place 保留展示名 */
+  placeCode?: string
   /** 更换型与周期性事项一对一，详情页复用同一份数据 */
   itemId?: string
   /** 一轮总天数：更换间隔或消耗品的单件可用天数 */
@@ -123,7 +127,9 @@ export interface ThingDraft {
   title: string
   form: ThingForm
   category?: string
+  categoryCode?: string
   place?: string
+  placeCode?: string
   note?: string
   attrs?: ItemField[]
   /** 更换型：多久换一次 */
@@ -144,6 +150,7 @@ export interface ItemDraft {
   title: string
   type: ItemType
   category?: string
+  categoryCode?: string
   note?: string
   /** 周期：每隔多少天 */
   cycleDays?: number

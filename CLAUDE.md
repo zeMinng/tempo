@@ -43,7 +43,7 @@ tempo/
 │   ├── ruoyi-quartz/     # 定时任务
 │   ├── ruoyi-generator/  # 代码生成
 │   ├── ruoyi-common/     # 通用工具、注解、常量、异常
-│   └── sql/              # ry_20261117.sql（若依 31 张表）、quartz.sql、tempo_app.sql（C 端三表）、tempo_admin_menu.sql
+│   └── sql/              # 若依/Quartz 基线、tempo_app.sql、tempo_admin_menu.sql、tempo_profile.sql（个人档案字典）
 ├── docs/                 # 界面风格.md、微信登录方案.md、统一账号登录配置.md
 ├── 时序需求文档.md
 └── 功能清单.md
@@ -134,7 +134,7 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar   # 或在 IDE 运行 com.ruoyi.Ruo
 CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
 ```
 
-依次执行 `service/sql/ry_20261117.sql`、`quartz.sql`、`tempo_app.sql`（C 端三表）、`tempo_admin_menu.sql`（后台「C端用户」菜单，超管默认可见）。
+依次执行 `service/sql/ry_20261117.sql`、`quartz.sql`、`tempo_app.sql`（C 端账号表）、`tempo_admin_menu.sql`（「App 管理」菜单）、`tempo_profile.sql`（档案类别、位置、参数模板的若依通用字典种子）。
 
 ## 关键约定
 

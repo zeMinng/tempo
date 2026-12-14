@@ -51,28 +51,31 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { CATEGORY_TREE } from '@/config/dict'
+import { useProfileDictionaryStore } from '@/stores/profile-dict'
 import { useTodayStore } from '@/stores/today'
 import type { TempoThing } from '@/types/item'
-
-/** 胶囊取字典「衣物」下的叶子，顺序即胶囊顺序 */
-const LEAVES = CATEGORY_TREE.find((node) => node.label === '衣物')?.children ?? []
-
-const CATS = [{ key: 'all', label: '全部' }, ...LEAVES.map((leaf) => ({ key: leaf, label: leaf }))]
 
 /** 网格一格只放两条摘要，多了挤不进两列 */
 const SPEC_FIELDS = 2
 
+const profileDictionary = useProfileDictionaryStore()
+void profileDictionary.loadCategories().catch(() => undefined)
 const today = useTodayStore()
 const activeCat = ref('all')
 const keyword = ref('')
+
+/** 胶囊取服务端字典「衣物」下的叶子，顺序即胶囊顺序 */
+const LEAVES = computed(
+  () => profileDictionary.categories.find((node) => node.code === 'clothing')?.children.map((child) => child.label) ?? [],
+)
+const CATS = computed(() => [{ key: 'all', label: '全部' }, ...LEAVES.value.map((leaf) => ({ key: leaf, label: leaf }))])
 
 function leafOf(thing: TempoThing): string {
   return thing.category?.split('›').pop()?.trim() ?? ''
 }
 
 const clothes = computed(() =>
-  today.things.filter((thing) => thing.form === 'archive' && LEAVES.includes(leafOf(thing))),
+  today.things.filter((thing) => thing.form === 'archive' && LEAVES.value.includes(leafOf(thing))),
 )
 
 function letterOf(title: string): string {
@@ -126,7 +129,7 @@ const emptyText = computed(() => {
   if (keyword.value.trim()) {
     return '没搜到，换个名称或尺码试试'
   }
-  const cat = CATS.find((item) => item.key === activeCat.value)
+  const cat = CATS.value.find((item) => item.key === activeCat.value)
   return `还没有${cat?.label ?? ''}的档案`
 })
 
