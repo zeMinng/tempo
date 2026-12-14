@@ -1,4 +1,4 @@
-package com.ruoyi.app.dto.response;
+package com.ruoyi.app.dto.dict;
 
 public class ProfileDictionaryOptionVo
 {

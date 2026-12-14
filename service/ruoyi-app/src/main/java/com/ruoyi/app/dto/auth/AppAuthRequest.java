@@ -1,4 +1,4 @@
-package com.ruoyi.app.dto.request;
+package com.ruoyi.app.dto.auth;
 
 /** Request data used by email and phone authentication endpoints. */
 public class AppAuthRequest

@@ -1,9 +1,9 @@
-package com.ruoyi.app.service;
+package com.ruoyi.app.service.dict;
 
 import java.util.List;
-import com.ruoyi.app.dto.response.ProfileCategoryVo;
-import com.ruoyi.app.dto.response.ProfileDictionaryOptionVo;
-import com.ruoyi.app.dto.response.ProfileTemplateVo;
+import com.ruoyi.app.dto.dict.ProfileCategoryVo;
+import com.ruoyi.app.dto.dict.ProfileDictionaryOptionVo;
+import com.ruoyi.app.dto.dict.ProfileTemplateVo;
 
 public interface IProfileDictionaryService
 {

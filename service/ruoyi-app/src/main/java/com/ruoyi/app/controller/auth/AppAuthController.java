@@ -1,4 +1,4 @@
-package com.ruoyi.app.controller;
+package com.ruoyi.app.controller.auth;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -6,10 +6,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import com.ruoyi.app.dto.request.AppAuthRequest;
-import com.ruoyi.app.dto.request.WechatLoginRequest;
-import com.ruoyi.app.service.IAppAuthCodeService;
-import com.ruoyi.app.service.IAppAuthService;
+import com.ruoyi.app.dto.auth.AppAuthRequest;
+import com.ruoyi.app.dto.auth.WechatLoginRequest;
+import com.ruoyi.app.service.auth.IAppAuthCodeService;
+import com.ruoyi.app.service.auth.IAppAuthService;
 import com.ruoyi.common.annotation.Anonymous;
 import com.ruoyi.common.annotation.RateLimiter;
 import com.ruoyi.common.core.domain.AjaxResult;

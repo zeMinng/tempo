@@ -1,4 +1,4 @@
-package com.ruoyi.app.service;
+package com.ruoyi.app.service.auth;
 
 public interface IAppAuthCodeService
 {

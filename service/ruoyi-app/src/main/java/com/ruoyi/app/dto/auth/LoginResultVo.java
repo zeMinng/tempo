@@ -1,4 +1,4 @@
-package com.ruoyi.app.dto.response;
+package com.ruoyi.app.dto.auth;
 
 /**
  * 微信登录返回结果

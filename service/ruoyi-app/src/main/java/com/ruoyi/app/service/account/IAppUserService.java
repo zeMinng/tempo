@@ -1,4 +1,4 @@
-package com.ruoyi.app.service;
+package com.ruoyi.app.service.account;
 
 import com.ruoyi.app.domain.entity.AppUser;
 

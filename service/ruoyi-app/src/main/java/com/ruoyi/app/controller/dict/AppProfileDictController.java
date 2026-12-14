@@ -1,10 +1,10 @@
-package com.ruoyi.app.controller;
+package com.ruoyi.app.controller.dict;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import com.ruoyi.app.service.IProfileDictionaryService;
+import com.ruoyi.app.service.dict.IProfileDictionaryService;
 import com.ruoyi.common.core.domain.AjaxResult;
 
 /** Separate read endpoints for each C-end profile dictionary group. */

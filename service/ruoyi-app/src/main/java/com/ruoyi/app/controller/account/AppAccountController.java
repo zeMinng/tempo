@@ -1,4 +1,4 @@
-package com.ruoyi.app.controller;
+package com.ruoyi.app.controller.account;
 
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,12 +8,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.app.domain.entity.AppUser;
-import com.ruoyi.app.dto.request.AppAuthRequest;
-import com.ruoyi.app.dto.request.WechatLoginRequest;
-import com.ruoyi.app.dto.response.AppIdentityVo;
-import com.ruoyi.app.dto.response.ProfileVo;
-import com.ruoyi.app.service.IAppAuthService;
-import com.ruoyi.app.service.IAppUserService;
+import com.ruoyi.app.dto.auth.AppAuthRequest;
+import com.ruoyi.app.dto.auth.WechatLoginRequest;
+import com.ruoyi.app.dto.account.AppIdentityVo;
+import com.ruoyi.app.dto.account.ProfileVo;
+import com.ruoyi.app.service.auth.IAppAuthService;
+import com.ruoyi.app.service.account.IAppUserService;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.utils.SecurityUtils;
 

@@ -1,4 +1,4 @@
-package com.ruoyi.app.dto.response;
+package com.ruoyi.app.dto.account;
 
 /**
  * 当前登录用户信息

@@ -1,13 +1,13 @@
-package com.ruoyi.app.service.impl;
+package com.ruoyi.app.service.dict.impl;
 
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import com.ruoyi.app.dto.response.ProfileCategoryVo;
-import com.ruoyi.app.dto.response.ProfileDictionaryOptionVo;
-import com.ruoyi.app.dto.response.ProfileTemplateVo;
-import com.ruoyi.app.service.IProfileDictionaryService;
+import com.ruoyi.app.dto.dict.ProfileCategoryVo;
+import com.ruoyi.app.dto.dict.ProfileDictionaryOptionVo;
+import com.ruoyi.app.dto.dict.ProfileTemplateVo;
+import com.ruoyi.app.service.dict.IProfileDictionaryService;
 import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.core.domain.entity.SysDictType;
 import com.ruoyi.system.service.ISysDictTypeService;

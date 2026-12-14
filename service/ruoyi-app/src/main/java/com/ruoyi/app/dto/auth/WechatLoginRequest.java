@@ -1,4 +1,4 @@
-package com.ruoyi.app.dto.request;
+package com.ruoyi.app.dto.auth;
 
 /**
  * 微信登录请求体

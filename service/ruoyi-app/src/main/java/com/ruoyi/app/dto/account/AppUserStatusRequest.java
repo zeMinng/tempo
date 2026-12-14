@@ -1,4 +1,4 @@
-package com.ruoyi.app.dto.request;
+package com.ruoyi.app.dto.account;
 
 /** Admin request for changing a C端 user's account status. */
 public class AppUserStatusRequest

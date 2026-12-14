@@ -1,4 +1,4 @@
-package com.ruoyi.app.service.impl;
+package com.ruoyi.app.service.account.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -7,7 +7,7 @@ import com.ruoyi.app.domain.entity.AppUser;
 import com.ruoyi.app.mapper.AppUserIdentityMapper;
 import com.ruoyi.app.mapper.AppUserMapper;
 import com.ruoyi.app.mapper.AppUserWechatMapper;
-import com.ruoyi.app.service.IAppUserService;
+import com.ruoyi.app.service.account.IAppUserService;
 
 /**
  * C端用户业务实现

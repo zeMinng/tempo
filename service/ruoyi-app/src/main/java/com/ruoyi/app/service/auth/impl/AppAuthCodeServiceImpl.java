@@ -1,4 +1,4 @@
-package com.ruoyi.app.service.impl;
+package com.ruoyi.app.service.auth.impl;
 
 import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import com.ruoyi.app.client.authcode.AuthCodeSender;
-import com.ruoyi.app.service.IAppAuthCodeService;
+import com.ruoyi.app.service.auth.IAppAuthCodeService;
 import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.exception.ServiceException;
 
