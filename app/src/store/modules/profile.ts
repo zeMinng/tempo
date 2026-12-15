@@ -11,7 +11,15 @@ import {
   updateProfileArchive,
 } from '@/api/profile'
 
-/** 档案只存在服务端；此 store 不持久化，避免跨账号复用本地快照。 */
+/**
+ * 个人档案 store（useProfileStore）：档案列表与增删改查结果。
+ *
+ * - 管什么：当前账号的档案列表 archives，以及单条档案的读取、保存、删除
+ * - 类型：服务端态 store，纯接口驱动，没有本地种子
+ * - 数据来源：GET/POST/PUT/DELETE /app/profile/archives
+ * - 持久化：不持久化；登录、登出时由 useUserStore 调 reset()，
+ *   避免跨账号复用本地快照
+ */
 export const useProfileStore = defineStore('profile', () => {
   const archives = ref<ProfileArchive[]>([])
 

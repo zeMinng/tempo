@@ -50,8 +50,21 @@ import type { FormSchema } from '@wot-ui/ui'
 import { onLoad } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 
-import { type BodyMeasure, useBodyStore } from '@/store/modules/body'
+import { getProfileMeasures, type ProfileMeasuresPayload, updateProfileMeasures } from '@/api/profile'
+import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { createIssueCollector } from '@/utils/auth-form'
+
+/** 身材尺码八项，key 与服务端字段一一对应 */
+const BODY_FIELDS = [
+  { key: 'shoulder', label: '肩宽', unit: 'cm' },
+  { key: 'chest', label: '胸围', unit: 'cm' },
+  { key: 'waist', label: '腰围', unit: 'cm' },
+  { key: 'hip', label: '臀围', unit: 'cm' },
+  { key: 'thigh', label: '大腿围', unit: 'cm' },
+  { key: 'foot', label: '脚长', unit: 'mm' },
+  { key: 'height', label: '身高', unit: 'cm' },
+  { key: 'weight', label: '体重', unit: 'kg' },
+] as const
 
 /** 只有一个地方改的单位不改数，改的是步进和精度 */
 const TUNING: Record<string, { step: number; precision: number; max: number }> = {
@@ -60,7 +73,10 @@ const TUNING: Record<string, { step: number; precision: number; max: number }> =
 }
 const DEFAULT_TUNING = { step: 1, precision: 0, max: 200 }
 
-interface Field extends BodyMeasure {
+interface Field {
+  key: (typeof BODY_FIELDS)[number]['key']
+  label: string
+  unit: string
   step: number
   precision: number
   max: number
@@ -68,18 +84,16 @@ interface Field extends BodyMeasure {
 
 type MeasureModel = Record<string, number | string>
 
-const body = useBodyStore()
+const measurements = useMeasurementsStore()
 const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
 
-const fields: Field[] = body.measures.map((item) => ({
-  ...item,
-  ...(TUNING[item.key] ?? DEFAULT_TUNING),
+const fields: Field[] = BODY_FIELDS.map((field) => ({
+  ...field,
+  ...(TUNING[field.key] ?? DEFAULT_TUNING),
 }))
 
-/** 空值用空串，交给组件显示「未填」，不让 null 混进受控输入 */
-const model = reactive<MeasureModel>(
-  Object.fromEntries(body.measures.map((item) => [item.key, item.value ?? ''])),
-)
+/** 空值用空串，交给组件显示「未填」，不让 null 混进受控输入；onLoad 再补服务端值 */
+const model = reactive<MeasureModel>(Object.fromEntries(BODY_FIELDS.map((field) => [field.key, ''])))
 
 const formSchema: FormSchema = {
   validate(value) {
@@ -96,9 +110,9 @@ const formSchema: FormSchema = {
 }
 
 onLoad(async () => {
-  await body.load()
-  for (const field of fields) {
-    model[field.key] = body.measures.find((item) => item.key === field.key)?.value ?? ''
+  measurements.set(await getProfileMeasures())
+  for (const field of BODY_FIELDS) {
+    model[field.key] = measurements.values[field.key] ?? ''
   }
 })
 
@@ -112,7 +126,8 @@ async function save() {
     const value = typeof raw === 'number' ? raw : Number(raw)
     patch[field.key] = raw === '' || !Number.isFinite(value) ? null : value
   }
-  await body.update(patch)
+  await updateProfileMeasures(patch as ProfileMeasuresPayload)
+  measurements.set(patch as ProfileMeasuresPayload)
   uni.navigateBack()
 }
 </script>

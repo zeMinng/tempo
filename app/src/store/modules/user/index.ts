@@ -2,9 +2,9 @@ import { defineStore } from 'pinia'
 
 import { getProfile } from '@/api/auth'
 import type { AuthLoginResp, UserInfo } from '@/types/api'
-import { useBodyStore } from './body'
-import { useProfileDictionaryStore } from './profile-dict'
-import { useProfileStore } from './profile'
+import { useMeasurementsStore } from './measurements'
+import { useProfileDictionaryStore } from '../profile-dict'
+import { useProfileStore } from '../profile'
 
 interface UserState {
   token: string
@@ -12,8 +12,14 @@ interface UserState {
 }
 
 /**
- * 登录态：token 与用户信息都在 state 里，请求层也直接从这里取 token。
- * 登录/注册接口由页面调，store 只收结果。
+ * 登录态 store（useUserStore）：token 与当前用户信息。
+ *
+ * - 管什么：token、userInfo，以及登录后的连带动作（拉字典、清其他账号数据）；
+ *   请求层（utils/request.ts）直接从这里取 token
+ * - 类型：全局单例态 store，App 生命周期内一直存在；登录/注册接口由页面调，store 只收结果
+ * - 数据来源：setLoginResult 收接口结果，refreshProfile 用本地 token 换最新资料
+ * - 持久化：persist: true（整份 state）；clear / setLoginResult 会连带 reset
+ *   字典、档案、身材数据，防止换账号后串数据
  */
 export const useUserStore = defineStore('user', {
   state: (): UserState => ({
@@ -34,7 +40,7 @@ export const useUserStore = defineStore('user', {
       this.userInfo = null
       useProfileDictionaryStore().reset()
       useProfileStore().reset()
-      useBodyStore().reset()
+      useMeasurementsStore().reset()
     },
 
     /** 用本地 token 换取最新用户信息；失败返回 false */
@@ -54,7 +60,7 @@ export const useUserStore = defineStore('user', {
     /** 页面登录/注册成功后把接口结果交进来，统一把token 与用户信息保存 */
     setLoginResult(result: AuthLoginResp) {
       useProfileStore().reset()
-      useBodyStore().reset()
+      useMeasurementsStore().reset()
       this.token = result.accessToken
       this.userInfo = {
         id: result.userId,

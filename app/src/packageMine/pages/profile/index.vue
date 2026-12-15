@@ -26,64 +26,60 @@
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
-import { computed } from "vue";
+import { computed } from 'vue'
 
-import ListCell, { type ListCellItem } from "@/components/ListCell.vue";
-import { useBodyStore } from "@/store/modules/body"
-import { useProfileDictionaryStore } from "@/store/modules/profile-dict"
-import { useProfileStore } from '@/store/modules/profile'
-
-const MEASURE_EDIT_PAGE = "/packageMine/pages/profile/edit";
-
-const body = useBodyStore();
-const profileDictionary = useProfileDictionaryStore();
-const profile = useProfileStore();
-const CLOTH_LEAVES = computed(
-  () => {
-    const root = profileDictionary.categories.find((node) => node.code === 'clothing')
-    return root ? [root.code, ...root.children.map((child) => child.code)] : []
-  },
-);
-
-/** 表里只答「记了多少」，空值写「未填」，不留白行 */
-const bodyRows = computed(() =>
-  body.measures.map((item) => ({
-    label: item.label,
-    unit: item.unit,
-    value: item.value === null ? "未填" : `${item.value}`,
-  })),
-);
-
-const archives = computed(() => profile.archives);
-const clothes = computed(() =>
-  archives.value.filter((thing) => thing.categoryCode && CLOTH_LEAVES.value.includes(thing.categoryCode)),
-);
-const others = computed(() =>
-  archives.value.filter((thing) => !thing.categoryCode || !CLOTH_LEAVES.value.includes(thing.categoryCode)),
-);
+import ListCell, { type ListCellItem } from "@/components/ListCell.vue"
+import { getProfileMeasures } from '@/api/profile'
+import { useMeasurementsStore } from '@/store/modules/user/measurements'
+const measurements = useMeasurementsStore()
 
 onShow(() => {
-  void Promise.all([body.load(), profile.loadArchives()])
+  loadMeasures()
 })
 
+// 获取身材尺码数据
+async function loadMeasures() {
+  measurements.set(await getProfileMeasures())
+}
+
+/** 身材尺码 */
+const BODY_FIELDS = [
+  { key: 'shoulder', label: '肩宽', unit: 'cm' },
+  { key: 'chest', label: '胸围', unit: 'cm' },
+  { key: 'waist', label: '腰围', unit: 'cm' },
+  { key: 'hip', label: '臀围', unit: 'cm' },
+  { key: 'thigh', label: '大腿围', unit: 'cm' },
+  { key: 'foot', label: '脚长', unit: 'mm' },
+  { key: 'height', label: '身高', unit: 'cm' },
+  { key: 'weight', label: '体重', unit: 'kg' },
+] as const
+// 计算身材尺码表格数据
+const bodyRows = computed(() =>
+  BODY_FIELDS.map((field) => {
+    const value = measurements.values[field.key]
+    return {
+      label: field.label,
+      unit: field.unit,
+      value: value === null || value === undefined ? '未填' : `${value}`,
+    }
+  }),
+)
+// 编辑页
+function toBody() { uni.navigateTo({ url: '/packageMine/pages/profile/edit' }) }
+
+/** 档案 */
 const entryItems = computed<ListCellItem[]>(() => [
   {
     key: "closet",
     title: "衣橱",
-    value: `${clothes.value.length} 件`,
     to: "/packageMine/pages/profile/closet/index",
   },
   {
     key: "archive",
     title: "其他档案",
-    value: `${others.value.length} 件`,
     to: "/packageMine/pages/profile/archive/index",
   },
-]);
-
-function toBody() {
-  uni.navigateTo({ url: MEASURE_EDIT_PAGE });
-}
+])
 </script>
 
 <style lang="scss" scoped>

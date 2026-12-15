@@ -69,19 +69,32 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 
-import type { ProfileArchive } from '@/api/profile'
-import { useBodyStore } from '@/store/modules/body'
+import { getProfileMeasures, type ProfileArchive } from '@/api/profile'
+import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { useProfileStore } from '@/store/modules/profile'
 import { categoryRoot, displayCategory } from '@/utils/home-entry'
 
+/** 身材尺码八项，key 与服务端字段一一对应 */
+const BODY_FIELDS = [
+  { key: 'shoulder', label: '肩宽', unit: 'cm' },
+  { key: 'chest', label: '胸围', unit: 'cm' },
+  { key: 'waist', label: '腰围', unit: 'cm' },
+  { key: 'hip', label: '臀围', unit: 'cm' },
+  { key: 'thigh', label: '大腿围', unit: 'cm' },
+  { key: 'foot', label: '脚长', unit: 'mm' },
+  { key: 'height', label: '身高', unit: 'cm' },
+  { key: 'weight', label: '体重', unit: 'kg' },
+] as const
+
 const profile = useProfileStore()
-const body = useBodyStore()
+const measurements = useMeasurementsStore()
 const thing = ref<ProfileArchive | null>(null)
 
 onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id) {
-    const [archive] = await Promise.all([profile.getArchive(id), body.load()])
+    const [archive, measures] = await Promise.all([profile.getArchive(id), getProfileMeasures()])
+    measurements.set(measures)
     thing.value = archive
   }
   if (thing.value) {
@@ -147,12 +160,12 @@ function diffText(label: string, mine: number | null): string {
 }
 
 const bodyRows = computed(() =>
-  body.measures.map((item) => {
-    const mine = item.value === null ? null : Number(item.value)
+  BODY_FIELDS.map((field) => {
+    const mine = measurements.values[field.key] ?? null
     return {
-      diff: diffText(item.label, mine),
-      label: item.label,
-      value: mine === null ? '未填' : `${mine} ${item.unit}`,
+      diff: diffText(field.label, mine),
+      label: field.label,
+      value: mine === null ? '未填' : `${mine} ${field.unit}`,
     }
   }),
 )

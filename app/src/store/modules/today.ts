@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 import { SEED_ITEMS, SEED_THINGS } from '@/config/seeds'
 import type { ItemDraft, TempoItem, TempoRecord, TempoThing, ThingDraft } from '@/types/item'
@@ -247,7 +247,16 @@ function skip(item: TempoItem) {
   item.stateLabel = `${total} 天后`
 }
 
-/** 今天看板的静态数据与操作；接口接入后由 /app/dashboard/today 替换初始值 */
+/**
+ * 今日看板 store（useTodayStore）：首页「今天」面板的唯一数据源。
+ *
+ * - 管什么：事项 items（周期 / 频次 / 总量 / 提醒）、物件 things（更换型 / 消耗型）、
+ *   当天记录 records，首页三段都从这里派生，不各自维护列表
+ * - 类型：本地态 store。种子数据（@/config/seeds）起步，完成、跳过、补货、改物件都在内存里推进
+ * - 数据来源：暂无接口，后续由 GET /app/dashboard/today 替换初始值
+ * - 持久化：persist 到 tempo:snapshot:v5，只存 items / things / records；
+ *   恢复时丢掉旧快照里 form === 'archive' 的演示档案（档案已迁服务端）
+ */
 export const useTodayStore = defineStore('today', () => {
   /** 唯一数据源：首页三段都从这里派生，不各自维护列表 */
   const items = ref<TempoItem[]>(SEED_ITEMS.map((draft) => itemFrom(draft)))
@@ -297,61 +306,6 @@ export const useTodayStore = defineStore('today', () => {
     set.add(todayKey())
     return set
   })
-
-  /**
-   * 接口未通前先用本地缓存兜住新建的数据，否则热启动就没了。
-   * 种子数据换过一轮就要抬版本号，否则旧快照会把上一版内容灌回首页。
-   */
-  const SNAPSHOT_KEY = 'tempo:snapshot:v5'
-
-  interface Snapshot {
-    items: TempoItem[]
-    things: TempoThing[]
-    records: TempoRecord[]
-  }
-
-  function readSnapshot(): Snapshot | null {
-    try {
-      const raw = uni.getStorageSync(SNAPSHOT_KEY) as Snapshot | string | ''
-      if (!raw) {
-        return null
-      }
-      const parsed = typeof raw === 'string' ? (JSON.parse(raw) as Snapshot) : raw
-      return Array.isArray(parsed?.items) && Array.isArray(parsed?.things) ? parsed : null
-    } catch {
-      return null
-    }
-  }
-
-  const snapshot = readSnapshot()
-  if (snapshot) {
-    items.value = snapshot.items
-    // Drop pre-server archive demos/local samples instead of migrating them to a real account.
-    things.value = snapshot.things.filter((thing) => thing.form !== 'archive')
-    records.value = Array.isArray(snapshot.records) ? snapshot.records : []
-    if (things.value.length !== snapshot.things.length) {
-      try {
-        uni.setStorageSync(SNAPSHOT_KEY, JSON.stringify({ ...snapshot, things: things.value }))
-      } catch {
-        /* Cleanup is best effort; archived samples are still excluded from in-memory state. */
-      }
-    }
-  }
-
-  watch(
-    [items, things, records],
-    () => {
-      try {
-        uni.setStorageSync(
-          SNAPSHOT_KEY,
-          JSON.stringify({ items: items.value, records: records.value, things: things.value }),
-        )
-      } catch {
-        /* 超出单键容量时先不落盘，下一次变更会再写一遍 */
-      }
-    },
-    { deep: true },
-  )
 
   /** 一次动作写一条事件；接口接上后换成 POST /app/things/{id}/logs */
   function writeThingRecord(thing: TempoThing, at: string) {
@@ -446,4 +400,14 @@ export const useTodayStore = defineStore('today', () => {
     togglePause,
     toggleThingPause,
   }
+}, {
+  /** 种子换版本就抬 v 号，否则旧快照会把上一版内容灌回首页 */
+  persist: {
+    key: 'tempo:snapshot:v5',
+    paths: ['items', 'things', 'records'],
+    afterRestore: ({ store }) => {
+      // 档案已迁到服务端，旧快照里的演示档案不再进内存
+      store.things = store.things.filter((thing: TempoThing) => thing.form !== 'archive')
+    },
+  },
 })
