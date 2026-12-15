@@ -1,6 +1,6 @@
 <template>
   <div class="sidebar-logo-container" :class="{ collapse }">
-    <transition name="sidebarLogoFade">
+    <transition name="sidebarLogoFade" mode="out-in">
       <router-link :key="collapse ? 'collapse' : 'expand'" class="sidebar-logo-link" to="/">
         <span class="sidebar-brand-mark" aria-hidden="true">时</span>
         <span v-if="!collapse" class="sidebar-brand-text">
@@ -51,7 +51,11 @@ const getLogoTextColor = computed(() => {
 
 <style lang="scss" scoped>
 .sidebarLogoFade-enter-active {
-  transition: opacity 0.25s ease;
+  transition: opacity 0.2s ease;
+}
+
+.sidebarLogoFade-leave-active {
+  transition: opacity 0.12s ease;
 }
 
 .sidebarLogoFade-enter-from,
@@ -61,14 +65,15 @@ const getLogoTextColor = computed(() => {
 
 .sidebar-logo-container {
   position: relative;
+  display: flex;
+  align-items: center;
   height: 50px;
-  line-height: 50px;
   background: v-bind(getLogoBackground);
   border-bottom: 1px solid var(--tempo-line, #ececea);
   overflow: hidden;
 
   .sidebar-logo-link {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
@@ -98,6 +103,7 @@ const getLogoTextColor = computed(() => {
     align-items: baseline;
     gap: 6px;
     min-width: 0;
+    white-space: nowrap;
   }
 
   .sidebar-title {

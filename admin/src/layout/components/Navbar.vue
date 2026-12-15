@@ -168,6 +168,12 @@ async function toggleTheme(event?: MouseEvent): Promise<void> {
   .hamburger-container {
     display: none !important;
   }
+
+  :deep(.sidebar-logo-container) {
+    flex-shrink: 0;
+    height: 100%;
+    border-bottom: none;
+  }
 }
 
 .navbar {
