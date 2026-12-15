@@ -377,17 +377,17 @@ $tags-bar-height: 34px;
   height: $tags-bar-height;
   width: 100%;
   background: var(--tags-bg, #fff);
-  border-bottom: 1px solid var(--tags-item-border, #d8dce5);
+  border-bottom: 1px solid var(--tags-item-border, #ececea);
   display: flex;
   align-items: center;
   overflow: hidden;
 
   $btn-width: 28px;
   $btn-color: #71717a;
-  $btn-hover-bg: #f0f2f5;
-  $btn-hover-color: #303133;
-  $btn-disabled-color: #c0c4cc;
-  $divider: 1px solid var(--tags-item-border, #d8dce5);
+  $btn-hover-bg: #f5f5f4;
+  $btn-hover-color: #171717;
+  $btn-disabled-color: #c4c4c0;
+  $divider: 1px solid var(--tags-item-border, #ececea);
 
   .tags-nav-btn {
     flex-shrink: 0;
@@ -428,13 +428,13 @@ $tags-bar-height: 34px;
       cursor: pointer;
       height: 26px;
       line-height: 26px;
-      border: 1px solid var(--tags-item-border, #d8dce5);
-      color: var(--tags-item-text, #495060);
-      background: var(--tags-item-bg, #fff);
+      border: 1px solid var(--tags-item-border, #e2e2df);
+      color: var(--tags-item-text, #5c5c5a);
+      background: var(--tags-item-bg, #f7f7f7);
       padding: 0 8px;
       font-size: 12px;
       margin-left: 5px;
-      border-radius: 3px;
+      border-radius: 4px;
       text-decoration: none;
       vertical-align: middle;
       padding-top: 2px !important;
@@ -445,16 +445,16 @@ $tags-bar-height: 34px;
   }
 
   &:not(.tags-view-container--chrome) .tags-view-wrapper .tags-view-item.active {
-    background-color: #42b983;
+    background-color: var(--el-color-primary, #171717);
     color: #fff;
-    border-color: #42b983;
+    border-color: var(--el-color-primary, #171717);
 
     &::before {
       content: '';
-      background: #fff;
+      background: currentColor;
       display: inline-block;
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       position: relative;
       margin-right: 5px;

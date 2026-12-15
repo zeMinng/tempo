@@ -1,14 +1,33 @@
 // 处理主题样式
 export function handleThemeStyle(theme: string): void {
   const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-  const primary = isDark ? softenPrimaryForDark(theme) : theme
-  document.documentElement.style.setProperty('--el-color-primary', primary)
+  const isVeryDark = getLuminance(theme) < 0.12
+  const primary = isDark ? (isVeryDark ? '#e5e5e3' : softenPrimaryForDark(theme)) : theme
+
+  const root = document.documentElement
+  root.classList.toggle('tempo-mono-dark-primary', isDark && isVeryDark)
+  root.style.setProperty('--el-color-primary', primary)
+  root.style.setProperty('--current-color', primary)
+  root.style.setProperty('--current-color-light', isDark ? 'rgba(255, 255, 255, 0.08)' : getLightColor(primary, 0.94))
+  root.style.setProperty('--current-color-dark-bg', isVeryDark ? 'rgba(255, 255, 255, 0.08)' : mixHexColors(primary, '#1a1f2e', 0.8))
+
   for (let i = 1; i <= 9; i++) {
-    document.documentElement.style.setProperty(`--el-color-primary-light-${i}`, `${getLightColor(primary, i / 10)}`)
+    root.style.setProperty(
+      `--el-color-primary-light-${i}`,
+      isDark ? mixHexColors(primary, '#1d1e1f', i / 10) : getLightColor(primary, i / 10)
+    )
   }
   for (let i = 1; i <= 9; i++) {
-    document.documentElement.style.setProperty(`--el-color-primary-dark-${i}`, `${getDarkColor(primary, i / 10)}`)
+    root.style.setProperty(
+      `--el-color-primary-dark-${i}`,
+      isDark ? getLightColor(primary, i / 10) : getDarkColor(primary, i / 10)
+    )
   }
+}
+
+function getLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((v) => v / 255)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
 /** 混合两种十六进制颜色 */
@@ -27,9 +46,9 @@ export function softenPrimaryForDark(theme: string): string {
 // hex颜色转rgb颜色
 export function hexToRgb(str: string): number[] {
   str = str.replace('#', '')
-  const hexs = str.match(/../g) || []
+  const hexs = str.match(/../g) || ['17', '17', '17']
   for (let i = 0; i < 3; i++) {
-    hexs[i] = String(parseInt(hexs[i], 16))
+    hexs[i] = String(parseInt(hexs[i] || '17', 16))
   }
   return hexs.map(h => parseInt(h))
 }
