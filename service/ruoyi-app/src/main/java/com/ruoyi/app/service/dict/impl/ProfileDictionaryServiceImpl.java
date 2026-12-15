@@ -1,9 +1,7 @@
 package com.ruoyi.app.service.dict.impl;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.ruoyi.app.dto.dict.ProfileCategoryVo;
@@ -17,7 +15,7 @@ import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.core.domain.entity.SysDictType;
 import com.ruoyi.system.service.ISysDictTypeService;
 
-/** Read separate app dictionary groups from the standard RuoYi dictionary tables. */
+/** Read profile dictionary groups from standard and tree dictionary types. */
 @Service
 public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
 {
@@ -41,28 +39,12 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
         List<TreeDictType> types = treeDictService.selectTypes(query);
         TreeDictType type = types == null || types.isEmpty() ? null : types.get(0);
         if (type == null || !"0".equals(type.getStatus())) return new ArrayList<>();
-        List<TreeDictData> rows = treeDictService.selectNodes(CATEGORY_TYPE);
-        Map<Long, ProfileCategoryVo> nodes = new HashMap<>();
-        for (TreeDictData row : rows)
+        List<ProfileCategoryVo> result = new ArrayList<>();
+        for (TreeDictData root : treeDictService.selectNodeTree(CATEGORY_TYPE))
         {
-            if (!"0".equals(row.getStatus())) continue;
-            ProfileCategoryVo node = category(row, row.getParentId());
-            nodes.put(row.getTreeDictCode(), node);
+            if ("0".equals(root.getStatus())) result.add(category(root));
         }
-        List<ProfileCategoryVo> roots = new ArrayList<>();
-        for (TreeDictData row : rows)
-        {
-            ProfileCategoryVo node = nodes.get(row.getTreeDictCode());
-            if (node == null) continue;
-            if (row.getParentId() == null || row.getParentId() == 0L)
-            {
-                roots.add(node);
-                continue;
-            }
-            ProfileCategoryVo parent = nodes.get(row.getParentId());
-            if (parent != null) parent.getChildren().add(node);
-        }
-        return roots;
+        return result;
     }
 
     @Override
@@ -99,7 +81,7 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
         return type != null && "0".equals(type.getStatus());
     }
 
-    private ProfileCategoryVo category(TreeDictData data, Long parentId)
+    private ProfileCategoryVo category(TreeDictData data)
     {
         ProfileCategoryVo result = new ProfileCategoryVo();
         result.setId(data.getTreeDictCode());
@@ -107,7 +89,11 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
         result.setLabel(data.getDictLabel());
         result.setSort(data.getDictSort());
         result.setStatus(data.getStatus());
-        result.setParentId(parentId == null || parentId == 0L ? null : parentId);
+        result.setParentId(data.getParentId() == null || data.getParentId() == 0L ? null : data.getParentId());
+        for (TreeDictData child : data.getChildren())
+        {
+            if ("0".equals(child.getStatus())) result.getChildren().add(category(child));
+        }
         return result;
     }
 

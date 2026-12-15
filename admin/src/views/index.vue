@@ -21,7 +21,7 @@
         <el-button
           v-if="canViewTreeDict"
           plain
-          @click="goTo('/system/treeDict')"
+          @click="goTo('/system/dict-manage/treeDict')"
         >
           档案类别字典
         </el-button>
@@ -204,7 +204,7 @@ const metrics = ref<MetricCard[]>([
     label: '树形字典类型',
     value: null,
     hint: '档案类别等层级字典',
-    path: '/system/treeDict',
+    path: '/system/dict-manage/treeDict',
     enabled: false,
     loading: false
   },
@@ -213,7 +213,7 @@ const metrics = ref<MetricCard[]>([
     label: '普通字典类型',
     value: null,
     hint: '位置、参数模板与系统枚举',
-    path: '/system/dict',
+    path: '/system/dict-manage/dict',
     enabled: false,
     loading: false
   },
@@ -230,8 +230,8 @@ const metrics = ref<MetricCard[]>([
 
 const shortcuts = [
   { title: 'C 端用户', desc: '查询用户、启用/停用与身份清理', path: '/app/appUser', perm: 'app:user:list' },
-  { title: '树形字典', desc: '维护档案类别树及节点编码', path: '/system/treeDict', perm: 'system:treeDict:list' },
-  { title: '字典管理', desc: '维护存放位置、参数模板与系统字典', path: '/system/dict', perm: 'system:dict:list' },
+  { title: '树形字典', desc: '维护档案类别树及节点编码', path: '/system/dict-manage/treeDict', perm: 'system:treeDict:list' },
+  { title: '普通字典', desc: '维护存放位置、参数模板与系统枚举', path: '/system/dict-manage/dict', perm: 'system:dict:list' },
   { title: '定时任务', desc: '管理 Quartz 调度任务与执行状态', path: '/monitor/job', perm: 'monitor:job:list' },
   { title: '操作日志', desc: '审计后台配置修改与管理操作', path: '/monitor/operlog', perm: 'monitor:operlog:list' },
   { title: '服务监控', desc: '查看 JVM 与宿主机运行指标', path: '/monitor/server', perm: 'monitor:server:list' }
