@@ -94,33 +94,3 @@
 .el-dropdown .el-dropdown-link{
   color: var(--el-color-primary) !important;
 }
-
-// Tempo 纸面卡片与对话框风格
-.el-card {
-  border-radius: 8px;
-  border-color: var(--tempo-line, #ececea);
-  --el-card-border-color: var(--tempo-line, #ececea);
-}
-
-.el-dialog {
-  border-radius: 8px;
-}
-
-// 暗黑模式下单色主按钮文字反色保证对比度
-html.tempo-mono-dark-primary {
-  .el-button--primary:not(.is-plain):not(.is-link):not(.is-text) {
-    --el-button-text-color: #171717;
-    --el-button-hover-text-color: #171717;
-    --el-button-active-text-color: #171717;
-    color: #171717;
-  }
-
-  .el-pagination.is-background .el-pager li.is-active {
-    color: #171717;
-  }
-}
-
-html.dark .el-card {
-  border-color: var(--el-border-color);
-  --el-card-border-color: var(--el-border-color);
-}

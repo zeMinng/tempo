@@ -181,8 +181,7 @@ async function toggleTheme(event?: MouseEvent): Promise<void> {
   overflow: hidden;
   position: relative;
   background: var(--navbar-bg);
-  border-bottom: 1px solid var(--tempo-line, #ececea);
-  box-shadow: none;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
   display: flex;
   align-items: center;
   // padding: 0 8px;

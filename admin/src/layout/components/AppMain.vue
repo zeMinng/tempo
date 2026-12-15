@@ -42,11 +42,6 @@ function addIframe(): void {
   width: 100%;
   position: relative;
   overflow: hidden;
-  background-color: var(--tempo-bg, #f7f7f7);
-}
-
-html.dark .app-main {
-  background-color: var(--el-bg-color);
 }
 
 .fixed-header + .app-main {

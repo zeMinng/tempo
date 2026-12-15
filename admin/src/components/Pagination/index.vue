@@ -97,7 +97,7 @@ function handleCurrentChange(val: number) {
 
 <style scoped>
 .pagination-container {
-  background: transparent;
+  background: #fff;
 }
 .pagination-container.hidden {
   display: none;

@@ -1,5 +1,5 @@
 <template>
-  <div class="sidebar-logo-container" :class="{ collapse }">
+  <div class="sidebar-logo-container" :class="{ collapse, 'is-dark-sidebar': isDarkSidebar }">
     <transition name="sidebarLogoFade" mode="out-in">
       <router-link :key="collapse ? 'collapse' : 'expand'" class="sidebar-logo-link" to="/">
         <span class="sidebar-brand-mark" aria-hidden="true">时</span>
@@ -27,6 +27,7 @@ const title = import.meta.env.VITE_APP_TITLE || 'Tempo'
 const appName = import.meta.env.VITE_APP_NAME || '时序'
 const settingsStore = useSettingsStore()
 const sideTheme = computed(() => settingsStore.sideTheme)
+const isDarkSidebar = computed(() => !settingsStore.isDark && settingsStore.navType != 3 && sideTheme.value === 'theme-dark')
 
 const getLogoBackground = computed(() => {
   if (settingsStore.isDark) {
@@ -120,6 +121,19 @@ const getLogoTextColor = computed(() => {
     font-size: 12px;
     font-weight: 400;
     line-height: 1;
+  }
+
+  &.is-dark-sidebar {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+
+    .sidebar-brand-mark {
+      background: var(--el-color-primary, #409eff);
+      color: #ffffff;
+    }
+
+    .sidebar-subtitle {
+      color: rgba(255, 255, 255, 0.55);
+    }
   }
 
   &.collapse {

@@ -10,33 +10,33 @@ $panGreen: #30B08F;
 
 // 默认主题变量
 $menuText: #bfcbd9;
-$menuActiveText: #171717;
-$menuBg: #171717;
-$menuHover: #262626;
+$menuActiveText: #409eff;
+$menuBg: #1a1f2e;
+$menuHover: #263445;
 
-// 浅色主题theme-light（Tempo 纸面灰白）
+// 浅色主题theme-light
 $menuLightBg: #ffffff;
-$menuLightHover: #f5f5f4;
-$menuLightText: #5c5c5a;
-$menuLightActiveText: #171717;
+$menuLightHover: #f0f1f5;
+$menuLightText: #303133;
+$menuLightActiveText: #409EFF;
 
 // 基础变量
 $base-sidebar-width: 200px;
 $sideBarWidth: 200px;
 
 // 菜单暗色变量
-$base-menu-color: rgba(255,255,255,.68);
+$base-menu-color: rgba(255,255,255,.65);
 $base-menu-color-active: #ffffff;
-$base-menu-background: #171717;
-$base-sub-menu-background: #121212;
+$base-menu-background: #1a1f2e;
+$base-sub-menu-background: #141824;
 $base-sub-menu-hover: rgba(255,255,255,.06);
 
 // 组件变量
-$--color-primary: #171717;
-$--color-success: #2f855a;
-$--color-warning: #c07a1a;
-$--color-danger: #e5483b;
-$--color-info: #9a9a97;
+$--color-primary: #409EFF;
+$--color-success: #67C23A;
+$--color-warning: #E6A23C;
+$--color-danger: #F56C6C;
+$--color-info: #909399;
 
 :export {
   menuText: $menuText;
@@ -67,35 +67,17 @@ $--color-info: #9a9a97;
 
 // CSS变量定义
 :root {
-  /* Tempo 设计令牌 */
-  --tempo-bg: #f7f7f7;
-  --tempo-panel: #ffffff;
-  --tempo-ink: #171717;
-  --tempo-ink2: #5c5c5a;
-  --tempo-ink3: #9a9a97;
-  --tempo-line: #ececea;
-  --tempo-line2: #e2e2df;
-  --tempo-red: #e5483b;
-
   /* 亮色模式变量 */
-  --sidebar-bg: #{$menuLightBg};
-  --sidebar-text: #{$menuLightText};
-  --menu-hover: #{$menuLightHover};
-  --menu-active-text: #{$menuLightActiveText};
-
+  --sidebar-bg: #{$menuBg};
+  --sidebar-text: #{$menuText};
+  --menu-hover: #{$menuHover};
+  
   --navbar-bg: #ffffff;
-  --navbar-text: #171717;
-  --navbar-hover: #f5f5f4;
-
-  --tags-bg: #ffffff;
-  --tags-item-bg: #f7f7f7;
-  --tags-item-border: #ececea;
-  --tags-item-text: #5c5c5a;
-  --tags-item-hover: #f0f0ed;
-  --tags-close-hover: #9a9a97;
-
+  --navbar-text: #303133;
+  
   /* splitpanes default-theme 变量 */
   --splitpanes-default-bg: #ffffff;
+
 }
 
 // 暗黑模式变量
