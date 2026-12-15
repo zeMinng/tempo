@@ -46,7 +46,7 @@ tempo/
 ├── app/              # 小程序端（uni-app，微信小程序 + H5）
 ├── admin/            # 运营后台（若依 Vue3 + Element Plus）
 ├── service/          # 后端（若依 3.9.2，Spring Boot 4.1.2，端口 8080）
-│   └── sql/          # 初始化脚本：ry_20261117.sql、quartz.sql
+│   └── sql/          # 初始化脚本（01~06 按序号执行）
 ├── 时序需求文档.md    # 需求文档（全量功能清单）
 └── 功能清单.md        # 功能拆分清单（开发排期 / 验收跟踪）
 ```
@@ -107,7 +107,7 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar
 CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
 ```
 
-然后依次执行 `service/sql/ry_20261117.sql`、`service/sql/quartz.sql`。
+按文件名序号依次执行 `service/sql/` 下的脚本：`01_ry_20261117.sql` → `02_quartz.sql` → `03_tempo_app.sql` → `04_tempo_admin_menu.sql` → `05_tempo_tree_dict.sql` → `06_tempo_profile.sql`。
 
 配置位置：
 

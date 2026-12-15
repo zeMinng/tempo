@@ -15,19 +15,13 @@
     {
       "path": "pages/items/index",
       "style": {
-        "navigationBarTitleText": "事项"
+        "navigationBarTitleText": "清单"
       }
     },
     {
-      "path": "pages/item/detail",
+      "path": "pages/calendar/index",
       "style": {
-        "navigationBarTitleText": "事项详情"
-      }
-    },
-    {
-      "path": "pages/spaces/index",
-      "style": {
-        "navigationBarTitleText": "空间"
+        "navigationBarTitleText": "日历"
       }
     },
     {
@@ -47,30 +41,100 @@
       }
     },
     {
-      "path": "pages/login/method/index",
+      "path": "pages/login/account",
       "style": { "navigationBarTitleText": "账号登录" }
     },
     {
-      "path": "pages/login/register/index",
+      "path": "pages/login/register",
       "style": { "navigationBarTitleText": "注册 Tempo" }
     },
     {
-      "path": "pages/login/password-reset/index",
+      "path": "pages/login/password-reset",
       "style": { "navigationBarTitleText": "重置密码" }
-    },
-    {
-      "path": "pages/account-security/index",
-      "style": { "navigationBarTitleText": "账号安全" }
-    },
-    {
-      "path": "pages/about/index",
-      "style": { "navigationBarTitleText": "关于 Tempo" }
-    },
-    {
-      "path": "pages/agreement/index",
-      "style": { "navigationBarTitleText": "用户协议" }
     }
   ],
+  "subPackages": [
+    {
+      "root": "packageRecord",
+      "pages": [
+        {
+          "path": "pages/item/entry",
+          "style": {
+            "navigationBarTitleText": "新增"
+          }
+        },
+        {
+          "path": "pages/item/create",
+          "style": {
+            "navigationBarTitleText": "新增"
+          }
+        },
+        {
+          "path": "pages/item/detail",
+          "style": {
+            "navigationBarTitleText": "事项详情"
+          }
+        },
+        {
+          "path": "pages/thing/detail",
+          "style": {
+            "navigationBarTitleText": "物件详情"
+          }
+        }
+      ]
+    },
+    {
+      "root": "packageMine",
+      "pages": [
+        {
+          "path": "pages/account-security/index",
+          "style": { "navigationBarTitleText": "账号安全" }
+        },
+        {
+          "path": "pages/about/index",
+          "style": { "navigationBarTitleText": "关于 Tempo" }
+        },
+        {
+          "path": "pages/agreement/index",
+          "style": { "navigationBarTitleText": "用户协议" }
+        },
+        {
+          "path": "pages/spaces/index",
+          "style": { "navigationBarTitleText": "空间" }
+        },
+        {
+          "path": "pages/profile/index",
+          "style": { "navigationBarTitleText": "个人档案" }
+        },
+        {
+          "path": "pages/profile/edit",
+          "style": { "navigationBarTitleText": "身材尺码" }
+        },
+        {
+          "path": "pages/profile/closet/index",
+          "style": { "navigationBarTitleText": "衣橱" }
+        },
+        {
+          "path": "pages/profile/thing/detail",
+          "style": { "navigationBarTitleText": "物件档案" }
+        },
+        {
+          "path": "pages/profile/archive/index",
+          "style": { "navigationBarTitleText": "其他档案" }
+        }
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/items/index": {
+      "network": "all",
+      "packages": ["packageRecord"]
+    },
+    "pages/mine/index": {
+      "network": "all",
+      "packages": ["packageMine"]
+    }
+  },
   "tabBar": {
     "color": "#9A9A97",
     "selectedColor": "#171717",
@@ -85,15 +149,13 @@
       },
       {
         "pagePath": "pages/items/index",
-        "text": "事项",
+        "text": "清单",
         "iconPath": "static/tabbar/items.png",
         "selectedIconPath": "static/tabbar/items-active.png"
       },
       {
-        "pagePath": "pages/spaces/index",
-        "text": "空间",
-        "iconPath": "static/tabbar/space.png",
-        "selectedIconPath": "static/tabbar/space-active.png"
+        "pagePath": "pages/calendar/index",
+        "text": "日历"
       },
       {
         "pagePath": "pages/mine/index",

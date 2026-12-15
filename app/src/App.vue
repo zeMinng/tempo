@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onHide, onLaunch, onShow } from '@dcloudio/uni-app'
 
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@/store/modules/user'
 import { setUnauthorizedHandler } from '@/utils/request'
 
 onLaunch(() => {

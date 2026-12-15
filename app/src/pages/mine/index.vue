@@ -34,13 +34,13 @@
 
 <script setup lang="ts">
 import { useToast } from '@wot-ui/ui'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import { type AppIdentity, getIdentities, logout } from '@/api/auth'
 import { useAuthGuard } from '@/composables/use-auth-guard'
 import { config } from '@/config'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@/store/modules/user'
 
 const ORDER: AppIdentity['type'][] = ['PHONE', 'EMAIL', 'WECHAT']
 const LABELS: Record<AppIdentity['type'], string> = {
@@ -85,7 +85,7 @@ const identityItems = computed<ListCellItem[]>(() => {
       title: row.label,
       value: row.value,
       link: true,
-      to: '/pages/account-security/index',
+      to: '/packageMine/pages/account-security/index',
     }))
   }
   return [
@@ -94,15 +94,22 @@ const identityItems = computed<ListCellItem[]>(() => {
       title: '登录方式',
       value: loading.value ? '' : '暂无',
       link: true,
-      to: '/pages/account-security/index',
+      to: '/packageMine/pages/account-security/index',
     },
   ]
 })
 
 const preferenceItems: ListCellItem[] = [
+  {
+    key: 'profile',
+    title: '个人档案',
+    value: '',
+    to: '/packageMine/pages/profile/index',
+  },
+  { key: 'spaces', title: '空间与成员', value: '个人空间', to: '/packageMine/pages/spaces/index' },
   { key: 'notify', title: '通知偏好', link: true },
   { key: 'theme', title: '外观设置', link: true },
-  { key: 'about', title: '关于 Tempo', to: '/pages/about/index' },
+  { key: 'about', title: '关于 Tempo', to: '/packageMine/pages/about/index' },
 ]
 
 function showComingSoon(name: string) {
@@ -142,6 +149,9 @@ function handleLogout() {
         /* 服务端登出失败不阻塞本地退出 */
       }
       userStore.clear()
+      // 持久化插件是 state 变化后异步写盘，等它写完再清，否则又被写回空值
+      await nextTick()
+      uni.clearStorageSync()
       uni.reLaunch({ url: '/pages/login/index' })
     },
     title: '退出登录',

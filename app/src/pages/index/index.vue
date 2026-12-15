@@ -1,288 +1,287 @@
 <template>
   <view class="page">
-    <view class="head">
-      <view class="week">
-        <view
-          v-for="day in weekDays"
-          :key="day.key"
-          class="week-day"
-          :class="{ 'is-outside': !day.inMonth, 'is-today': day.isToday }"
-        >
-          <text class="week-num">{{ day.date }}</text>
-        </view>
-      </view>
-
-      <SpaceSwitcher />
-    </view>
-
     <view class="tabs">
-      <view
-        v-for="tab in TABS"
-        :key="tab.name"
-        class="tab"
-        :class="{ 'is-active': activeTab === tab.name }"
-        @click="setTab(tab.name)"
-      >
-        <view class="tab-inner">
-          <text class="tab-text">{{ tab.label }}</text>
-          <text v-if="tabCounts[tab.name]" class="tab-count">{{ tabCounts[tab.name] }}</text>
+      <wd-tabs v-model="activeTab" color="#171717" inactive-color="#9a9a97">
+        <wd-tab
+          v-for="tab in TAB_LIST"
+          :key="tab.key"
+          :badge-props="badges[tab.key]"
+          :lazy="false"
+          :name="tab.key"
+          :title="tab.title"
+        />
+      </wd-tabs>
+    </view>
+
+    <view class="picker">
+      <wd-segmented
+        ref="segment"
+        v-model:value="groupLabel"
+        :options="GROUP_LABELS"
+        vibrate-short
+        @change="onGroupChange"
+      />
+    </view>
+
+    <scroll-view class="body" scroll-y>
+      <view class="body-inner">
+        <view class="groups">
+          <ListGroup
+            v-for="group in groups[activeTab]"
+            :key="group.key"
+            :rows="group.rows"
+            :title="group.label"
+            @select="openRow"
+          />
         </view>
-        <view class="tab-line" />
-      </view>
-    </view>
 
-    <view v-if="currentList.length" class="grid">
-      <wd-grid :column="2" :gutter="6">
-        <wd-grid-item v-for="item in currentList" :key="item.id" custom-class="cell">
-          <TodayGrid :item="item" @open="goDetail" />
-        </wd-grid-item>
-      </wd-grid>
-    </view>
-
-    <view v-else class="panel">
-      <view class="empty">
-        <text class="empty-text">{{ emptyText }}</text>
+        <wd-empty v-if="!groups[activeTab].length" :tip="activeEmpty" />
       </view>
-    </view>
+    </scroll-view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
-import SpaceSwitcher from '@/components/SpaceSwitcher.vue'
-import TodayGrid from '@/components/today/TodayGrid.vue'
+import ListGroup, { type ListGroupItem } from '@/components/ListGroup.vue'
 import { useAuthGuard } from '@/composables/use-auth-guard'
-import { useTodayStore } from '@/stores/today'
-import type { TempoItem } from '@/types/item'
+import { useTodayStore } from '@/store/modules/today'
+import {
+  buildBuckets,
+  groupEntries,
+  type GroupMode,
+  type HomeEntry,
+  type HomeTab,
+  leadOf,
+} from '@/utils/home-entry'
 
 const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 useAuthGuard()
 
 const today = useTodayStore()
-const { doneList, dueTodayList, mustDoList, overdueCount, overdueList, todayCount } =
-  storeToRefs(today)
+const { items, things } = storeToRefs(today)
 
-/** 日期放在原生导航栏标题位，跨天回前台会重新算 */
-function syncTitle() {
+const TAB_LIST: { empty: string; key: HomeTab; title: string }[] = [
+  { empty: '今天没有要处理的事', key: 'action', title: '要处理' },
+  { empty: '还没有正在进行的事', key: 'progress', title: '正在进行' },
+  { empty: '未来七天没有到期', key: 'upcoming', title: '即将到期' },
+]
+
+const activeTab = ref<HomeTab>('action')
+
+const activeEmpty = computed(() => TAB_LIST.find((tab) => tab.key === activeTab.value)?.empty ?? '')
+
+const todayLabel = computed(() => {
   const now = new Date()
-  uni.setNavigationBarTitle({
-    title: `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEK_LABELS[now.getDay()]}`,
-  })
+  return `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEK_LABELS[now.getDay()]}`
+})
+
+/** 原生导航栏标题跟着日期走，每次回到首页重设一次，跨零点也不会停在昨天 */
+onShow(() => {
+  uni.setNavigationBarTitle({ title: todayLabel.value })
+  syncSegment()
+  setTimeout(() => syncSegment(), 120)
+})
+
+/** 分组四档：紧急也是分档不是平铺，四档输出同一种「组头 + 行」，渲染器只有一个 */
+const GROUP_OPTIONS: { key: GroupMode; label: string }[] = [
+  { key: 'urgent', label: '紧急' },
+  { key: 'type', label: '类型' },
+  { key: 'category', label: '类别' },
+  { key: 'place', label: '位置' },
+]
+
+/** Segmented 只认 value，所以展示标签、反查回 mode */
+const GROUP_LABELS = GROUP_OPTIONS.map((option) => option.label)
+
+const GROUP_KEY = 'tempo:home-group'
+
+function labelOfMode(mode: GroupMode): string {
+  return GROUP_OPTIONS.find((option) => option.key === mode)?.label ?? GROUP_LABELS[0]
 }
 
-onShow(() => syncTitle())
+function modeOfLabel(label: string): GroupMode {
+  return GROUP_OPTIONS.find((option) => option.label === label)?.key ?? 'urgent'
+}
 
-const TABS = [
-  { label: '今天', name: 'today' },
-  { label: '逾期', name: 'overdue' },
-  { label: '已完成', name: 'done' },
-] as const
+function initialGroup(): GroupMode {
+  const saved = uni.getStorageSync(GROUP_KEY) as GroupMode | ''
+  return GROUP_OPTIONS.some((option) => option.key === saved) ? (saved as GroupMode) : 'urgent'
+}
 
-type TabName = (typeof TABS)[number]['name']
+const groupLabel = ref(labelOfMode(initialGroup()))
 
-const activeTab = ref<TabName>('today')
+const groupMode = computed<GroupMode>(() => modeOfLabel(groupLabel.value))
 
-const tabCounts = computed<Record<TabName, number>>(() => ({
-  done: doneList.value.length,
-  overdue: overdueCount.value,
-  today: todayCount.value,
+/**
+ * 分段器的滑块靠挂载时量一次宽度定位。冷启动那一刻容器可能还是 0 宽，
+ * 滑块会缩成一条线（选中项反白后文字跟着看不见），所以每次显示都重新量一次。
+ */
+const segment = ref<{ updateActiveStyle: (animation?: boolean) => void } | null>(null)
+
+function syncSegment(animation = false) {
+  nextTick().then(() => segment.value?.updateActiveStyle(animation))
+}
+
+function onGroupChange(option: { value: string | number }) {
+  groupLabel.value = String(option.value)
+  uni.setStorageSync(GROUP_KEY, groupMode.value)
+}
+
+/** 三个分区一次算清，互斥且全覆盖，角标数因此恒等于列表条数 */
+const buckets = computed(() => buildBuckets(items.value, things.value))
+
+interface HomeGroup {
+  key: string
+  label: string
+  rows: ListGroupItem[]
+}
+
+const groups = computed<Record<HomeTab, HomeGroup[]>>(() => ({
+  action: toGroups(buckets.value.action, 'action'),
+  progress: toGroups(buckets.value.progress, 'progress'),
+  upcoming: toGroups(buckets.value.upcoming, 'upcoming'),
 }))
 
-/** 本周一至周日，今天实心；后续接入日期切换后可直接复用 */
-const weekDays = computed(() => {
-  const now = new Date()
-  const offset = (now.getDay() + 6) % 7
-  const monday = new Date(now)
-  monday.setDate(now.getDate() - offset)
-
-  return Array.from({ length: 7 }, (ignored, index) => {
-    const day = new Date(monday)
-    day.setDate(monday.getDate() + index)
-    return {
-      date: day.getDate(),
-      inMonth: day.getMonth() === now.getMonth(),
-      isToday: day.toDateString() === now.toDateString(),
-      key: index,
-    }
-  })
-})
-
-/** 今天与今天到期合成一个列表，逾期与已完成各自独立 */
-const currentList = computed<TempoItem[]>(() => {
-  switch (activeTab.value) {
-    case 'overdue': {
-      return overdueList.value
-    }
-    case 'done': {
-      return doneList.value
-    }
-    default: {
-      return [...mustDoList.value, ...dueTodayList.value]
-    }
-  }
-})
-
-const emptyText = computed(() => {
-  switch (activeTab.value) {
-    case 'overdue': {
-      return '没有逾期事项'
-    }
-    case 'done': {
-      return '今天还没有完成的事项'
-    }
-    default: {
-      return '今天没有安排'
-    }
-  }
-})
-
-function setTab(name: TabName) {
-  activeTab.value = name
+interface TabBadge {
+  value: number
+  type: 'info' | 'primary' | 'success' | 'warning' | 'danger'
+  shape: 'bubble' | 'square'
+  hidden?: boolean
+  border?: boolean
 }
 
-function goDetail(item: TempoItem) {
-  uni.navigateTo({ url: `/pages/item/detail?id=${item.id}` })
+/** 角标口径：有多少显示多少（不折成 9+），0 不显示（showZero 默认关），灰底不抢墨色标题 */
+function tabBadge(value: number): TabBadge {
+  return { border: true, shape: 'square', type: 'info', value }
+}
+
+const badges = computed<Record<HomeTab, TabBadge>>(() => ({
+  action: tabBadge(buckets.value.action.length),
+  progress: tabBadge(buckets.value.progress.length),
+  upcoming: tabBadge(buckets.value.upcoming.length),
+}))
+
+/* ── 三段共用一套行数据，差异只在行尾那一句 ───── */
+
+/** 组头交给 wd-cell-group，行交给 ListRow，页面只负责把 HomeEntry 摊成一行 */
+function toGroups(entries: HomeEntry[], tab: HomeTab): HomeGroup[] {
+  return groupEntries(entries, groupMode.value).map((group) => ({
+    key: group.key,
+    label: group.label,
+    rows: group.rows.map((entry) => rowOf(tab, entry)),
+  }))
+}
+
+/** 副行统一给「类型 · 类别」，囤货件数并进来 */
+function metaOf(entry: HomeEntry): string {
+  const parts = [entry.typeLabel, entry.category]
+  const stock = entry.thing?.stock ?? 0
+  if (stock > 0) {
+    parts.push(`囤 ${stock} 件`)
+  }
+  return parts.join(' · ')
+}
+
+/** 要处理看状态、正在进行看进度、即将到期看日期 */
+function valueOf(tab: HomeTab, entry: HomeEntry): string {
+  if (tab === 'action') {
+    return entry.stateText
+  }
+  if (tab === 'progress') {
+    return entry.progressText
+  }
+  return entry.dateText
+}
+
+/** 首页只读：点哪一行都去详情页，状态变更只在详情页发生 */
+function detailUrlOf(entry: HomeEntry): string | undefined {
+  if (entry.thing) {
+    return `/packageRecord/pages/thing/detail?id=${entry.thing.id}`
+  }
+  if (entry.item) {
+    return `/packageRecord/pages/item/detail?id=${entry.item.id}`
+  }
+  return undefined
+}
+
+function rowOf(tab: HomeTab, entry: HomeEntry): ListGroupItem {
+  const base: ListGroupItem = {
+    key: entry.id,
+    meta: metaOf(entry),
+    title: entry.title,
+    to: detailUrlOf(entry),
+    tone: entry.tone,
+    value: valueOf(tab, entry),
+  }
+  if (tab === 'progress') {
+    /* 推进比例画成环，中心写百分比；一次性没有「推进了多少」，只画个灰圈占位，不写 0% */
+    return entry.item?.type === 'once'
+      ? { ...base, ring: { compact: true, ratio: 0 } }
+      : { ...base, ring: { ratio: entry.ratio } }
+  }
+  if (tab === 'upcoming') {
+    const lead = leadOf(tab, entry)
+    return { ...base, leadUnit: lead.unit, leadValue: lead.value }
+  }
+  return base
+}
+
+/** 行点击统一在这里跳：首页只读，状态变更留在详情页 */
+function openRow(row: ListGroupItem) {
+  if (row.to) {
+    uni.navigateTo({ url: row.to })
+  }
 }
 </script>
 
 <style lang="scss" scoped>
 .page {
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   width: 100%;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 8rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
-  background: $tempo-bg;
-}
+  height: 100vh;
+  padding: 0 32rpx;
 
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12rpx 0 10rpx;
-}
+  /* tabs 与分组器都靠布局固定在顶部，裁圆角放在组件内部 */
+  .tabs {
+    flex-shrink: 0;
 
-.week {
-  display: flex;
-  gap: 10rpx;
-}
-.week-day {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52rpx;
-  height: 52rpx;
-  border-radius: 50%;
-}
-.week-num {
-  color: $tempo-ink3;
-  font-size: 28rpx;
-  line-height: 1;
-}
-.week-day.is-outside .week-num {
-  opacity: 0.45;
-}
-.week-day.is-today {
-  background: $tempo-ink;
-}
-.week-day.is-today .week-num {
-  color: $tempo-panel;
-  font-weight: 600;
-}
+    :deep(.wd-tabs) {
+      overflow: hidden;
+      border-radius: 16rpx;
+    }
+  }
 
-.tabs {
-  display: flex;
-  margin-top: 4rpx;
-  border-bottom: 1rpx solid $tempo-line;
-}
-.tab {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 12rpx;
-}
-.tab-inner {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-}
-.tab-text {
-  color: $tempo-ink3;
-  font-size: 28rpx;
-  line-height: 1.4;
-}
-.tab-count {
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.4;
-}
-.tab.is-active .tab-text,
-.tab.is-active .tab-count {
-  color: $tempo-ink;
-  font-weight: 600;
-}
-.tab-line {
-  width: 40rpx;
-  height: 4rpx;
-  margin-top: 12rpx;
-  border-radius: 2px;
-  background: transparent;
-}
-.tab.is-active .tab-line {
-  background: $tempo-ink;
-}
+  .picker {
+    flex-shrink: 0;
+    margin-top: 20rpx;
+  }
 
-/* wot-ui 卡片与宫格按 Tempo 规范改写：去阴影、8px 圆角、无外边距。
-   .grid 由外层 view 承载，组件根在微信下是虚拟节点，样式钩子挂在 wrapper 上才稳定 */
-.grid {
-  margin-top: 16rpx;
-  --wot-card-bg: #{$tempo-panel};
-  --wot-card-radius: 8px;
-  --wot-card-shadow: none;
-  --wot-card-margin-horizontal: 0;
-  --wot-card-margin-bottom: 0;
-  --wot-card-content-padding: 0;
-  --wot-grid-item-padding: 0;
-  --wot-grid-item-bg: transparent;
-}
-/* 小程序里 CSS 变量不一定透传到组件内部，这里再显式兜一层 */
-.grid :deep(.wd-grid-item__content) {
-  align-items: stretch;
-  justify-content: flex-start;
-  padding: 0;
-  background: transparent;
-}
-.grid :deep(.wd-card) {
-  margin: 0;
-  border-radius: 8px;
-  background: $tempo-panel;
-  box-shadow: none;
-}
-.grid :deep(.wd-card__content) {
-  padding: 0;
-}
+  /* 只有这块滚：min-height:0 防止 flex 子项被内容撑破而不出滚动 */
+  .body {
+    flex: 1;
+    min-height: 0;
 
-.panel {
-  margin-top: 12rpx;
-  padding: 0 24rpx;
-  border-radius: 8px;
-  background: $tempo-panel;
-}
+    &-inner {
+      padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+    }
+  }
 
-.empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 200rpx;
-}
-.empty-text {
-  color: $tempo-ink3;
-  font-size: 26rpx;
-  line-height: 1.6;
+  .picker {
+    margin-top: 20rpx;
+  }
+
+  .groups {
+    display: flex;
+    flex-direction: column;
+    gap: 16rpx;
+    margin-top: 20rpx;
+  }
 }
 </style>

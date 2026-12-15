@@ -7,6 +7,7 @@ import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.utils.DictUtils;
 import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.system.mapper.SysDictDataMapper;
 import com.ruoyi.system.service.ISysDictDataService;
 
@@ -87,6 +88,15 @@ public class SysDictDataServiceImpl implements ISysDictDataService
         for (Long dictCode : dictCodes)
         {
             SysDictData data = selectDictDataById(dictCode);
+            if (data != null && data.getDictType().startsWith("tempo_profile_"))
+            {
+                throw new ServiceException("档案字典项需要保持稳定，请停用该字典项而不要删除");
+            }
+        }
+        for (Long dictCode : dictCodes)
+        {
+            SysDictData data = selectDictDataById(dictCode);
+            if (data == null) continue;
             dictDataMapper.deleteDictDataById(dictCode);
             List<SysDictData> dictDatas = dictDataMapper.selectDictDataByType(data.getDictType());
             DictUtils.setDictCache(data.getDictType(), dictDatas);
@@ -102,6 +112,7 @@ public class SysDictDataServiceImpl implements ISysDictDataService
     @Override
     public int insertDictData(SysDictData data)
     {
+        validateProfileDictValue(data);
         int row = dictDataMapper.insertDictData(data);
         if (row > 0)
         {
@@ -120,6 +131,14 @@ public class SysDictDataServiceImpl implements ISysDictDataService
     @Override
     public int updateDictData(SysDictData data)
     {
+        validateProfileDictValue(data);
+        SysDictData existing = selectDictDataById(data.getDictCode());
+        if (existing != null && existing.getDictType().startsWith("tempo_profile_")
+                && (!existing.getDictValue().equals(data.getDictValue())
+                    || !existing.getDictType().equals(data.getDictType())))
+        {
+            throw new ServiceException("档案字典项编码及所属字典类型创建后不能修改");
+        }
         int row = dictDataMapper.updateDictData(data);
         if (row > 0)
         {
@@ -127,5 +146,14 @@ public class SysDictDataServiceImpl implements ISysDictDataService
             DictUtils.setDictCache(data.getDictType(), dictDatas);
         }
         return row;
+    }
+
+    private void validateProfileDictValue(SysDictData data)
+    {
+        if (data.getDictType() != null && data.getDictType().startsWith("tempo_profile_")
+                && (data.getDictValue() == null || !data.getDictValue().matches("^[a-z][a-z0-9_]{0,63}$")))
+        {
+            throw new ServiceException("档案字典编码只能使用小写字母、数字和下划线，且以小写字母开头");
+        }
     }
 }

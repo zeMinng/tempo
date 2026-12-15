@@ -1,29 +1,6 @@
 import { config } from '@/config'
+import { useUserStore } from '@/store/modules/user'
 import type { CommonResult } from '@/types/api'
-
-const TOKEN_KEY = 'tempo_token'
-const USER_KEY = 'tempo_user'
-
-/**
- * 读取本地缓存 token。
- */
-export function getToken(): string {
-  return uni.getStorageSync(TOKEN_KEY) || ''
-}
-
-/**
- * 保存 token 到本地缓存。
- */
-export function setToken(token: string) {
-  uni.setStorageSync(TOKEN_KEY, token)
-}
-
-/**
- * 清除本地 token。
- */
-export function clearToken() {
-  uni.removeStorageSync(TOKEN_KEY)
-}
 
 interface RequestOptions {
   url: string
@@ -61,7 +38,7 @@ export function setUnauthorizedHandler(handler: () => void) {
 export function request<T>(options: RequestOptions): Promise<T> {
   const { url, method = 'GET', data, showError = true } = options
   return new Promise<T>((resolve, reject) => {
-    const token = getToken()
+    const { token } = useUserStore()
     uni.request({
       data,
       fail: () => {
@@ -120,8 +97,7 @@ export function request<T>(options: RequestOptions): Promise<T> {
 }
 
 function handleUnauthorized() {
-  clearToken()
-  uni.removeStorageSync(USER_KEY)
+  // 清登录态、清字典缓存全交给 user store，这里只负责跳转
   unauthorizedHandler?.()
   if (isRedirectingToLogin) {
     return

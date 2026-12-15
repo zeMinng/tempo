@@ -1,0 +1,162 @@
+<template>
+  <view class="page">
+    <wd-form
+      custom-class="form-card"
+      ref="formRef"
+      :model="formModel"
+      :schema="formSchema"
+      error-type="message"
+      size="large"
+      border
+      center
+    >
+      <wd-form-item prop="target" title="账号" required>
+        <wd-input
+          custom-class="auth-input"
+          v-model="formModel.target"
+          placeholder="已绑定的手机号或邮箱"
+          :maxlength="254"
+          clearable
+        />
+      </wd-form-item>
+      <wd-form-item prop="code" title="验证码" required>
+        <wd-input
+          custom-class="auth-input code-input"
+          v-model="formModel.code"
+          placeholder="6 位验证码"
+          :maxlength="6"
+          type="number"
+        >
+          <template #suffix>
+            <wd-button
+              custom-class="send-code-button"
+              size="small"
+              variant="plain"
+              type="info"
+              :disabled="sending || countdown > 0"
+              @click="sendCode"
+            >
+              {{ countdown ? `${countdown}s` : '获取验证码' }}
+            </wd-button>
+          </template>
+        </wd-input>
+      </wd-form-item>
+      <wd-form-item prop="password" title="新密码" required>
+        <wd-input
+          custom-class="auth-input"
+          v-model="formModel.password"
+          placeholder="设置新密码（8–64 个字符）"
+          :maxlength="64"
+          show-password
+        />
+      </wd-form-item>
+      <wd-form-item prop="confirmPassword" title="确认密码" required>
+        <wd-input
+          custom-class="auth-input"
+          v-model="formModel.confirmPassword"
+          placeholder="再次输入新密码"
+          :maxlength="64"
+          show-password
+        />
+      </wd-form-item>
+    </wd-form>
+    <view class="auth-submit-button">
+      <wd-button type="primary" size="large" :loading="loading" @click="reset" block
+        >重置密码</wd-button
+      >
+    </view>
+    <wd-toast selector="password-reset" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { type FormSchema, useToast } from '@wot-ui/ui'
+import { reactive, ref } from 'vue'
+
+import { resetPassword, sendAuthCode } from '@/api/auth'
+import { useCountdown } from '@/composables/use-countdown'
+import type { VerifyCodeFormModel } from '@/types/auth'
+import { createIssueCollector } from '@/utils/auth-form'
+import { resolveIdentityType } from '@/utils/identity'
+
+const toast = useToast('password-reset')
+const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
+const formModel = reactive<VerifyCodeFormModel>({
+  target: '',
+  code: '',
+  password: '',
+  confirmPassword: '',
+})
+const { countdown, sending, start: startCountdown } = useCountdown()
+const loading = ref(false)
+
+const formSchema: FormSchema = {
+  validate(model) {
+    const data = model as VerifyCodeFormModel
+    const form = createIssueCollector<VerifyCodeFormModel>()
+    form.required('target', data.target, '请输入手机号或邮箱')
+    form.required('code', data.code, '请输入验证码')
+    form.required('password', data.password, '请输入新密码')
+    form.confirm(data.password, data.confirmPassword, {
+      empty: '请再次输入新密码',
+      mismatch: '两次输入的密码不一致',
+    })
+    return form.issues
+  },
+}
+
+async function sendCode() {
+  const target = formModel.target.trim()
+  if (!target) {
+    toast.info('请输入手机号或邮箱')
+    return
+  }
+  sending.value = true
+  try {
+    await sendAuthCode(resolveIdentityType(target), target)
+    startCountdown()
+    toast.success('验证码已发送')
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '验证码发送失败')
+  } finally {
+    sending.value = false
+  }
+}
+
+async function reset() {
+  const validation = await formRef.value?.validate()
+  if (!validation?.valid) return
+
+  const target = formModel.target.trim()
+  loading.value = true
+  try {
+    await resetPassword(
+      resolveIdentityType(target),
+      target,
+      formModel.code.trim(),
+      formModel.password,
+    )
+    toast.success('密码已重置，请登录')
+    setTimeout(() => uni.navigateBack(), 500)
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '重置失败，请稍后重试')
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.page {
+  height: 100%;
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+:deep(.form-card) {
+  border-radius: 8px;
+  overflow: hidden;
+}
+.auth-submit-button {
+  margin-top: 24rpx;
+}
+</style>

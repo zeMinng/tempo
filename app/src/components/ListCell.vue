@@ -1,16 +1,14 @@
 <template>
   <view class="list-cell">
-    <wd-cell-group
-      insert
-      size="large"
-      custom-style="margin: 0"
-    >
+    <wd-cell-group insert size="large" custom-style="margin: 0">
       <wd-cell
         v-for="(item, index) in items"
         :key="item.key"
         :title="item.title"
+        :label="item.label"
         :value="item.value"
-        :ellipsis="item.ellipsis"
+        :ellipsis="item.ellipsis ?? true"
+        center
         :is-link="item.link ?? !!item.to"
         :border="index > 0"
         :to="item.to"
@@ -26,11 +24,13 @@ export interface ListCellItem {
   key: string
   /** 标题 */
   title: string
+  /** 标题下的说明 */
+  label?: string
   /** 右侧展示值 */
   value?: string
   /** 是否显示右侧箭头，默认跟随 to */
   link?: boolean
-  /** 右侧值单行省略，不换行 */
+  /** 右侧值单行省略，默认开：窄屏上行尾折两行会把行高撑乱 */
   ellipsis?: boolean
   /** 点击跳转地址 */
   to?: string

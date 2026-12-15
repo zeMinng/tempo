@@ -4,7 +4,9 @@
     <view class="content">
       <view class="hero">
         <view class="brand">
-          <view class="brand-mark" @click="handleBrandClick"><text class="brand-mark-text">时</text></view>
+          <view class="brand-mark" @click="handleBrandClick"
+            ><text class="brand-mark-text">时</text></view
+          >
           <text class="brand-wordmark">TEMPO</text>
           <text class="brand-title">{{ config.appName }}</text>
           <text class="brand-slogan">{{ slogan }}</text>
@@ -49,8 +51,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import { wechatLogin } from '@/api/auth'
 import { config } from '@/config'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@/store/modules/user'
 
 const userStore = useUserStore()
 const loading = ref(false)
@@ -76,24 +79,25 @@ function getWechatLoginCode(): Promise<string> {
 }
 
 function openOtherLogin() {
-  uni.navigateTo({ url: '/pages/login/method/index' })
+  uni.navigateTo({ url: '/pages/login/account' })
 }
 
 function openRegister() {
-  uni.navigateTo({ url: '/pages/login/register/index' })
+  uni.navigateTo({ url: '/pages/login/register' })
 }
 
 async function handleWechatLogin() {
   if (loading.value) return
   loading.value = true
   try {
-    await userStore.loginByWechat(await getWechatLoginCode())
+    const result = await wechatLogin(await getWechatLoginCode())
+    userStore.setLoginResult(result)
     uni.showToast({ icon: 'success', title: '登录成功' })
     uni.reLaunch({ url: '/pages/index/index' })
   } catch (error) {
     const err = error as { errMsg?: string; message?: string }
-    if (!err.errMsg?.includes('cancel'))
-      uni.showToast({ icon: 'none', title: err.message || '登录失败，请稍后重试' })
+    if (err.errMsg?.includes('cancel')) return
+    uni.showToast({ icon: 'none', title: err.message || '登录失败，请稍后重试' })
   } finally {
     loading.value = false
   }

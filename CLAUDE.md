@@ -26,7 +26,7 @@ tempo/
 │   │   ├── composables/  # use-auth-guard.ts（页面登录态守卫）
 │   │   ├── config/       # index.ts：从环境变量读配置
 │   │   ├── pages/        # index 首页看板 / items 事项 / mine 我的 / login 登录
-│   │   ├── stores/       # pinia（user.ts）
+│   │   ├── store/        # pinia：index.ts 创建实例 + 出口，modules/ 放各模块
 │   │   ├── types/        # api.ts（CommonResult 等）
 │   │   ├── utils/        # request.ts（统一请求封装）
 │   │   ├── pages.json    # 路由 + tabBar + easycom（wd-* 组件）
@@ -43,7 +43,7 @@ tempo/
 │   ├── ruoyi-quartz/     # 定时任务
 │   ├── ruoyi-generator/  # 代码生成
 │   ├── ruoyi-common/     # 通用工具、注解、常量、异常
-│   └── sql/              # ry_20261117.sql（若依 31 张表）、quartz.sql、tempo_app.sql（C 端三表）、tempo_admin_menu.sql
+│   └── sql/              # 初始化脚本，01~06 按文件名序号执行（若依/Quartz 基线、C 端账号、后台菜单、树形字典、档案字典）
 ├── docs/                 # 界面风格.md、微信登录方案.md、统一账号登录配置.md
 ├── 时序需求文档.md
 └── 功能清单.md
@@ -51,10 +51,23 @@ tempo/
 
 ## 领域模型（核心概念）
 
-所有事项只分**两种类型**，分类不改变类型：
+模型分两层：**物件**承载参数与历史，**事项**承载「什么时候要动」。
 
-- **循环周期型（cycle）**：重复发生的事务。周期方式四种——间隔天数 / 每周某天 / 每月某日 / 每年某月某日；完成后按规则计算下次到期日。
-- **固定到期型（deadline）**：单一截止日期事项（证件、保单、订阅、药品有效期等）；到期后保持逾期，直到完成/续期/归档/删除。
+**物件（Thing）三形态**：
+
+- **档案型（archive）**：只存参数，无时效，不产生事项、不进首页。衣服尺码归「我的 → 衣橱」。
+- **更换型（replace）**：按 `replaceDays` 到期提醒更换（毛巾、牙刷、滤芯），与周期性事项一对一。
+- **消耗型（consume）**：有库存与生命周期（洗面奶、牙膏），购买 / 开封 / 用完三个动作，派生剩余天数、日均成本、均价。
+
+**事项（Item）五类**，按进度模型划分，不扩展第六类：
+
+- 周期性（cycle）：每 N 天 / 每月某日 / 每年某月某日，完成后从完成日重算。
+- 频次性（frequency）：本周期内需完成 N 次，达标后本轮重算。
+- 累计型（total）：只有目标与进度，无逾期。
+- 提醒（remind）：无周期可反复完成，做完当日离场。
+- 一次性（once）：有截止日，完成即归档。
+
+物件历史只存事件（`purchase` / `open` / `replace` / `finish` / `discard` / `note`），其余指标实时派生，不落冗余字段。状态一律派生。
 
 **空间（Space）** 是数据归属边界：
 
@@ -70,13 +83,13 @@ tempo/
 
 **账号体系已落地，业务主体未开始**：
 
-- **app/**：登录链路完整——微信 `uni.login` code 登录、邮箱/手机号密码登录、验证码注册、忘记密码重置、账号安全页（绑定邮箱/手机号、绑定微信、设置密码）、启动 `refreshProfile` 恢复登录态、`useAuthGuard` 守卫 tab 页、401 统一清登录态并 `reLaunch`。**首页 / 事项 / 空间仍是静态壳**（空态文案 + 「即将开放」提示，`SpaceSwitcher` 写死个人空间），事项数据接口尚未定义。
+- **app/**：登录链路完整——微信 `uni.login` code 登录、邮箱/手机号密码登录、验证码注册、忘记密码重置、账号安全页（绑定邮箱/手机号、绑定微信、设置密码）、启动 `refreshProfile` 恢复登录态、`useAuthGuard` 守卫 tab 页、401 统一清登录态并 `reLaunch`。**首页「今天」已做成静态演示**——五类事项 + 四层面板（`components/today/*`），数据全在 `store/modules/today.ts`（假数据），日历回放与事项详情页可点；**事项 / 空间仍是静态壳**（空态文案 + 「即将开放」提示，`SpaceSwitcher` 写死个人空间），业务接口尚未定义。**物件 / 衣橱尚未开始**。
 - **service/**：
   - `ruoyi-app` 已实现 `/auth/*` 全套：`wechat-login`（自动建号）、`code/send`、`password-login`、`register`、`password/reset`、`password/set`、`identity/bind`、`identity/wechat-bind`、`identities`、`profile`、`logout`。
   - C 端账号独立建表（`tempo_user` / `tempo_user_wechat` / `tempo_user_identity`），与 `sys_user` 完全隔离；C 端 token 写 Redis `app_tokens:` 前缀，`JwtAuthenticationTokenFilter` 按 `/auth/*`、`/app/*` 命名空间与 admin token 互斥，跨端访问返回 403。
   - 验证码：6 位 / 5 分钟 / 60 秒冷却 / 错 5 次作废 / 接口级 IP 限流，Redis 键为目标的 SHA-256 摘要；邮件走 Spring Mail，短信走通用 HTTP 网关（`tempo.auth.sms.*`），未配置时明确报「尚未配置」。
   - **事项、空间、分类、标签、完成历史、周期计算、状态、提醒、统计、导入导出全部未实现**，无对应表与接口。
-- **admin/**：若依标准骨架 + 「App 管理 → C端用户」（列表、启停、删除，权限 `app:user:list|edit|remove`），无其他 Tempo 模块。
+- **admin/**：若依标准骨架，包含「App 管理 → C端用户」及「系统管理 → 树形字典」；普通字典沿用若依系统管理页面。
 
 `功能清单.md` 的 A 组（账号 23 项）已按代码回写状态；剩余缺口集中在微信手机号一键授权、验证码登录、账号合并 / 换绑 / 解绑 / 注销、多端登出、密码错误锁定。全量 161 项 + 11 项待确认，建议按 阶段1(G/M)→阶段2(C/F/H 数据模型)→阶段4(R/S/P)→阶段5-6(M/B)→阶段8(N 提醒)→阶段9(K/L/E) 推进（阶段 7 账号已完成主体）。
 
@@ -121,7 +134,7 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar   # 或在 IDE 运行 com.ruoyi.Ruo
 CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
 ```
 
-依次执行 `service/sql/ry_20261117.sql`、`quartz.sql`、`tempo_app.sql`（C 端三表）、`tempo_admin_menu.sql`（后台「C端用户」菜单，超管默认可见）。
+依次执行 `service/sql/01_ry_20261117.sql`、`02_quartz.sql`、`03_tempo_app.sql`（C 端账号表）、`04_tempo_admin_menu.sql`（「App 管理」菜单）、`05_tempo_tree_dict.sql`（树形字典表、菜单和档案类别种子）、`06_tempo_profile.sql`（档案位置、参数模板与字段的若依普通字典种子）。
 
 ## 关键约定
 
@@ -170,3 +183,9 @@ CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
 
 - app 用 `oxlint` + `oxfmt` 做规范检查与格式化，提交前应跑 `lint` 与 `format`。
 - app 的 `.agents/skills/` 与 `skills-lock.json` 是 `wot-ui/open-wot` 提供的开发工具技能（wot-ui 主题/迁移/openspec 等），与业务无关，改动业务时不要触碰。
+
+## 待办（后端/后台开工后回填）
+
+- 档案类别、位置和参数模板已由后端字典接口下发；类别使用树形字典，位置与模板使用若依普通字典。
+- 新增只落本地缓存（`tempo:snapshot:v1`）；接口通了换成 `POST /app/items`、`POST /app/things`，并删掉 watch 里的落盘。
+- 更换型物件暂不自动生成一对一周期事项，只由物件自身驱动首页分区；等提醒通道落地再决定是否补。

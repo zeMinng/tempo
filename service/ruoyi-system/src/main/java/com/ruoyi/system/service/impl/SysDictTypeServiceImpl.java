@@ -26,6 +26,8 @@ import com.ruoyi.system.service.ISysDictTypeService;
 @Service
 public class SysDictTypeServiceImpl implements ISysDictTypeService
 {
+    private static final String PROFILE_DICT_TYPE_PREFIX = "tempo_profile_";
+
     @Autowired
     private SysDictTypeMapper dictTypeMapper;
 
@@ -122,6 +124,10 @@ public class SysDictTypeServiceImpl implements ISysDictTypeService
         for (Long dictId : dictIds)
         {
             SysDictType dictType = selectDictTypeById(dictId);
+            if (dictType != null && dictType.getDictType().startsWith(PROFILE_DICT_TYPE_PREFIX))
+            {
+                throw new ServiceException("档案字典类型不能删除");
+            }
             if (dictDataMapper.countDictDataByType(dictType.getDictType()) > 0)
             {
                 throw new ServiceException(String.format("%1$s已分配,不能删除", dictType.getDictName()));
@@ -174,6 +180,7 @@ public class SysDictTypeServiceImpl implements ISysDictTypeService
     @Override
     public int insertDictType(SysDictType dict)
     {
+        validateProfileDictType(dict.getDictType());
         int row = dictTypeMapper.insertDictType(dict);
         if (row > 0)
         {
@@ -192,7 +199,13 @@ public class SysDictTypeServiceImpl implements ISysDictTypeService
     @Transactional
     public int updateDictType(SysDictType dict)
     {
+        validateProfileDictType(dict.getDictType());
         SysDictType oldDict = dictTypeMapper.selectDictTypeById(dict.getDictId());
+        if (oldDict != null && oldDict.getDictType().startsWith(PROFILE_DICT_TYPE_PREFIX)
+                && !oldDict.getDictType().equals(dict.getDictType()))
+        {
+            throw new ServiceException("档案字典类型编码不能修改");
+        }
         dictDataMapper.updateDictDataType(oldDict.getDictType(), dict.getDictType());
         int row = dictTypeMapper.updateDictType(dict);
         if (row > 0)
@@ -201,6 +214,15 @@ public class SysDictTypeServiceImpl implements ISysDictTypeService
             DictUtils.setDictCache(dict.getDictType(), dictDatas);
         }
         return row;
+    }
+
+    private void validateProfileDictType(String dictType)
+    {
+        if (dictType != null && dictType.startsWith(PROFILE_DICT_TYPE_PREFIX)
+                && !dictType.matches("^tempo_profile_[a-z][a-z0-9_]{0,80}$"))
+        {
+            throw new ServiceException("档案字典类型编码只能使用小写字母、数字和下划线");
+        }
     }
 
     /**
