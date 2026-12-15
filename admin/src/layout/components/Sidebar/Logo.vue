@@ -1,20 +1,18 @@
 <template>
-  <div class="sidebar-logo-container" :class="{ 'collapse': collapse }">
+  <div class="sidebar-logo-container" :class="{ collapse }">
     <transition name="sidebarLogoFade">
-      <router-link v-if="collapse" key="collapse" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo" />
-        <h1 v-else class="sidebar-title">{{ title }}</h1>
-      </router-link>
-      <router-link v-else key="expand" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo" />
-        <h1 class="sidebar-title">{{ title }}</h1>
+      <router-link :key="collapse ? 'collapse' : 'expand'" class="sidebar-logo-link" to="/">
+        <span class="sidebar-brand-mark" aria-hidden="true">时</span>
+        <span v-if="!collapse" class="sidebar-brand-text">
+          <strong class="sidebar-title">{{ title }}</strong>
+          <span v-if="appName" class="sidebar-subtitle">{{ appName }}</span>
+        </span>
       </router-link>
     </transition>
   </div>
 </template>
 
 <script setup lang="ts">
-import logo from '@/assets/logo/logo.png'
 import useSettingsStore from '@/store/modules/settings'
 import variables from '@/assets/styles/variables.module.scss'
 
@@ -25,11 +23,11 @@ defineProps({
   }
 })
 
-const title = import.meta.env.VITE_APP_TITLE
+const title = import.meta.env.VITE_APP_TITLE || 'Tempo'
+const appName = import.meta.env.VITE_APP_NAME || '时序'
 const settingsStore = useSettingsStore()
 const sideTheme = computed(() => settingsStore.sideTheme)
 
-// 获取Logo背景色
 const getLogoBackground = computed(() => {
   if (settingsStore.isDark) {
     return 'var(--sidebar-bg)'
@@ -40,7 +38,6 @@ const getLogoBackground = computed(() => {
   return sideTheme.value === 'theme-dark' ? variables.menuBg : variables.menuLightBg
 })
 
-// 获取Logo文字颜色
 const getLogoTextColor = computed(() => {
   if (settingsStore.isDark) {
     return 'var(--sidebar-logo-text)'
@@ -48,16 +45,16 @@ const getLogoTextColor = computed(() => {
   if (settingsStore.navType == 3) {
     return variables.menuLightText
   }
-  return sideTheme.value === 'theme-dark' ? '#fff' : variables.menuLightText
+  return sideTheme.value === 'theme-dark' ? '#ffffff' : variables.menuLightText
 })
 </script>
 
 <style lang="scss" scoped>
 .sidebarLogoFade-enter-active {
-  transition: opacity 1.5s;
+  transition: opacity 0.25s ease;
 }
 
-.sidebarLogoFade-enter,
+.sidebarLogoFade-enter-from,
 .sidebarLogoFade-leave-to {
   opacity: 0;
 }
@@ -67,36 +64,71 @@ const getLogoTextColor = computed(() => {
   height: 50px;
   line-height: 50px;
   background: v-bind(getLogoBackground);
-  text-align: center;
+  border-bottom: 1px solid var(--tempo-line, #ececea);
   overflow: hidden;
 
-  & .sidebar-logo-link {
+  .sidebar-logo-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     height: 100%;
     width: 100%;
+    padding: 0 14px;
+    text-decoration: none;
+  }
 
-    & .sidebar-logo {
-      width: 32px;
-      height: 32px;
-      vertical-align: middle;
-      margin-right: 12px;
-    }
+  .sidebar-brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: #171717;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+  }
 
-    & .sidebar-title {
-      display: inline-block;
-      margin: 0;
-      color: v-bind(getLogoTextColor);
-      font-weight: 600;
-      line-height: 50px;
-      font-size: 14px;
-      font-family: Avenir, Helvetica Neue, Arial, Helvetica, sans-serif;
-      vertical-align: middle;
-    }
+  .sidebar-brand-text {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .sidebar-title {
+    margin: 0;
+    color: v-bind(getLogoTextColor);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.3px;
+    line-height: 1;
+  }
+
+  .sidebar-subtitle {
+    color: var(--tempo-ink3, #9a9a97);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1;
   }
 
   &.collapse {
-    .sidebar-logo {
-      margin-right: 0px;
+    .sidebar-logo-link {
+      padding: 0;
     }
+  }
+}
+
+html.dark .sidebar-logo-container {
+  border-bottom-color: var(--el-border-color);
+
+  .sidebar-brand-mark {
+    background: #f5f5f4;
+    color: #171717;
   }
 }
 </style>
