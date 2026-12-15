@@ -47,6 +47,7 @@
 
 <script setup lang="ts">
 import type { FormSchema } from '@wot-ui/ui'
+import { onLoad } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 
 import { type BodyMeasure, useBodyStore } from '@/store/modules/body'
@@ -94,6 +95,13 @@ const formSchema: FormSchema = {
   },
 }
 
+onLoad(async () => {
+  await body.load()
+  for (const field of fields) {
+    model[field.key] = body.measures.find((item) => item.key === field.key)?.value ?? ''
+  }
+})
+
 async function save() {
   const validation = await formRef.value?.validate()
   if (!validation?.valid) return
@@ -104,7 +112,7 @@ async function save() {
     const value = typeof raw === 'number' ? raw : Number(raw)
     patch[field.key] = raw === '' || !Number.isFinite(value) ? null : value
   }
-  body.update(patch)
+  await body.update(patch)
   uni.navigateBack()
 }
 </script>

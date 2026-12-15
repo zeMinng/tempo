@@ -49,40 +49,47 @@
 </template>
 
 <script setup lang="ts">
+import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 
+import type { ProfileArchive } from '@/api/profile'
 import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
-import { useTodayStore } from '@/store/modules/today'
-import type { TempoThing } from '@/types/item'
+import { useProfileStore } from '@/store/modules/profile'
 
 /** 网格一格只放两条摘要，多了挤不进两列 */
 const SPEC_FIELDS = 2
 
 const profileDictionary = useProfileDictionaryStore()
-const today = useTodayStore()
+const profile = useProfileStore()
 const activeCat = ref('all')
 const keyword = ref('')
 
 /** 胶囊取服务端字典「衣物」下的叶子，顺序即胶囊顺序 */
 const LEAVES = computed(
-  () => profileDictionary.categories.find((node) => node.code === 'clothing')?.children.map((child) => child.label) ?? [],
+  () => profileDictionary.categories.find((node) => node.code === 'clothing')?.children ?? [],
 )
-const CATS = computed(() => [{ key: 'all', label: '全部' }, ...LEAVES.value.map((leaf) => ({ key: leaf, label: leaf }))])
+const CLOTHING_CODES = computed(() => [
+  ...(profileDictionary.categories.find((node) => node.code === 'clothing') ? ['clothing'] : []),
+  ...LEAVES.value.map((leaf) => leaf.code),
+])
+const CATS = computed(() => [
+  { key: 'all', label: '全部' },
+  ...(profileDictionary.categories.find((node) => node.code === 'clothing') ? [{ key: 'clothing', label: '衣物' }] : []),
+  ...LEAVES.value.map((leaf) => ({ key: leaf.code, label: leaf.label })),
+])
 
-function leafOf(thing: TempoThing): string {
-  return thing.category?.split('›').pop()?.trim() ?? ''
-}
+const clothes = computed(() => profile.archives.filter((thing) => thing.categoryCode && CLOTHING_CODES.value.includes(thing.categoryCode)))
 
-const clothes = computed(() =>
-  today.things.filter((thing) => thing.form === 'archive' && LEAVES.value.includes(leafOf(thing))),
-)
+onShow(() => {
+  void profile.loadArchives()
+})
 
 function letterOf(title: string): string {
   return title.trim().charAt(0) || '衣'
 }
 
 /** 格子里只给「腰围 78 · 裤长 96」这种最小可比信息 */
-function specOf(thing: TempoThing): string {
+function specOf(thing: ProfileArchive): string {
   const parts = (thing.attrs ?? [])
     .filter((attr) => attr.value.trim())
     .slice(0, SPEC_FIELDS)
@@ -98,7 +105,7 @@ interface ClothTile {
 }
 
 /** 搜索同时命中名称和尺码，买衣服时常按数字找 */
-function matches(thing: TempoThing, key: string): boolean {
+function matches(thing: ProfileArchive, key: string): boolean {
   if (!key) {
     return true
   }
@@ -111,10 +118,10 @@ function matches(thing: TempoThing, key: string): boolean {
 const tiles = computed<ClothTile[]>(() => {
   const key = keyword.value.trim().toLowerCase()
   return clothes.value
-    .filter((thing) => activeCat.value === 'all' || leafOf(thing) === activeCat.value)
+    .filter((thing) => activeCat.value === 'all' || thing.categoryCode === activeCat.value)
     .filter((thing) => matches(thing, key))
     .map((thing) => ({
-      id: thing.id,
+      id: String(thing.id),
       letter: letterOf(thing.title),
       spec: specOf(thing),
       title: thing.title,

@@ -35,34 +35,42 @@
 </template>
 
 <script setup lang="ts">
+import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 
+import type { ProfileArchive } from '@/api/profile'
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
-import { useTodayStore } from '@/store/modules/today'
-import type { TempoThing } from '@/types/item'
+import { useProfileStore } from '@/store/modules/profile'
 import { categoryRoot } from '@/utils/home-entry'
 
 /** 衣物归衣橱页，这一页收其余档案 */
 const profileDictionary = useProfileDictionaryStore()
 const CLOTH_LEAVES = computed(
-  () => profileDictionary.categories.find((node) => node.code === 'clothing')?.children.map((child) => child.label) ?? [],
+  () => {
+    const root = profileDictionary.categories.find((node) => node.code === 'clothing')
+    return root ? [root.code, ...root.children.map((child) => child.code)] : []
+  },
 )
 
 /** 行尾只放一个最有辨识度的参数，按优先级取，都没有就退回第一个参数 */
 const KEY_FIELDS = ['型号', '有效期', '额定', '规格', '尺寸']
 
-const today = useTodayStore()
+const profile = useProfileStore()
 const activeCat = ref('all')
 const keyword = ref('')
 
-function leafOf(thing: TempoThing): string {
+function leafOf(thing: Pick<ProfileArchive, 'category'>): string {
   return thing.category?.split('›').pop()?.trim() ?? ''
 }
 
 const archives = computed(() =>
-  today.things.filter((thing) => thing.form === 'archive' && !CLOTH_LEAVES.value.includes(leafOf(thing))),
+  profile.archives.filter((thing) => !thing.categoryCode || !CLOTH_LEAVES.value.includes(thing.categoryCode)),
 )
+
+onShow(() => {
+  void profile.loadArchives()
+})
 
 /** 分段取档案里实际出现的一级类别，顺序跟字典一致，未分类沉底 */
 const groups = computed(() => {
@@ -84,7 +92,7 @@ const CATS = computed(() => [
 ])
 
 /** 副标题：子类兜位置，两样都没有就写「未填位置」，不留空行 */
-function subOf(thing: TempoThing): string {
+function subOf(thing: ProfileArchive): string {
   const parts = [leafOf(thing), thing.place?.trim()].filter((part) => part && part.length > 0)
   if (parts.length === 0) {
     return '未填位置'
@@ -92,7 +100,7 @@ function subOf(thing: TempoThing): string {
   return parts.join(' · ')
 }
 
-function keyOf(thing: TempoThing): string {
+function keyOf(thing: ProfileArchive): string {
   const filled = (thing.attrs ?? []).filter((attr) => attr.value.trim())
   const picked =
     KEY_FIELDS.map((label) => filled.find((attr) => attr.label.trim() === label)).find(
@@ -102,7 +110,7 @@ function keyOf(thing: TempoThing): string {
 }
 
 /** 搜索同时命中名称和参数，找东西时常按型号、日期捞 */
-function matches(thing: TempoThing, key: string): boolean {
+function matches(thing: ProfileArchive, key: string): boolean {
   if (!key) {
     return true
   }
@@ -119,7 +127,7 @@ const rows = computed<ListCellItem[]>(() => {
     .filter((thing) => activeCat.value === 'all' || categoryRoot(thing.category) === activeCat.value)
     .filter((thing) => matches(thing, key))
     .map((thing) => ({
-      key: thing.id,
+      key: String(thing.id),
       title: thing.title,
       label: subOf(thing),
       value: keyOf(thing),

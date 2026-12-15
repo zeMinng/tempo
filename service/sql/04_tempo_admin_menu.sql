@@ -15,3 +15,8 @@ INSERT IGNORE INTO sys_menu VALUES
 -- 普通角色（2）在 01 里已有普通字典权限，补上父目录，否则侧边栏渲染不出这层。
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (2, 6105);
 
+-- C 端个人档案数据，只读查看。
+INSERT IGNORE INTO sys_menu VALUES
+  (6005, '档案数据', 6000, 2, 'appProfile', 'app/profile/index', '', '', 1, 0, 'C', '0', '0', 'app:profile:query', 'list', 'admin', sysdate(), '', NULL, 'C端个人档案数据'),
+  (6006, '档案查询', 6005, 1, '', '', '', '', 1, 0, 'F', '0', '0', 'app:profile:query', '#', 'admin', sysdate(), '', NULL, '');
+

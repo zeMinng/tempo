@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.app.mapper.ProfileDataMapper">
+    <resultMap type="ProfileArchive" id="ProfileArchiveResult">
+        <id property="archiveId" column="archive_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="title" column="title"/>
+        <result property="categoryCode" column="category_code"/>
+        <result property="categoryLabel" column="category_label"/>
+        <result property="placeCode" column="place_code"/>
+        <result property="placeLabel" column="place_label"/>
+        <result property="attrsJson" column="attrs_json"/>
+        <result property="note" column="note"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <select id="selectMeasures" resultType="com.ruoyi.app.dto.profile.ProfileMeasureVo">
+        select shoulder, chest, waist, hip, thigh, foot, height, weight
+        from tempo_profile_measure where user_id = #{userId}
+    </select>
+
+    <insert id="upsertMeasures">
+        insert into tempo_profile_measure
+            (user_id, shoulder, chest, waist, hip, thigh, foot, height, weight)
+        values
+            (#{userId}, #{measure.shoulder}, #{measure.chest}, #{measure.waist}, #{measure.hip},
+             #{measure.thigh}, #{measure.foot}, #{measure.height}, #{measure.weight})
+        on duplicate key update
+            shoulder = values(shoulder), chest = values(chest), waist = values(waist),
+            hip = values(hip), thigh = values(thigh), foot = values(foot),
+            height = values(height), weight = values(weight)
+    </insert>
+
+    <sql id="archiveColumns">
+        archive_id, user_id, title, category_code, category_label, place_code, place_label,
+        cast(attrs as char) as attrs_json, note, create_time, update_time
+    </sql>
+
+    <select id="selectArchives" resultMap="ProfileArchiveResult">
+        select <include refid="archiveColumns"/> from tempo_profile_archive
+        where user_id = #{userId} and del_flag = '0'
+        <if test="keyword != null and keyword != ''">
+            and (
+                title like concat('%', #{keyword}, '%')
+                or coalesce(place_label, '') like concat('%', #{keyword}, '%')
+                or cast(attrs as char) like concat('%', #{keyword}, '%')
+            )
+        </if>
+        order by update_time desc, archive_id desc
+    </select>
+
+    <select id="selectArchive" resultMap="ProfileArchiveResult">
+        select <include refid="archiveColumns"/> from tempo_profile_archive
+        where user_id = #{userId} and archive_id = #{archiveId} and del_flag = '0'
+        limit 1
+    </select>
+
+    <insert id="insertArchive" parameterType="ProfileArchive" useGeneratedKeys="true" keyProperty="archiveId">
+        insert into tempo_profile_archive
+            (user_id, title, category_code, category_label, place_code, place_label, attrs, note)
+        values
+            (#{userId}, #{title}, #{categoryCode}, #{categoryLabel}, #{placeCode}, #{placeLabel},
+             cast(#{attrsJson} as json), #{note})
+    </insert>
+
+    <update id="updateArchive" parameterType="ProfileArchive">
+        update tempo_profile_archive set
+            title = #{title}, category_code = #{categoryCode}, category_label = #{categoryLabel},
+            place_code = #{placeCode}, place_label = #{placeLabel}, attrs = cast(#{attrsJson} as json),
+            note = #{note}, update_time = sysdate()
+        where archive_id = #{archiveId} and user_id = #{userId} and del_flag = '0'
+    </update>
+
+    <update id="softDeleteArchive">
+        update tempo_profile_archive set del_flag = '2', update_time = sysdate()
+        where archive_id = #{archiveId} and user_id = #{userId} and del_flag = '0'
+    </update>
+</mapper>

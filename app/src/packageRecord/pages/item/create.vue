@@ -328,12 +328,14 @@ import { type FormSchema, useToast } from '@wot-ui/ui'
 import { computed, reactive, ref } from 'vue'
 
 import { joinCategory } from '@/config/dict'
+import { useProfileStore } from '@/store/modules/profile'
 import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
 import { useTodayStore } from '@/store/modules/today'
 import type { ItemField, ItemType, ThingForm } from '@/types/item'
 
 const toast = useToast('item-create')
 const today = useTodayStore()
+const profile = useProfileStore()
 const profileDictionary = useProfileDictionaryStore()
 
 const PERIODS = ['今天', '本周', '本月']
@@ -373,6 +375,7 @@ const LABEL_BY_TYPE: Record<ItemType, string> = {
 const kind = ref<'item' | 'thing'>('thing')
 const thingForm = ref<ThingForm>('replace')
 const itemType = ref<ItemType>('cycle')
+const editingArchiveId = ref<string | null>(null)
 
 const isThing = computed(() => kind.value === 'thing')
 
@@ -392,7 +395,7 @@ const isOnce = computed(() => !isThing.value && itemType.value === 'once')
  */
 const navTitle = computed(() => {
   if (isArchive.value) {
-    return '新增登记'
+    return editingArchiveId.value ? '编辑档案' : '新增登记'
   }
   return isThing.value
     ? `新增物件 · ${LABEL_BY_FORM[thingForm.value]}`
@@ -400,7 +403,10 @@ const navTitle = computed(() => {
 })
 
 /** 入口页把形态 / 类型带在 query 上，这里只负责落到本地状态 */
-onLoad((query) => {
+onLoad(async (query) => {
+  if (!profileDictionary.categories.length || !profileDictionary.places.length || !profileDictionary.templates.length) {
+    await profileDictionary.init()
+  }
   const nextKind = query?.kind === 'item' ? 'item' : 'thing'
   kind.value = nextKind
 
@@ -414,6 +420,25 @@ onLoad((query) => {
     if (type && LABEL_BY_TYPE[type]) {
       itemType.value = type
     }
+  }
+
+  const id = typeof query?.id === 'string' ? query.id : ''
+  if (id && nextKind === 'thing' && thingForm.value === 'archive') {
+    const archive = await profile.getArchive(id)
+    editingArchiveId.value = String(archive.id)
+    form.title = archive.title
+    form.categoryCode = archive.categoryCode ?? ''
+    form.placeCode = archive.placeCode ?? ''
+    form.place = archive.place ?? ''
+    form.note = archive.note ?? ''
+    form.attrs = archive.attrs.map((attr) => ({ ...attr }))
+    const root = profileDictionary.categories.find((node) => node.code === form.categoryCode)
+    const leafParent = profileDictionary.categories.find((node) => node.children.some((leaf) => leaf.code === form.categoryCode))
+    const savedPath = archive.category?.split('›').map((part) => part.trim()) ?? []
+    form.categoryRoot = root?.label ?? leafParent?.label ?? savedPath[0] ?? ''
+    const leaf = leafParent?.children.find((node) => node.code === form.categoryCode)
+    form.categoryLeaf = leaf?.label ?? savedPath[1] ?? ''
+    categoryValue.value = form.categoryCode
   }
 
   // 状态落定后再报标题：setup 阶段报的那次会被 onLoad 覆盖，白闪一下
@@ -715,6 +740,23 @@ async function save() {
   const price = Number.parseFloat(form.price)
 
   try {
+    if (isArchive.value) {
+      const archive = await profile.saveArchive({
+        attrs: form.attrs
+          .filter((attr) => attr.label.trim() || attr.value.trim())
+          .map((attr) => ({ label: attr.label.trim(), value: attr.value.trim() })),
+        categoryCode: form.categoryCode || undefined,
+        note: form.note.trim() || undefined,
+        placeCode: form.placeCode || undefined,
+        title: form.title.trim(),
+      }, editingArchiveId.value ?? undefined)
+      toast.success(editingArchiveId.value ? '已保存' : '已添加')
+      setTimeout(() => {
+        uni.redirectTo({ url: `/packageMine/pages/profile/thing/detail?id=${archive.id}` })
+      }, 320)
+      return
+    }
+
     if (isThing.value) {
       const attrs = form.attrs
         .filter((attr) => attr.label.trim() || attr.value.trim())

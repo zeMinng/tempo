@@ -5,6 +5,7 @@ export * from "./common";
 
 // App module
 export * from "./app/user";
+export * from "./app/profile";
 
 // 登录模块
 export * from "./login";

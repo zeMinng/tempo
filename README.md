@@ -107,7 +107,7 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar
 CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
 ```
 
-按文件名序号依次执行 `service/sql/` 下的脚本：`01_ry_20261117.sql` → `02_quartz.sql` → `03_tempo_app.sql` → `04_tempo_admin_menu.sql` → `05_tempo_tree_dict.sql` → `06_tempo_profile.sql`。
+按文件名序号依次执行 `service/sql/` 下的脚本：`01_ry_20261117.sql` → `02_quartz.sql` → `03_tempo_app.sql` → `04_tempo_admin_menu.sql` → `05_tempo_tree_dict.sql` → `06_tempo_profile.sql` → `07_tempo_profile_data.sql`。
 
 配置位置：
 

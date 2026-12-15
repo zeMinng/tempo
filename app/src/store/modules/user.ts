@@ -2,7 +2,9 @@ import { defineStore } from 'pinia'
 
 import { getProfile } from '@/api/auth'
 import type { AuthLoginResp, UserInfo } from '@/types/api'
+import { useBodyStore } from './body'
 import { useProfileDictionaryStore } from './profile-dict'
+import { useProfileStore } from './profile'
 
 interface UserState {
   token: string
@@ -31,6 +33,8 @@ export const useUserStore = defineStore('user', {
       this.token = ''
       this.userInfo = null
       useProfileDictionaryStore().reset()
+      useProfileStore().reset()
+      useBodyStore().reset()
     },
 
     /** 用本地 token 换取最新用户信息；失败返回 false */
@@ -49,6 +53,8 @@ export const useUserStore = defineStore('user', {
 
     /** 页面登录/注册成功后把接口结果交进来，统一把token 与用户信息保存 */
     setLoginResult(result: AuthLoginResp) {
+      useProfileStore().reset()
+      useBodyStore().reset()
       this.token = result.accessToken
       this.userInfo = {
         id: result.userId,

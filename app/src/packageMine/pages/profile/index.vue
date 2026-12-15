@@ -25,21 +25,24 @@
 </template>
 
 <script setup lang="ts">
+import { onShow } from '@dcloudio/uni-app'
 import { computed } from "vue";
 
 import ListCell, { type ListCellItem } from "@/components/ListCell.vue";
 import { useBodyStore } from "@/store/modules/body"
 import { useProfileDictionaryStore } from "@/store/modules/profile-dict"
-import { useTodayStore } from "@/store/modules/today";
-import type { TempoThing } from "@/types/item";
+import { useProfileStore } from '@/store/modules/profile'
 
 const MEASURE_EDIT_PAGE = "/packageMine/pages/profile/edit";
 
 const body = useBodyStore();
 const profileDictionary = useProfileDictionaryStore();
-const today = useTodayStore();
+const profile = useProfileStore();
 const CLOTH_LEAVES = computed(
-  () => profileDictionary.categories.find((node) => node.code === "clothing")?.children.map((child) => child.label) ?? [],
+  () => {
+    const root = profileDictionary.categories.find((node) => node.code === 'clothing')
+    return root ? [root.code, ...root.children.map((child) => child.code)] : []
+  },
 );
 
 /** 表里只答「记了多少」，空值写「未填」，不留白行 */
@@ -51,17 +54,17 @@ const bodyRows = computed(() =>
   })),
 );
 
-function leafOf(thing: TempoThing): string {
-  return thing.category?.split("›").pop()?.trim() ?? "";
-}
-
-const archives = computed(() => today.things.filter((thing) => thing.form === "archive"));
+const archives = computed(() => profile.archives);
 const clothes = computed(() =>
-  archives.value.filter((thing) => CLOTH_LEAVES.value.includes(leafOf(thing))),
+  archives.value.filter((thing) => thing.categoryCode && CLOTH_LEAVES.value.includes(thing.categoryCode)),
 );
 const others = computed(() =>
-  archives.value.filter((thing) => !CLOTH_LEAVES.value.includes(leafOf(thing))),
+  archives.value.filter((thing) => !thing.categoryCode || !CLOTH_LEAVES.value.includes(thing.categoryCode)),
 );
+
+onShow(() => {
+  void Promise.all([body.load(), profile.loadArchives()])
+})
 
 const entryItems = computed<ListCellItem[]>(() => [
   {

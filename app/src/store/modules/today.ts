@@ -255,7 +255,8 @@ export const useTodayStore = defineStore('today', () => {
    * 物件：首页第一、二层的数据源。更换型与周期性事项一对一（itemId 指回去），
    * 消耗型只在这里，不生成固定事项
    */
-  const things = ref<TempoThing[]>(SEED_THINGS.map((draft) => thingFrom(draft)))
+  // Personal archives now live in /app/profile and must never use the shared demo snapshot.
+  const things = ref<TempoThing[]>(SEED_THINGS.filter((draft) => draft.form !== 'archive').map((draft) => thingFrom(draft)))
 
   /** 今天已完成，写进日历记录用；按时间倒序 */
   const doneList = computed(() =>
@@ -325,8 +326,16 @@ export const useTodayStore = defineStore('today', () => {
   const snapshot = readSnapshot()
   if (snapshot) {
     items.value = snapshot.items
-    things.value = snapshot.things
+    // Drop pre-server archive demos/local samples instead of migrating them to a real account.
+    things.value = snapshot.things.filter((thing) => thing.form !== 'archive')
     records.value = Array.isArray(snapshot.records) ? snapshot.records : []
+    if (things.value.length !== snapshot.things.length) {
+      try {
+        uni.setStorageSync(SNAPSHOT_KEY, JSON.stringify({ ...snapshot, things: things.value }))
+      } catch {
+        /* Cleanup is best effort; archived samples are still excluded from in-memory state. */
+      }
+    }
   }
 
   watch(
