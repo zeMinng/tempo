@@ -29,7 +29,7 @@
             <artifactId>ruoyi-framework</artifactId>
         </dependency>
 
-        <!-- 档案字典统一复用若依 sys_dict_type/sys_dict_data -->
+        <!-- 档案平面字典与系统树形字典均由系统模块提供 -->
         <dependency>
             <groupId>com.ruoyi</groupId>
             <artifactId>ruoyi-system</artifactId>

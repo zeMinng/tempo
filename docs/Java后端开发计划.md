@@ -19,19 +19,19 @@
 - 档案物件使用 `TempoThing` 的 `form=archive`，有名称、类别、位置、备注和有序的自定义参数；档案页、衣橱页和详情页从 `useTodayStore` 的本地数据读取。
 - `app/src/config/seeds.ts` 含测试档案和其他事项/物件种子；`app/src/store/modules/today.ts` 将列表快照写入本地。
 - `service/ruoyi-app` 目前主要处理 C 端认证与账号；`/auth/profile` 是账号资料，不是个人档案。
-- 若依已有通用字典管理（`sys_dict_type`、`sys_dict_data`）及 admin 页面，但字典数据模型是平面的标签、键值、排序和状态。类别父子关系、参数模板及其字段顺序没有专用字段。
+- 若依已有通用字典管理（`sys_dict_type`、`sys_dict_data`）及 admin 页面，适合位置、参数模板和模板字段等平面选项。类别有父子关系，使用单独的树形字典表与「系统管理 → 树形字典」页面。
 - 若依官方[前端手册的字典章节](https://doc.ruoyi.vip/ruoyi-vue/document/qdsc.html)说明了按字典类型加载选项并在表单中使用；文档提到树选择作为一种使用场景，但本仓库的字典数据表仍没有类别父子关系字段。
 - JWT 过滤器把 `/app/**` 限定为 C 端 token。后台管理接口应放在 `/system/**` 并使用若依权限，不能让 admin token 调用 `/app/**`。
 
 ## 阶段一：建立档案字典的数据模型与管理能力
 
-当前代码以若依通用字典为唯一管理入口，数据库种子和 app 分组读取接口已实现。由于本轮没有连接数据库或运行构建，实际联调状态待确认。
+当前实现使用若依通用字典管理平面选项，并新增独立树形字典管理类别。数据库种子与 app 分组读取接口按对应数据源提供。
 
 ### 1.1 字典内容
 
 第一版把当前 `dict.ts` 中的配置纳入管理：
 
-1. **类别**：保留一级/二级结构及排序。
+1. **类别**：保留父子结构及排序，由树形字典管理。
 2. **位置**：平面选项及排序。
 3. **参数模板**：模板名称、排序，以及有序字段列表。
 
@@ -39,23 +39,24 @@
 
 ### 1.2 数据设计原则
 
-- 类别、位置、模板和模板字段全部使用若依 `sys_dict_type` / `sys_dict_data`，admin 只使用「系统管理 → 字典管理」维护。
+- 位置、模板和模板字段使用若依 `sys_dict_type` / `sys_dict_data`，admin 使用「系统管理 → 字典管理」维护。
+- 类别使用 `sys_tree_dict_type` / `sys_tree_dict_data`，admin 使用「系统管理 → 树形字典」维护；树形节点与普通字典数据互相独立。
 - 每个字典项用稳定的 `dict_value`；名称和排序可编辑，编码不因改名变化。已有档案字典项应停用，不物理删除。
-- 一级类别放在 `tempo_profile_category_root`；某一级编码为 `life` 时，其二级类别放在 `tempo_profile_category_life`。模板列表放在 `tempo_profile_template`；模板编码为 `pants` 时，字段放在 `tempo_profile_attr_pants`。位置放在 `tempo_profile_place`。
-- 新增一级类别时，在系统字典中新增根项及同编码的二级类型；新增模板时新增模板项及其字段类型。类别接口按类型约定生成两级树，模板接口读取对应字段类型；排序由若依字典排序字段控制。
+- 档案类别使用一个树形类型 `tempo_profile_category`，节点的 `parent_id` 表示父子关系。模板列表放在 `tempo_profile_template`；模板编码为 `pants` 时，字段放在 `tempo_profile_attr_pants`。位置放在 `tempo_profile_place`。
+- 新增类别时直接在树形字典页面新增根节点或子节点；新增模板时在普通字典中新增模板项及对应字段类型。类别接口读取树形节点，模板接口读取对应普通字典类型；排序分别由两种字典数据的排序字段控制。
 - 字典项采用停用/软删除语义。被个人档案引用的类别/模板不得物理删除；停用后不再用于新建，但旧档案仍能显示。
-- 初始数据从原 `dict.ts` 整理到 `service/sql/tempo_profile.sql`，仅写入若依通用字典表；不创建档案专用表或 admin 菜单。
+- 平面字典种子写入 `service/sql/06_tempo_profile.sql`，类别树种子写入 `service/sql/05_tempo_tree_dict.sql`。现有档案数据为测试数据，切换时不做兼容迁移。
 
 ### 1.3 Java 与 admin 管理接口
 
-- admin 直接使用若依「系统管理 → 字典管理」管理全部档案字典类型及数据，沿用现有 `system:dict:*` 权限、校验、操作日志和缓存机制。
+- admin 使用若依「系统管理 → 字典管理」维护平面档案字典，使用新增的「系统管理 → 树形字典」维护档案类别，并分别使用各自权限和操作日志。
 - 后端只提供 C 端分组读取接口，不提供档案字典专用管理接口。
 
 ### 1.4 C 端字典读取接口
 
-- 分别提供只读接口：`GET /app/dict/profile/categories`、`GET /app/dict/profile/places`、`GET /app/dict/profile/templates`，按排序返回对应字典。
+- 分别提供只读接口：`GET /app/dict/profile/categories`（树形字典）、`GET /app/dict/profile/places`、`GET /app/dict/profile/templates`（若依普通字典），按排序返回对应字典。
 - app 按页面需要分别请求并独立缓存，不请求未使用的字典组。
-- 这些接口使用 C 端 token；后台管理使用若依 `/system/dict/**` 通用字典接口和 admin token。
+- 这些接口使用 C 端 token；后台普通字典和树形字典分别使用 `/system/dict/**` 与 `/system/treeDict/**` 管理接口，并使用 admin token。
 - app 用接口数据替换 `CATEGORY_TREE`、`PLACES`、`ATTR_TEMPLATES` 的运行时来源，保留类型定义和空数据/网络错误处理。
 
 ## 阶段二：接入个人档案数据接口
@@ -88,7 +89,7 @@
 ## 建议的交付顺序
 
 1. 整理并校对当前类别、位置、参数模板种子，确定稳定编码和停用规则。
-2. 新增档案字典 SQL 种子，全部进入若依通用字典表。
+2. 新增树形字典表和系统管理页面；类别种子进入树形字典，平面字典种子进入若依通用字典表。
 3. 新增类别、位置、参数模板三个 C 端只读接口，接通 app 分别请求和独立缓存。
 4. 新增身材尺码与档案物件的用户级数据表、Java API。
 5. 接通 app 档案页面，移除本地测试数据来源。

@@ -47,7 +47,7 @@ export const useUserStore = defineStore('user', {
       }
     },
 
-    /** 页面登录/注册成功后把接口结果交进来，统一落 token 与用户信息 */
+    /** 页面登录/注册成功后把接口结果交进来，统一把token 与用户信息保存 */
     setLoginResult(result: AuthLoginResp) {
       this.token = result.accessToken
       this.userInfo = {
@@ -55,13 +55,11 @@ export const useUserStore = defineStore('user', {
         nickname: result.nickname,
         avatar: result.avatar,
       }
-      // 微信 / 账号 / 注册都走这里：字典一次全部拉齐，跳转不等人
+      // 拉取所有的字典
       void useProfileDictionaryStore()
         .init()
         .catch(() => undefined)
     },
   },
-
-  /** 登录态整体持久化：token + 用户信息都从 state 恢复 */
   persist: true,
 })

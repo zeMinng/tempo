@@ -1,13 +1,18 @@
 package com.ruoyi.app.service.dict.impl;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.ruoyi.app.dto.dict.ProfileCategoryVo;
 import com.ruoyi.app.dto.dict.ProfileDictionaryOptionVo;
 import com.ruoyi.app.dto.dict.ProfileTemplateVo;
 import com.ruoyi.app.service.dict.IProfileDictionaryService;
+import com.ruoyi.system.domain.TreeDictData;
+import com.ruoyi.system.domain.TreeDictType;
+import com.ruoyi.system.service.ITreeDictService;
 import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.core.domain.entity.SysDictType;
 import com.ruoyi.system.service.ISysDictTypeService;
@@ -17,8 +22,7 @@ import com.ruoyi.system.service.ISysDictTypeService;
 public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
 {
     private static final String PREFIX = "tempo_profile_";
-    private static final String CATEGORY_ROOT_TYPE = PREFIX + "category_root";
-    private static final String CATEGORY_CHILD_PREFIX = PREFIX + "category_";
+    private static final String CATEGORY_TYPE = PREFIX + "category";
     private static final String PLACE_TYPE = PREFIX + "place";
     private static final String TEMPLATE_TYPE = PREFIX + "template";
     private static final String TEMPLATE_FIELD_PREFIX = PREFIX + "attr_";
@@ -26,26 +30,39 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
     @Autowired
     private ISysDictTypeService dictTypeService;
 
+    @Autowired
+    private ITreeDictService treeDictService;
+
     @Override
     public List<ProfileCategoryVo> getCategories()
     {
-        List<ProfileCategoryVo> result = new ArrayList<>();
-        if (!isTypeActive(CATEGORY_ROOT_TYPE)) return result;
-
-        for (SysDictData root : safe(dictTypeService.selectDictDataByType(CATEGORY_ROOT_TYPE)))
+        TreeDictType query = new TreeDictType();
+        query.setDictType(CATEGORY_TYPE);
+        List<TreeDictType> types = treeDictService.selectTypes(query);
+        TreeDictType type = types == null || types.isEmpty() ? null : types.get(0);
+        if (type == null || !"0".equals(type.getStatus())) return new ArrayList<>();
+        List<TreeDictData> rows = treeDictService.selectNodes(CATEGORY_TYPE);
+        Map<Long, ProfileCategoryVo> nodes = new HashMap<>();
+        for (TreeDictData row : rows)
         {
-            ProfileCategoryVo node = category(root, null);
-            String childType = CATEGORY_CHILD_PREFIX + root.getDictValue();
-            if (!CATEGORY_ROOT_TYPE.equals(childType) && isTypeActive(childType))
-            {
-                for (SysDictData child : safe(dictTypeService.selectDictDataByType(childType)))
-                {
-                    node.getChildren().add(category(child, root.getDictCode()));
-                }
-            }
-            result.add(node);
+            if (!"0".equals(row.getStatus())) continue;
+            ProfileCategoryVo node = category(row, row.getParentId());
+            nodes.put(row.getTreeDictCode(), node);
         }
-        return result;
+        List<ProfileCategoryVo> roots = new ArrayList<>();
+        for (TreeDictData row : rows)
+        {
+            ProfileCategoryVo node = nodes.get(row.getTreeDictCode());
+            if (node == null) continue;
+            if (row.getParentId() == null || row.getParentId() == 0L)
+            {
+                roots.add(node);
+                continue;
+            }
+            ProfileCategoryVo parent = nodes.get(row.getParentId());
+            if (parent != null) parent.getChildren().add(node);
+        }
+        return roots;
     }
 
     @Override
@@ -82,15 +99,15 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
         return type != null && "0".equals(type.getStatus());
     }
 
-    private ProfileCategoryVo category(SysDictData data, Long parentId)
+    private ProfileCategoryVo category(TreeDictData data, Long parentId)
     {
         ProfileCategoryVo result = new ProfileCategoryVo();
-        result.setId(data.getDictCode());
+        result.setId(data.getTreeDictCode());
         result.setCode(data.getDictValue());
         result.setLabel(data.getDictLabel());
         result.setSort(data.getDictSort());
         result.setStatus(data.getStatus());
-        result.setParentId(parentId);
+        result.setParentId(parentId == null || parentId == 0L ? null : parentId);
         return result;
     }
 

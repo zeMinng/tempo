@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.TreeDictMapper">
+  <resultMap id="TypeMap" type="TreeDictType">
+    <id property="treeDictId" column="tree_dict_id"/><result property="dictName" column="dict_name"/>
+    <result property="dictType" column="dict_type"/><result property="status" column="status"/>
+    <result property="createBy" column="create_by"/><result property="createTime" column="create_time"/>
+    <result property="updateBy" column="update_by"/><result property="updateTime" column="update_time"/><result property="remark" column="remark"/>
+  </resultMap>
+  <resultMap id="NodeMap" type="TreeDictData">
+    <id property="treeDictCode" column="tree_dict_code"/><result property="parentId" column="parent_id"/>
+    <result property="dictSort" column="dict_sort"/><result property="dictLabel" column="dict_label"/>
+    <result property="dictValue" column="dict_value"/><result property="dictType" column="dict_type"/>
+    <result property="status" column="status"/><result property="createBy" column="create_by"/>
+    <result property="createTime" column="create_time"/><result property="updateBy" column="update_by"/>
+    <result property="updateTime" column="update_time"/><result property="remark" column="remark"/>
+  </resultMap>
+  <select id="selectTypes" resultMap="TypeMap">
+    select * from sys_tree_dict_type
+    <where><if test="dictName != null and dictName != ''">and dict_name like concat('%', #{dictName}, '%')</if><if test="dictType != null and dictType != ''">and dict_type like concat('%', #{dictType}, '%')</if><if test="status != null and status != ''">and status = #{status}</if></where>
+    order by tree_dict_id
+  </select>
+  <select id="selectTypeById" resultMap="TypeMap">select * from sys_tree_dict_type where tree_dict_id = #{id}</select>
+  <select id="selectTypeByCode" resultMap="TypeMap">select * from sys_tree_dict_type where dict_type = #{dictType}</select>
+  <insert id="insertType" parameterType="TreeDictType" useGeneratedKeys="true" keyProperty="treeDictId">
+    insert into sys_tree_dict_type(dict_name, dict_type, status, create_by, create_time, remark) values(#{dictName}, #{dictType}, #{status}, #{createBy}, sysdate(), #{remark})
+  </insert>
+  <update id="updateType" parameterType="TreeDictType">
+    update sys_tree_dict_type set dict_name=#{dictName}, status=#{status}, remark=#{remark}, update_by=#{updateBy}, update_time=sysdate() where tree_dict_id=#{treeDictId}
+  </update>
+  <delete id="deleteTypes">delete from sys_tree_dict_type where tree_dict_id in <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach></delete>
+  <select id="countNodesByType" resultType="int">select count(1) from sys_tree_dict_data where dict_type=#{dictType}</select>
+  <select id="selectNodes" resultMap="NodeMap">select * from sys_tree_dict_data where dict_type=#{dictType} order by parent_id, dict_sort, tree_dict_code</select>
+  <select id="selectNodeById" resultMap="NodeMap">select * from sys_tree_dict_data where tree_dict_code=#{id}</select>
+  <select id="selectNodeByValue" resultMap="NodeMap">select * from sys_tree_dict_data where dict_type=#{dictType} and dict_value=#{dictValue} limit 1</select>
+  <select id="countChildren" resultType="int">select count(1) from sys_tree_dict_data where parent_id=#{id}</select>
+  <insert id="insertNode" parameterType="TreeDictData" useGeneratedKeys="true" keyProperty="treeDictCode">
+    insert into sys_tree_dict_data(parent_id, dict_sort, dict_label, dict_value, dict_type, status, create_by, create_time, remark) values(#{parentId}, #{dictSort}, #{dictLabel}, #{dictValue}, #{dictType}, #{status}, #{createBy}, sysdate(), #{remark})
+  </insert>
+  <update id="updateNode" parameterType="TreeDictData">
+    update sys_tree_dict_data set parent_id=#{parentId}, dict_sort=#{dictSort}, dict_label=#{dictLabel}, dict_value=#{dictValue}, status=#{status}, remark=#{remark}, update_by=#{updateBy}, update_time=sysdate() where tree_dict_code=#{treeDictCode}
+  </update>
+  <delete id="deleteNodes">delete from sys_tree_dict_data where tree_dict_code in <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach></delete>
+</mapper>

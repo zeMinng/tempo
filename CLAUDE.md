@@ -43,7 +43,7 @@ tempo/
 │   ├── ruoyi-quartz/     # 定时任务
 │   ├── ruoyi-generator/  # 代码生成
 │   ├── ruoyi-common/     # 通用工具、注解、常量、异常
-│   └── sql/              # 若依/Quartz 基线、tempo_app.sql、tempo_admin_menu.sql、tempo_profile.sql（个人档案字典）
+│   └── sql/              # 初始化脚本，01~06 按文件名序号执行（若依/Quartz 基线、C 端账号、后台菜单、树形字典、档案字典）
 ├── docs/                 # 界面风格.md、微信登录方案.md、统一账号登录配置.md
 ├── 时序需求文档.md
 └── 功能清单.md
@@ -89,7 +89,7 @@ tempo/
   - C 端账号独立建表（`tempo_user` / `tempo_user_wechat` / `tempo_user_identity`），与 `sys_user` 完全隔离；C 端 token 写 Redis `app_tokens:` 前缀，`JwtAuthenticationTokenFilter` 按 `/auth/*`、`/app/*` 命名空间与 admin token 互斥，跨端访问返回 403。
   - 验证码：6 位 / 5 分钟 / 60 秒冷却 / 错 5 次作废 / 接口级 IP 限流，Redis 键为目标的 SHA-256 摘要；邮件走 Spring Mail，短信走通用 HTTP 网关（`tempo.auth.sms.*`），未配置时明确报「尚未配置」。
   - **事项、空间、分类、标签、完成历史、周期计算、状态、提醒、统计、导入导出全部未实现**，无对应表与接口。
-- **admin/**：若依标准骨架 + 「App 管理 → C端用户」（列表、启停、删除，权限 `app:user:list|edit|remove`），无其他 Tempo 模块。
+- **admin/**：若依标准骨架，包含「App 管理 → C端用户」及「系统管理 → 树形字典」；普通字典沿用若依系统管理页面。
 
 `功能清单.md` 的 A 组（账号 23 项）已按代码回写状态；剩余缺口集中在微信手机号一键授权、验证码登录、账号合并 / 换绑 / 解绑 / 注销、多端登出、密码错误锁定。全量 161 项 + 11 项待确认，建议按 阶段1(G/M)→阶段2(C/F/H 数据模型)→阶段4(R/S/P)→阶段5-6(M/B)→阶段8(N 提醒)→阶段9(K/L/E) 推进（阶段 7 账号已完成主体）。
 
@@ -134,7 +134,7 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar   # 或在 IDE 运行 com.ruoyi.Ruo
 CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
 ```
 
-依次执行 `service/sql/ry_20261117.sql`、`quartz.sql`、`tempo_app.sql`（C 端账号表）、`tempo_admin_menu.sql`（「App 管理」菜单）、`tempo_profile.sql`（档案类别、位置、参数模板的若依通用字典种子）。
+依次执行 `service/sql/01_ry_20261117.sql`、`02_quartz.sql`、`03_tempo_app.sql`（C 端账号表）、`04_tempo_admin_menu.sql`（「App 管理」菜单）、`05_tempo_tree_dict.sql`（树形字典表、菜单和档案类别种子）、`06_tempo_profile.sql`（档案位置、参数模板与字段的若依普通字典种子）。
 
 ## 关键约定
 
@@ -186,6 +186,6 @@ CREATE DATABASE ry DEFAULT CHARACTER SET utf8mb4;
 
 ## 待办（后端/后台开工后回填）
 
-- **类别字典静态化中**：新增页的类别、位置、档案参数模板写在 `app/src/config/dict.ts`。后端建字典表、admin 做维护界面后，改成接口下发并删掉这份静态文件——走到后端与 admin 时记得提醒。
+- 档案类别、位置和参数模板已由后端字典接口下发；类别使用树形字典，位置与模板使用若依普通字典。
 - 新增只落本地缓存（`tempo:snapshot:v1`）；接口通了换成 `POST /app/items`、`POST /app/things`，并删掉 watch 里的落盘。
 - 更换型物件暂不自动生成一对一周期事项，只由物件自身驱动首页分区；等提醒通道落地再决定是否补。

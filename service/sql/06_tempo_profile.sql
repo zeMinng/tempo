@@ -1,21 +1,11 @@
--- Tempo 档案字典种子数据
--- 档案所有字典均由若依 sys_dict_type / sys_dict_data 管理，不创建档案专用字典表或菜单。
--- 执行顺序：ry_20261117.sql、quartz.sql 后执行；已安装旧版档案字典的库可重复执行以补入本版类型与数据。
+-- Tempo 档案字典种子数据（全新库基线，不含历史清理）
+-- 档案位置、参数模板及模板字段继续使用若依通用字典。
+-- 档案类别由 05_tempo_tree_dict.sql 提供树形字典。
+-- 执行顺序：01_ry_20261117.sql、02_quartz.sql、03_tempo_app.sql、04_tempo_admin_menu.sql、05_tempo_tree_dict.sql 后执行。
 
--- 清除旧版自建「App 管理 → 档案字典」菜单；分类和模板现由系统字典管理。
-DELETE FROM sys_menu WHERE menu_id BETWEEN 6005 AND 6010;
+-- 全新库基线：只插入，不做任何历史数据清理；重复执行靠唯一键幂等（sys_dict_type.dict_type、sys_dict_data.uk_dict_type_value）。
 
 INSERT IGNORE INTO sys_dict_type (dict_name, dict_type, status, create_by, create_time, remark) VALUES
-  ('档案类别（一级）', 'tempo_profile_category_root', '0', 'admin', sysdate(), '一级类别；编码决定对应的二级字典类型'),
-  ('档案类别 - 生活', 'tempo_profile_category_life', '0', 'admin', sysdate(), '生活类别的二级项'),
-  ('档案类别 - 健康', 'tempo_profile_category_health', '0', 'admin', sysdate(), '健康类别的二级项'),
-  ('档案类别 - 交通', 'tempo_profile_category_transport', '0', 'admin', sysdate(), '交通类别的二级项'),
-  ('档案类别 - 饮食', 'tempo_profile_category_food', '0', 'admin', sysdate(), '饮食类别的二级项'),
-  ('档案类别 - 植物', 'tempo_profile_category_plants', '0', 'admin', sysdate(), '植物类别的二级项'),
-  ('档案类别 - 学习', 'tempo_profile_category_learning', '0', 'admin', sysdate(), '学习类别的二级项'),
-  ('档案类别 - 证件', 'tempo_profile_category_documents', '0', 'admin', sysdate(), '证件类别的二级项'),
-  ('档案类别 - 数码', 'tempo_profile_category_digital', '0', 'admin', sysdate(), '数码类别的二级项'),
-  ('档案类别 - 衣物', 'tempo_profile_category_clothing', '0', 'admin', sysdate(), '衣物类别的二级项'),
   ('档案位置', 'tempo_profile_place', '0', 'admin', sysdate(), 'C端个人档案可选位置'),
   ('档案参数模板', 'tempo_profile_template', '0', 'admin', sysdate(), 'C端个人档案参数模板选项'),
   ('参数字段 - 裤子', 'tempo_profile_attr_pants', '0', 'admin', sysdate(), '裤子模板字段'),
@@ -23,48 +13,6 @@ INSERT IGNORE INTO sys_dict_type (dict_name, dict_type, status, create_by, creat
   ('参数字段 - 鞋', 'tempo_profile_attr_shoes', '0', 'admin', sysdate(), '鞋模板字段'),
   ('参数字段 - 配件', 'tempo_profile_attr_accessories', '0', 'admin', sysdate(), '配件模板字段'),
   ('参数字段 - 家电', 'tempo_profile_attr_home_appliance', '0', 'admin', sysdate(), '家电模板字段');
-
--- Root categories
-INSERT IGNORE INTO sys_dict_data (dict_sort, dict_label, dict_value, dict_type, is_default, status, create_by, create_time, remark) VALUES
-  (1, '生活', 'life', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), ''),
-  (2, '健康', 'health', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), ''),
-  (3, '交通', 'transport', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), ''),
-  (4, '饮食', 'food', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), ''),
-  (5, '植物', 'plants', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), ''),
-  (6, '学习', 'learning', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), ''),
-  (7, '证件', 'documents', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), ''),
-  (8, '数码', 'digital', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), ''),
-  (9, '衣物', 'clothing', 'tempo_profile_category_root', 'N', '0', 'admin', sysdate(), '');
-
--- Child categories are stored in a dictionary type named by their root code.
-INSERT IGNORE INTO sys_dict_data (dict_sort, dict_label, dict_value, dict_type, is_default, status, create_by, create_time, remark) VALUES
-  (1, '家居', 'home', 'tempo_profile_category_life', 'N', '0', 'admin', sysdate(), ''),
-  (2, '洗护', 'washing', 'tempo_profile_category_life', 'N', '0', 'admin', sysdate(), ''),
-  (3, '个护', 'personal_care', 'tempo_profile_category_life', 'N', '0', 'admin', sysdate(), ''),
-  (4, '清洁', 'cleaning', 'tempo_profile_category_life', 'N', '0', 'admin', sysdate(), ''),
-  (5, '缴费', 'bills', 'tempo_profile_category_life', 'N', '0', 'admin', sysdate(), ''),
-  (1, '饮食', 'health_food', 'tempo_profile_category_health', 'N', '0', 'admin', sysdate(), ''),
-  (2, '用药', 'medicine', 'tempo_profile_category_health', 'N', '0', 'admin', sysdate(), ''),
-  (3, '运动', 'exercise', 'tempo_profile_category_health', 'N', '0', 'admin', sysdate(), ''),
-  (4, '体检', 'checkup', 'tempo_profile_category_health', 'N', '0', 'admin', sysdate(), ''),
-  (1, '车辆', 'vehicles', 'tempo_profile_category_transport', 'N', '0', 'admin', sysdate(), ''),
-  (2, '电动车', 'electric_bikes', 'tempo_profile_category_transport', 'N', '0', 'admin', sysdate(), ''),
-  (1, '咖啡', 'coffee', 'tempo_profile_category_food', 'N', '0', 'admin', sysdate(), ''),
-  (2, '食材', 'ingredients', 'tempo_profile_category_food', 'N', '0', 'admin', sysdate(), ''),
-  (1, '阳台', 'plant_balcony', 'tempo_profile_category_plants', 'N', '0', 'admin', sysdate(), ''),
-  (2, '室内', 'plant_indoor', 'tempo_profile_category_plants', 'N', '0', 'admin', sysdate(), ''),
-  (1, '阅读', 'reading', 'tempo_profile_category_learning', 'N', '0', 'admin', sysdate(), ''),
-  (2, '课程', 'courses', 'tempo_profile_category_learning', 'N', '0', 'admin', sysdate(), ''),
-  (1, '驾照', 'driving_license', 'tempo_profile_category_documents', 'N', '0', 'admin', sysdate(), ''),
-  (2, '证件', 'documents_other', 'tempo_profile_category_documents', 'N', '0', 'admin', sysdate(), ''),
-  (3, '会员', 'membership', 'tempo_profile_category_documents', 'N', '0', 'admin', sysdate(), ''),
-  (1, '设备', 'devices', 'tempo_profile_category_digital', 'N', '0', 'admin', sysdate(), ''),
-  (2, '配件', 'accessories', 'tempo_profile_category_digital', 'N', '0', 'admin', sysdate(), ''),
-  (1, '上衣', 'tops', 'tempo_profile_category_clothing', 'N', '0', 'admin', sysdate(), ''),
-  (2, '裤子', 'pants', 'tempo_profile_category_clothing', 'N', '0', 'admin', sysdate(), ''),
-  (3, '鞋', 'shoes', 'tempo_profile_category_clothing', 'N', '0', 'admin', sysdate(), ''),
-  (4, '外套', 'outerwear', 'tempo_profile_category_clothing', 'N', '0', 'admin', sysdate(), ''),
-  (5, '配饰', 'clothing_accessories', 'tempo_profile_category_clothing', 'N', '0', 'admin', sysdate(), '');
 
 -- Places
 INSERT IGNORE INTO sys_dict_data (dict_sort, dict_label, dict_value, dict_type, is_default, status, create_by, create_time, remark) VALUES
