@@ -1,5 +1,5 @@
-import { http } from '@/utils/request'
 import type { ItemField } from '@/types/item'
+import { http } from '@/utils/request'
 
 export interface ProfileMeasuresPayload {
   shoulder: number | null
@@ -31,18 +31,40 @@ export interface ProfileArchivePayload {
   attrs: ItemField[]
 }
 
+export type ProfileArchiveScope = 'closet' | 'other'
+
+export interface ProfileArchiveQuery {
+  scope: ProfileArchiveScope
+  keyword?: string
+  categoryCode?: string
+  pageNum: number
+  pageSize: number
+}
+
+export interface ProfileArchiveCategoryCount {
+  categoryCode: string
+  label: string
+  count: number
+}
+
+export interface ProfileArchivePage {
+  rows: ProfileArchive[]
+  total: number
+  pageNum: number
+  pageSize: number
+  categoryCounts: ProfileArchiveCategoryCount[]
+}
+
 export function getProfileMeasures() {
   return http.get<ProfileMeasuresPayload>('/app/profile/measures')
 }
 
 export function updateProfileMeasures(payload: ProfileMeasuresPayload) {
-  return http.put<void>('/app/profile/measures', payload)
+  return http.put<void>('/app/profile/measures/update', payload)
 }
 
-export function getProfileArchives(keyword?: string) {
-  return http.get<ProfileArchive[]>('/app/profile/archives', {
-    data: keyword ? { keyword } : undefined,
-  })
+export function getProfileArchives(data: ProfileArchiveQuery) {
+  return http.get<ProfileArchivePage>('/app/profile/archives', { data })
 }
 
 export function getProfileArchive(id: string | number) {
@@ -50,13 +72,13 @@ export function getProfileArchive(id: string | number) {
 }
 
 export function createProfileArchive(payload: ProfileArchivePayload) {
-  return http.post<ProfileArchive>('/app/profile/archives', payload)
+  return http.post<ProfileArchive>('/app/profile/archives/add', payload)
 }
 
 export function updateProfileArchive(id: string | number, payload: ProfileArchivePayload) {
-  return http.put<ProfileArchive>(`/app/profile/archives/${id}`, payload)
+  return http.put<ProfileArchive>(`/app/profile/archives/update/${id}`, payload)
 }
 
 export function deleteProfileArchive(id: string | number) {
-  return http.delete<void>(`/app/profile/archives/${id}`)
+  return http.delete<void>(`/app/profile/archives/delete/${id}`)
 }

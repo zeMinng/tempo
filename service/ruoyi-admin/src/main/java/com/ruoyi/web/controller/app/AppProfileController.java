@@ -1,15 +1,17 @@
 package com.ruoyi.web.controller.app;
 
-import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import com.ruoyi.app.dto.profile.ProfileArchiveVo;
+import com.ruoyi.app.dto.profile.ProfileArchivePageVo;
+import com.ruoyi.app.dto.profile.ProfileArchiveQuery;
 import com.ruoyi.app.service.profile.IProfileDataService;
+import com.ruoyi.common.constant.HttpStatus;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.page.TableDataInfo;
@@ -31,11 +33,15 @@ public class AppProfileController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('app:profile:query')")
     @GetMapping("/archives")
-    public TableDataInfo archives(@RequestParam Long userId, @RequestParam(required = false) String keyword)
+    public TableDataInfo archives(@RequestParam Long userId, @ModelAttribute ProfileArchiveQuery query)
     {
-        startPage();
-        List<ProfileArchiveVo> list = profileDataService.listArchives(userId, keyword);
-        return getDataTable(list);
+        ProfileArchivePageVo page = profileDataService.searchArchives(userId, query);
+        TableDataInfo table = new TableDataInfo();
+        table.setCode(HttpStatus.SUCCESS);
+        table.setMsg("查询成功");
+        table.setTotal(page.getTotal());
+        table.setRows(page.getRows());
+        return table;
     }
 
     @PreAuthorize("@ss.hasPermi('app:profile:query')")

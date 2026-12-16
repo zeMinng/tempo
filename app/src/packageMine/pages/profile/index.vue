@@ -30,6 +30,7 @@ import { computed } from 'vue'
 
 import ListCell, { type ListCellItem } from "@/components/ListCell.vue"
 import { getProfileMeasures } from '@/api/profile'
+import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
 const measurements = useMeasurementsStore()
 
@@ -43,16 +44,6 @@ async function loadMeasures() {
 }
 
 /** 身材尺码 */
-const BODY_FIELDS = [
-  { key: 'shoulder', label: '肩宽', unit: 'cm' },
-  { key: 'chest', label: '胸围', unit: 'cm' },
-  { key: 'waist', label: '腰围', unit: 'cm' },
-  { key: 'hip', label: '臀围', unit: 'cm' },
-  { key: 'thigh', label: '大腿围', unit: 'cm' },
-  { key: 'foot', label: '脚长', unit: 'mm' },
-  { key: 'height', label: '身高', unit: 'cm' },
-  { key: 'weight', label: '体重', unit: 'kg' },
-] as const
 // 计算身材尺码表格数据
 const bodyRows = computed(() =>
   BODY_FIELDS.map((field) => {

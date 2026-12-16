@@ -2,11 +2,13 @@
   <view class="page">
     <view class="head">
       <wd-search
-        v-model="keyword"
+        v-model="params.keyword"
         custom-class="head-search"
         hide-cancel
         placeholder-left
         placeholder="搜名称或参数，如 净化器 / M4"
+        @clear="resetQuery"
+        @search="resetQuery"
       />
 
       <wd-tabs
@@ -28,6 +30,10 @@
       <wd-empty :tip="emptyText" />
     </view>
 
+    <view v-if="archives.length" class="foot">
+      <text>{{ loading ? '加载中…' : hasMore ? '上拉加载更多' : '没有更多了' }}</text>
+    </view>
+
     <view class="bar">
       <wd-button block size="large" type="primary" @click="addArchive">新增档案</wd-button>
     </view>
@@ -35,61 +41,81 @@
 </template>
 
 <script setup lang="ts">
-import { onShow } from '@dcloudio/uni-app'
-import { computed, ref } from 'vue'
+import { onLoad, onReachBottom } from '@dcloudio/uni-app'
+import { computed, ref, unref, watch } from 'vue'
 
-import type { ProfileArchive } from '@/api/profile'
+import {
+  getProfileArchives,
+  type ProfileArchive,
+  type ProfileArchiveCategoryCount,
+  type ProfileArchiveQuery,
+} from '@/api/profile'
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
-import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
-import { useProfileStore } from '@/store/modules/profile'
-import { categoryRoot } from '@/utils/home-entry'
 
-/** 衣物归衣橱页，这一页收其余档案 */
-const profileDictionary = useProfileDictionaryStore()
-const CLOTH_LEAVES = computed(
-  () => {
-    const root = profileDictionary.categories.find((node) => node.code === 'clothing')
-    return root ? [root.code, ...root.children.map((child) => child.code)] : []
-  },
-)
+const PAGE_SIZE = 20
+const ALL_CAT = 'all'
+
+onLoad(() => {
+  initView()
+})
+
+/** 触底也是 initView：页码往后挪一页，再拉同一套条件 */
+onReachBottom(() => {
+  if (loading.value || !hasMore.value) return
+  params.value.pageNum += 1
+  initView()
+})
+
+/** 列表状态由本页自己持有，不走 store */
+const loading = ref(false)
+/** 本页返回条数少于 pageSize，就是最后一页了 */
+const hasMore = ref(false)
+
+/** Tabs 来自服务端给的一级分类分布：全部 + 有数据的分类 */
+const categoryCounts = ref<ProfileArchiveCategoryCount[]>([])
+const activeCat = ref(ALL_CAT)
+const CATS = computed(() => [
+  { key: ALL_CAT, label: '全部' },
+  ...categoryCounts.value.map((cat) => ({ key: cat.categoryCode, label: cat.label })),
+])
+
+/** 查询条件：全页一份，翻页只动 pageNum */
+const params = ref<ProfileArchiveQuery>({
+  scope: 'other',
+  keyword: '',
+  categoryCode: '',
+  pageNum: 1,
+  pageSize: PAGE_SIZE,
+})
+const archives = ref<ProfileArchive[]>([])
+/** 通用入口：按 params 拉一页，页码是 1 就整页换，往后就是续页追加 */
+async function initView() {
+  if (loading.value) return
+
+  loading.value = true
+  const res = await getProfileArchives(unref(params))
+  archives.value = params.value.pageNum > 1 ? [...archives.value, ...res.rows] : res.rows
+  categoryCounts.value = res.categoryCounts ?? []
+  hasMore.value = res.rows.length >= params.value.pageSize
+  loading.value = false
+}
+
+/** 换条件（搜索、切 tab）：分类跟 tab 走，分页回默认 */
+async function resetQuery() {
+  params.value.categoryCode = activeCat.value === ALL_CAT ? '' : activeCat.value
+  params.value.pageNum = 1
+  await initView()
+}
+
+/** 切 tab 就是把条件恢复默认再拉 */
+watch(activeCat, resetQuery)
 
 /** 行尾只放一个最有辨识度的参数，按优先级取，都没有就退回第一个参数 */
 const KEY_FIELDS = ['型号', '有效期', '额定', '规格', '尺寸']
 
-const profile = useProfileStore()
-const activeCat = ref('all')
-const keyword = ref('')
-
 function leafOf(thing: Pick<ProfileArchive, 'category'>): string {
   return thing.category?.split('›').pop()?.trim() ?? ''
 }
-
-const archives = computed(() =>
-  profile.archives.filter((thing) => !thing.categoryCode || !CLOTH_LEAVES.value.includes(thing.categoryCode)),
-)
-
-onShow(() => {
-  void profile.loadArchives()
-})
-
-/** 分段取档案里实际出现的一级类别，顺序跟字典一致，未分类沉底 */
-const groups = computed(() => {
-  const labels = [...new Set(archives.value.map((thing) => categoryRoot(thing.category)))]
-  // eslint-disable-next-line unicorn/no-array-sort -- 已复制一份，不动 Map
-  return labels.sort((left, right) => {
-    const categories = profileDictionary.categories
-    const leftIndex = categories.findIndex((node) => node.label === left)
-    const rightIndex = categories.findIndex((node) => node.label === right)
-    const leftOrder = leftIndex === -1 ? categories.length : leftIndex
-    const rightOrder = rightIndex === -1 ? categories.length : rightIndex
-    return leftOrder - rightOrder
-  })
-})
-
-const CATS = computed(() => [
-  { key: 'all', label: '全部' },
-  ...groups.value.map((label) => ({ key: label, label })),
-])
 
 /** 副标题：子类兜位置，两样都没有就写「未填位置」，不留空行 */
 function subOf(thing: ProfileArchive): string {
@@ -109,41 +135,26 @@ function keyOf(thing: ProfileArchive): string {
   return picked ? picked.value.trim() : ''
 }
 
-/** 搜索同时命中名称和参数，找东西时常按型号、日期捞 */
-function matches(thing: ProfileArchive, key: string): boolean {
-  if (!key) {
-    return true
-  }
-  const haystack = [thing.title, thing.place ?? '', ...(thing.attrs ?? []).flatMap((attr) => [attr.label, attr.value])]
-    .join(' ')
-    .toLowerCase()
-  return haystack.includes(key)
-}
-
 /** 列表行直接交给 ListCell：标题、副行、行尾值三件事它都管 */
-const rows = computed<ListCellItem[]>(() => {
-  const key = keyword.value.trim().toLowerCase()
-  return archives.value
-    .filter((thing) => activeCat.value === 'all' || categoryRoot(thing.category) === activeCat.value)
-    .filter((thing) => matches(thing, key))
-    .map((thing) => ({
-      key: String(thing.id),
-      title: thing.title,
-      label: subOf(thing),
-      value: keyOf(thing),
-      to: `/packageMine/pages/profile/thing/detail?id=${thing.id}`,
-    }))
-})
+const rows = computed<ListCellItem[]>(() =>
+  archives.value.map((thing) => ({
+    key: String(thing.id),
+    title: thing.title,
+    label: subOf(thing),
+    value: keyOf(thing),
+    to: `/packageMine/pages/profile/thing/detail?id=${thing.id}`,
+  })),
+)
 
 const emptyText = computed(() => {
-  if (!archives.value.length) {
-    return '还没有其他档案，家电、证件、数码都能放这儿'
-  }
-  if (keyword.value.trim()) {
+  if ((params.value.keyword ?? '').trim()) {
     return '没搜到，换个名称或型号试试'
   }
-  const cat = CATS.value.find((item) => item.key === activeCat.value)
-  return `还没有${cat?.label ?? ''}的档案`
+  if (activeCat.value !== ALL_CAT) {
+    const cat = CATS.value.find((item) => item.key === activeCat.value)
+    return `还没有${cat?.label ?? ''}的档案`
+  }
+  return '还没有其他档案，家电、证件、数码都能放这儿'
 })
 
 function addArchive() {
@@ -181,6 +192,14 @@ function addArchive() {
 
 .empty {
   padding: 120rpx 32rpx;
+}
+
+.foot {
+  padding: 28rpx 32rpx 0;
+  color: $tempo-ink3;
+  font-size: 22rpx;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .bar {

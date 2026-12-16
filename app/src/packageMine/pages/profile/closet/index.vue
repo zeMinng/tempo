@@ -2,11 +2,13 @@
   <view class="page">
     <view class="head">
       <wd-search
-        v-model="keyword"
+        v-model="params.keyword"
         custom-class="head-search"
         hide-cancel
         placeholder-left
         placeholder="搜名称或尺码，如 牛仔裤 / 96"
+        @clear="resetQuery"
+        @search="resetQuery"
       />
 
       <wd-tabs
@@ -42,6 +44,10 @@
       <wd-empty :tip="emptyText" />
     </view>
 
+    <view v-if="archives.length" class="foot">
+      <text>{{ loading ? '加载中…' : hasMore ? '上拉加载更多' : '没有更多了' }}</text>
+    </view>
+
     <view class="bar">
       <wd-button block size="large" type="primary" @click="addCloth">新增衣物</wd-button>
     </view>
@@ -49,46 +55,94 @@
 </template>
 
 <script setup lang="ts">
-import { onShow } from '@dcloudio/uni-app'
-import { computed, ref } from 'vue'
+import { onReachBottom, onShow } from '@dcloudio/uni-app'
+import { computed, ref, unref, watch } from 'vue'
 
-import type { ProfileArchive } from '@/api/profile'
-import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
-import { useProfileStore } from '@/store/modules/profile'
+import { getProfileArchives, type ProfileArchive, type ProfileArchiveQuery } from '@/api/profile'
+import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
+const profileDictionary = useProfileDictionaryStore()
+
+const CLOTHING_ROOT = 'clothing'
+const ALL_CAT = 'all'
+
+onShow(() => {
+  initView()
+})
+
+/** 触底也是 initView：页码往后挪一页，再拉同一套条件 */
+onReachBottom(() => {
+  if (loading.value || !hasMore.value) return
+  params.value.pageNum += 1
+  initView()
+})
+
+/** 列表状态由本页自己持有，不走 store */
+const loading = ref(false)
+/** 本页返回条数少于 pageSize，就是最后一页了 */
+const hasMore = ref(false)
+
+/** 字典里的「衣物」节点，叶子取它下面的 children */
+const clothing = computed(() =>
+  profileDictionary.categories.find((node) => node.code === CLOTHING_ROOT),
+)
+
+/** Tabs */
+const activeCat = ref(ALL_CAT)
+const LEAVES = computed(() => clothing.value?.children ?? [])
+const CATS = computed(() => [
+  { key: ALL_CAT, label: '全部' },
+  ...LEAVES.value.map((leaf) => ({ key: leaf.code, label: leaf.label })),
+])
+// 切 tab 就是把条件恢复默认再拉
+watch(activeCat, resetQuery)
+
+/** 搜索 */
+async function resetQuery() {
+  params.value.categoryCode = activeCat.value === ALL_CAT ? '' : activeCat.value
+  params.value.pageNum = 1
+  await initView()
+}
+
+/** 查询条件：全页一份，翻页只动 pageNum */
+const params = ref<ProfileArchiveQuery>({
+  scope: 'closet',
+  keyword: '',
+  categoryCode: '',
+  pageNum: 1,
+  pageSize: 10,
+})
+const archives = ref<ProfileArchive[]>([])
+/** 通用入口：按 params 拉一页，页码是 1 就整页换，往后就是续页追加 */
+async function initView() {
+  if (loading.value) return
+
+  loading.value = true
+  const res = await getProfileArchives(unref(params))
+  archives.value = params.value.pageNum > 1 ? [...archives.value, ...res.rows] : res.rows
+  hasMore.value = res.rows.length >= params.value.pageSize
+  loading.value = false
+}
 
 /** 网格一格只放两条摘要，多了挤不进两列 */
 const SPEC_FIELDS = 2
-
-const profileDictionary = useProfileDictionaryStore()
-const profile = useProfileStore()
-const activeCat = ref('all')
-const keyword = ref('')
-
-/** 胶囊取服务端字典「衣物」下的叶子，顺序即胶囊顺序 */
-const LEAVES = computed(
-  () => profileDictionary.categories.find((node) => node.code === 'clothing')?.children ?? [],
+interface ClothTile {
+  id: string
+  letter: string
+  title: string
+  spec: string
+}
+const tiles = computed<ClothTile[]>(() =>
+  archives.value.map((thing) => ({
+    id: String(thing.id),
+    letter: letterOf(thing.title),
+    spec: specOf(thing),
+    title: thing.title,
+  })),
 )
-const CLOTHING_CODES = computed(() => [
-  ...(profileDictionary.categories.find((node) => node.code === 'clothing') ? ['clothing'] : []),
-  ...LEAVES.value.map((leaf) => leaf.code),
-])
-const CATS = computed(() => [
-  { key: 'all', label: '全部' },
-  ...(profileDictionary.categories.find((node) => node.code === 'clothing') ? [{ key: 'clothing', label: '衣物' }] : []),
-  ...LEAVES.value.map((leaf) => ({ key: leaf.code, label: leaf.label })),
-])
-
-const clothes = computed(() => profile.archives.filter((thing) => thing.categoryCode && CLOTHING_CODES.value.includes(thing.categoryCode)))
-
-onShow(() => {
-  void profile.loadArchives()
-})
-
 function letterOf(title: string): string {
   return title.trim().charAt(0) || '衣'
 }
-
-/** 格子里只给「腰围 78 · 裤长 96」这种最小可比信息 */
+// 格子里只给「腰围 78 · 裤长 96」这种最小可比信息
 function specOf(thing: ProfileArchive): string {
   const parts = (thing.attrs ?? [])
     .filter((attr) => attr.value.trim())
@@ -97,46 +151,15 @@ function specOf(thing: ProfileArchive): string {
   return parts.length ? parts.join(' · ') : '未填参数'
 }
 
-interface ClothTile {
-  id: string
-  letter: string
-  title: string
-  spec: string
-}
-
-/** 搜索同时命中名称和尺码，买衣服时常按数字找 */
-function matches(thing: ProfileArchive, key: string): boolean {
-  if (!key) {
-    return true
-  }
-  const haystack = [thing.title, ...(thing.attrs ?? []).flatMap((attr) => [attr.label, attr.value])]
-    .join(' ')
-    .toLowerCase()
-  return haystack.includes(key)
-}
-
-const tiles = computed<ClothTile[]>(() => {
-  const key = keyword.value.trim().toLowerCase()
-  return clothes.value
-    .filter((thing) => activeCat.value === 'all' || thing.categoryCode === activeCat.value)
-    .filter((thing) => matches(thing, key))
-    .map((thing) => ({
-      id: String(thing.id),
-      letter: letterOf(thing.title),
-      spec: specOf(thing),
-      title: thing.title,
-    }))
-})
-
 const emptyText = computed(() => {
-  if (!clothes.value.length) {
-    return '衣橱还空着，先把常穿的那件录进来'
-  }
-  if (keyword.value.trim()) {
+  if ((params.value.keyword ?? '').trim()) {
     return '没搜到，换个名称或尺码试试'
   }
-  const cat = CATS.value.find((item) => item.key === activeCat.value)
-  return `还没有${cat?.label ?? ''}的档案`
+  if (activeCat.value !== ALL_CAT) {
+    const cat = CATS.value.find((item) => item.key === activeCat.value)
+    return `还没有${cat?.label ?? ''}的衣物`
+  }
+  return '衣橱还空着，先把常穿的那件录进来'
 })
 
 function openThing(id: string) {
@@ -234,6 +257,14 @@ function addCloth() {
 
 .empty {
   padding: 120rpx 32rpx;
+}
+
+.foot {
+  padding: 28rpx 32rpx 0;
+  color: $tempo-ink3;
+  font-size: 22rpx;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .bar {

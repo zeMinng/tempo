@@ -7,7 +7,7 @@ import {
   type ProfileCategoryOption,
   type ProfileDictionaryOption,
   type ProfileTemplateOption,
-} from '@/api/profile-dict'
+} from '@/api/dict'
 
 interface DictCache {
   categories: ProfileCategoryOption[]
@@ -51,7 +51,5 @@ export const useProfileDictionaryStore = defineStore('profile-dict', {
       this.templates = []
     },
   },
-
-  /** 落本地，冷启动直接恢复 */
   persist: true,
 })

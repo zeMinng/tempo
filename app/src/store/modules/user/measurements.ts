@@ -12,7 +12,7 @@ interface MeasurementsState {
  *
  * - 管什么：只存八项数值 values，字段中文名与单位由展示页面（BODY_FIELDS）自己定义
  * - 类型：服务端态 store，跟着登录态走，不参与首页看板；store 不碰接口
- * - 数据来源：页面调 GET/PUT /app/profile/measures 后把结果交给 set()
+ * - 数据来源：页面调 GET /app/profile/measures、PUT /app/profile/measures/update 后把结果交给 set()
  * - 持久化：不持久化；登录、登出时由 useUserStore 调 reset()，避免跨账号复用
  */
 export const useMeasurementsStore = defineStore('measurements', {
@@ -29,4 +29,5 @@ export const useMeasurementsStore = defineStore('measurements', {
       this.values = {}
     },
   },
+  persist: true,
 })

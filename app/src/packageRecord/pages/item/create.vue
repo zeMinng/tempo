@@ -327,9 +327,14 @@ import { onLoad } from '@dcloudio/uni-app'
 import { type FormSchema, useToast } from '@wot-ui/ui'
 import { computed, reactive, ref } from 'vue'
 
+import {
+  createProfileArchive,
+  getProfileArchive,
+  updateProfileArchive,
+} from '@/api/profile'
 import { joinCategory } from '@/config/dict'
 import { useProfileStore } from '@/store/modules/profile'
-import { useProfileDictionaryStore } from '@/store/modules/profile-dict'
+import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
 import { useTodayStore } from '@/store/modules/today'
 import type { ItemField, ItemType, ThingForm } from '@/types/item'
 
@@ -424,7 +429,8 @@ onLoad(async (query) => {
 
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id && nextKind === 'thing' && thingForm.value === 'archive') {
-    const archive = await profile.getArchive(id)
+    const archive = await getProfileArchive(id)
+    profile.upsert(archive)
     editingArchiveId.value = String(archive.id)
     form.title = archive.title
     form.categoryCode = archive.categoryCode ?? ''
@@ -741,7 +747,7 @@ async function save() {
 
   try {
     if (isArchive.value) {
-      const archive = await profile.saveArchive({
+      const payload = {
         attrs: form.attrs
           .filter((attr) => attr.label.trim() || attr.value.trim())
           .map((attr) => ({ label: attr.label.trim(), value: attr.value.trim() })),
@@ -749,7 +755,11 @@ async function save() {
         note: form.note.trim() || undefined,
         placeCode: form.placeCode || undefined,
         title: form.title.trim(),
-      }, editingArchiveId.value ?? undefined)
+      }
+      const archive = editingArchiveId.value
+        ? await updateProfileArchive(editingArchiveId.value, payload)
+        : await createProfileArchive(payload)
+      profile.upsert(archive)
       toast.success(editingArchiveId.value ? '已保存' : '已添加')
       setTimeout(() => {
         uni.redirectTo({ url: `/packageMine/pages/profile/thing/detail?id=${archive.id}` })

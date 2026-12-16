@@ -69,22 +69,11 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 
-import { getProfileMeasures, type ProfileArchive } from '@/api/profile'
+import { deleteProfileArchive, getProfileArchive, getProfileMeasures, type ProfileArchive } from '@/api/profile'
+import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { useProfileStore } from '@/store/modules/profile'
 import { categoryRoot, displayCategory } from '@/utils/home-entry'
-
-/** 身材尺码八项，key 与服务端字段一一对应 */
-const BODY_FIELDS = [
-  { key: 'shoulder', label: '肩宽', unit: 'cm' },
-  { key: 'chest', label: '胸围', unit: 'cm' },
-  { key: 'waist', label: '腰围', unit: 'cm' },
-  { key: 'hip', label: '臀围', unit: 'cm' },
-  { key: 'thigh', label: '大腿围', unit: 'cm' },
-  { key: 'foot', label: '脚长', unit: 'mm' },
-  { key: 'height', label: '身高', unit: 'cm' },
-  { key: 'weight', label: '体重', unit: 'kg' },
-] as const
 
 const profile = useProfileStore()
 const measurements = useMeasurementsStore()
@@ -93,8 +82,9 @@ const thing = ref<ProfileArchive | null>(null)
 onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id) {
-    const [archive, measures] = await Promise.all([profile.getArchive(id), getProfileMeasures()])
+    const [archive, measures] = await Promise.all([getProfileArchive(id), getProfileMeasures()])
     measurements.set(measures)
+    profile.upsert(archive)
     thing.value = archive
   }
   if (thing.value) {
@@ -115,7 +105,8 @@ function deleteArchive() {
     confirmColor: '#d94b45',
     success: async ({ confirm }) => {
       if (!confirm || !thing.value) return
-      await profile.removeArchive(thing.value.id)
+      await deleteProfileArchive(thing.value.id)
+      profile.remove(thing.value.id)
       uni.navigateBack()
     },
   })
@@ -182,6 +173,7 @@ const bodyRows = computed(() =>
   right: 0;
   bottom: 0;
   left: 0;
+  z-index: 9;
   display: flex;
   flex-direction: column;
   gap: 12rpx;

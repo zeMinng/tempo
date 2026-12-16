@@ -39,17 +39,52 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         cast(attrs as char) as attrs_json, note, create_time, update_time
     </sql>
 
-    <select id="selectArchives" resultMap="ProfileArchiveResult">
-        select <include refid="archiveColumns"/> from tempo_profile_archive
-        where user_id = #{userId} and del_flag = '0'
-        <if test="keyword != null and keyword != ''">
+    <sql id="archiveQueryFilters">
+        <if test="filter.scope == 'closet'">
+            and category_code in
+            <foreach collection="filter.clothingCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+        </if>
+        <if test="filter.scope == 'other'">
+            and (category_code is null or category_code not in
+            <foreach collection="filter.clothingCodes" item="code" open="(" separator="," close=")">#{code}</foreach>)
+        </if>
+        <if test="filter.uncategorizedOnly">
+            and category_code is null
+        </if>
+        <if test="filter.selectedCodes != null and filter.selectedCodes.size() > 0">
+            and category_code in
+            <foreach collection="filter.selectedCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+        </if>
+        <if test="filter.keyword != null and filter.keyword != ''">
             and (
-                title like concat('%', #{keyword}, '%')
-                or coalesce(place_label, '') like concat('%', #{keyword}, '%')
-                or cast(attrs as char) like concat('%', #{keyword}, '%')
+                title like concat('%', #{filter.keyword}, '%')
+                or coalesce(place_label, '') like concat('%', #{filter.keyword}, '%')
+                or cast(attrs as char) like concat('%', #{filter.keyword}, '%')
             )
         </if>
+    </sql>
+
+    <select id="selectArchivesPage" resultMap="ProfileArchiveResult">
+        select <include refid="archiveColumns"/> from tempo_profile_archive
+        where user_id = #{userId} and del_flag = '0'
+        <include refid="archiveQueryFilters"/>
         order by update_time desc, archive_id desc
+        limit #{filter.offset}, #{filter.pageSize}
+    </select>
+
+    <select id="countArchives" resultType="long">
+        select count(*) from tempo_profile_archive
+        where user_id = #{userId} and del_flag = '0'
+        <include refid="archiveQueryFilters"/>
+    </select>
+
+    <select id="selectArchiveCategoryCounts" resultType="com.ruoyi.app.dto.profile.ProfileArchiveCategoryCountVo">
+        select category_code as categoryCode, max(category_label) as label, count(*) as count
+        from tempo_profile_archive
+        where user_id = #{userId} and del_flag = '0'
+          and (category_code is null or category_code not in
+          <foreach collection="clothingCodes" item="code" open="(" separator="," close=")">#{code}</foreach>)
+        group by category_code
     </select>
 
     <select id="selectArchive" resultMap="ProfileArchiveResult">
