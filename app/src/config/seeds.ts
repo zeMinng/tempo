@@ -7,9 +7,9 @@
  * 命名规则：名称与备注都写「测试管物件-<形态>」，需要填值的地方统一加「-值」后缀。
  */
 
-import { joinCategory } from './dict'
-
 import type { ItemDraft, ThingDraft } from '@/types/item'
+
+import { joinCategory } from './dict'
 
 /** 相对今天偏移 N 天的纯日期：草稿只认 YYYY-MM-DD，页面同样不碰时间戳 */
 function offsetDate(days: number): string {

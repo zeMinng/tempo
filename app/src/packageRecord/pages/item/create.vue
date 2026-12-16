@@ -327,14 +327,10 @@ import { onLoad } from '@dcloudio/uni-app'
 import { type FormSchema, useToast } from '@wot-ui/ui'
 import { computed, reactive, ref } from 'vue'
 
-import {
-  createProfileArchive,
-  getProfileArchive,
-  updateProfileArchive,
-} from '@/api/profile'
+import { createProfileArchive, getProfileArchive, updateProfileArchive } from '@/api/profile'
 import { joinCategory } from '@/config/dict'
-import { useProfileStore } from '@/store/modules/profile'
 import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
+import { useProfileStore } from '@/store/modules/profile'
 import { useTodayStore } from '@/store/modules/today'
 import type { ItemField, ItemType, ThingForm } from '@/types/item'
 
@@ -409,7 +405,11 @@ const navTitle = computed(() => {
 
 /** 入口页把形态 / 类型带在 query 上，这里只负责落到本地状态 */
 onLoad(async (query) => {
-  if (!profileDictionary.categories.length || !profileDictionary.places.length || !profileDictionary.templates.length) {
+  if (
+    !profileDictionary.categories.length ||
+    !profileDictionary.places.length ||
+    !profileDictionary.templates.length
+  ) {
     await profileDictionary.init()
   }
   const nextKind = query?.kind === 'item' ? 'item' : 'thing'
@@ -439,7 +439,9 @@ onLoad(async (query) => {
     form.note = archive.note ?? ''
     form.attrs = archive.attrs.map((attr) => ({ ...attr }))
     const root = profileDictionary.categories.find((node) => node.code === form.categoryCode)
-    const leafParent = profileDictionary.categories.find((node) => node.children.some((leaf) => leaf.code === form.categoryCode))
+    const leafParent = profileDictionary.categories.find((node) =>
+      node.children.some((leaf) => leaf.code === form.categoryCode),
+    )
     const savedPath = archive.category?.split('›').map((part) => part.trim()) ?? []
     form.categoryRoot = root?.label ?? leafParent?.label ?? savedPath[0] ?? ''
     const leaf = leafParent?.children.find((node) => node.code === form.categoryCode)
@@ -628,14 +630,16 @@ const templateColumns = computed(() =>
  * 类别两级，wd-cascader 一屏两列点完，不用先弹一级再等二级。
  * value 用下标拼：一级「证件」和它下面的二级「证件」同名，直接用文字会撞值，回显就落错叶子。
  */
-const categoryOptions = computed(() => profileDictionary.categories.map((node) => ({
-  children: node.children.map((leaf) => ({
-    text: leaf.label,
-    value: leaf.code,
+const categoryOptions = computed(() =>
+  profileDictionary.categories.map((node) => ({
+    children: node.children.map((leaf) => ({
+      text: leaf.label,
+      value: leaf.code,
+    })),
+    text: node.label,
+    value: node.code,
   })),
-  text: node.label,
-  value: node.code,
-})))
+)
 
 /** 记住选中的叶子值，下次打开直接停在上次那一列；文字从 confirm 的 selectedOptions 里取 */
 const categoryValue = ref<string | number>('')

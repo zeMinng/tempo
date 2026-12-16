@@ -257,157 +257,163 @@ function skip(item: TempoItem) {
  * - 持久化：persist 到 tempo:snapshot:v5，只存 items / things / records；
  *   恢复时丢掉旧快照里 form === 'archive' 的演示档案（档案已迁服务端）
  */
-export const useTodayStore = defineStore('today', () => {
-  /** 唯一数据源：首页三段都从这里派生，不各自维护列表 */
-  const items = ref<TempoItem[]>(SEED_ITEMS.map((draft) => itemFrom(draft)))
-  /**
-   * 物件：首页第一、二层的数据源。更换型与周期性事项一对一（itemId 指回去），
-   * 消耗型只在这里，不生成固定事项
-   */
-  // Personal archives now live in /app/profile and must never use the shared demo snapshot.
-  const things = ref<TempoThing[]>(SEED_THINGS.filter((draft) => draft.form !== 'archive').map((draft) => thingFrom(draft)))
+export const useTodayStore = defineStore(
+  'today',
+  () => {
+    /** 唯一数据源：首页三段都从这里派生，不各自维护列表 */
+    const items = ref<TempoItem[]>(SEED_ITEMS.map((draft) => itemFrom(draft)))
+    /**
+     * 物件：首页第一、二层的数据源。更换型与周期性事项一对一（itemId 指回去），
+     * 消耗型只在这里，不生成固定事项
+     */
+    // Personal archives now live in /app/profile and must never use the shared demo snapshot.
+    const things = ref<TempoThing[]>(
+      SEED_THINGS.filter((draft) => draft.form !== 'archive').map((draft) => thingFrom(draft)),
+    )
 
-  /** 今天已完成，写进日历记录用；按时间倒序 */
-  const doneList = computed(() =>
-    [...items.value]
-      .filter((row) => Boolean(row.doneAt))
-      // eslint-disable-next-line unicorn/no-array-sort -- 已复制一份，不动调用方的数组
-      .sort((left, right) => (right.doneAt ?? '').localeCompare(left.doneAt ?? '')),
-  )
+    /** 今天已完成，写进日历记录用；按时间倒序 */
+    const doneList = computed(() =>
+      [...items.value]
+        .filter((row) => Boolean(row.doneAt))
+        // eslint-disable-next-line unicorn/no-array-sort -- 已复制一份，不动调用方的数组
+        .sort((left, right) => (right.doneAt ?? '').localeCompare(left.doneAt ?? '')),
+    )
 
-  /** 历史记录：日历回看只读这一份，事项后来怎么改都不影响已写入的快照 */
-  const records = ref<TempoRecord[]>([])
+    /** 历史记录：日历回看只读这一份，事项后来怎么改都不影响已写入的快照 */
+    const records = ref<TempoRecord[]>([])
 
-  /** 今天完成的项实时转成记录，日历里立刻能看到 */
-  const todayRecords = computed<TempoRecord[]>(() =>
-    doneList.value.map((row) => ({
-      category: row.category,
-      date: todayKey(),
-      fields: row.lastLog?.fields,
-      id: `today-${row.id}`,
-      status: 'done' as const,
-      time: row.doneAt ?? '',
-      title: row.title,
-      type: row.type,
-    })),
-  )
+    /** 今天完成的项实时转成记录，日历里立刻能看到 */
+    const todayRecords = computed<TempoRecord[]>(() =>
+      doneList.value.map((row) => ({
+        category: row.category,
+        date: todayKey(),
+        fields: row.lastLog?.fields,
+        id: `today-${row.id}`,
+        status: 'done' as const,
+        time: row.doneAt ?? '',
+        title: row.title,
+        type: row.type,
+      })),
+    )
 
-  /** 某天的记录：今天取实时数据，历史取快照，按时间倒序 */
-  function recordsOf(date: string): TempoRecord[] {
-    const merged = date === todayKey() ? [...todayRecords.value] : []
-    merged.push(...records.value.filter((row) => row.date === date))
-    // eslint-disable-next-line unicorn/no-array-sort -- merged 是新数组，可以原地排
-    return merged.sort((left, right) => right.time.localeCompare(left.time))
-  }
-
-  /** 月历打点用：历史日期 + 今天 */
-  const recordDates = computed<Set<string>>(() => {
-    const set = new Set(records.value.map((row) => row.date))
-    set.add(todayKey())
-    return set
-  })
-
-  /** 一次动作写一条事件；接口接上后换成 POST /app/things/{id}/logs */
-  function writeThingRecord(thing: TempoThing, at: string) {
-    records.value.push({
-      category: thing.category,
-      date: todayKey(),
-      id: `thing-${thing.id}-${at}`,
-      status: 'done',
-      time: at,
-      title: thing.title,
-      type: thing.form === 'consume' ? 'once' : 'cycle',
-    })
-  }
-
-  /** 换了：已用天数归零，关联的周期事项一起顺延 */
-  function replaceThing(thing: TempoThing) {
-    const at = stamp()
-    thing.usedDays = 0
-    thing.doneAt = at
-    thing.lastAt = '今天'
-
-    const item = thing.itemId ? items.value.find((row) => row.id === thing.itemId) : undefined
-    if (item) {
-      item.daysLeft = item.totalDays ?? 0
-      item.lastDone = `今天 ${at}`
-      item.stateLabel = `${item.totalDays ?? 0} 天后`
+    /** 某天的记录：今天取实时数据，历史取快照，按时间倒序 */
+    function recordsOf(date: string): TempoRecord[] {
+      const merged = date === todayKey() ? [...todayRecords.value] : []
+      merged.push(...records.value.filter((row) => row.date === date))
+      // eslint-disable-next-line unicorn/no-array-sort -- merged 是新数组，可以原地排
+      return merged.sort((left, right) => right.time.localeCompare(left.time))
     }
-    writeThingRecord(thing, at)
-  }
 
-  /** 用完了：剩余归零并扣掉一件，留在第一层等补货 */
-  function finishThing(thing: TempoThing) {
-    const at = stamp()
-    thing.daysLeft = 0
-    thing.stock = Math.max(0, (thing.stock ?? 0) - 1)
-    thing.lastAt = '今天'
-    writeThingRecord(thing, at)
-  }
+    /** 月历打点用：历史日期 + 今天 */
+    const recordDates = computed<Set<string>>(() => {
+      const set = new Set(records.value.map((row) => row.date))
+      set.add(todayKey())
+      return set
+    })
 
-  /** 又买了一瓶：库存加一，按单件天数重新计时 */
-  function restockThing(thing: TempoThing) {
-    const at = stamp()
-    thing.stock = (thing.stock ?? 0) + 1
-    thing.daysLeft = thing.spanDays ?? 0
-    thing.doneAt = at
-    thing.lastAt = '今天'
-    writeThingRecord(thing, at)
-  }
+    /** 一次动作写一条事件；接口接上后换成 POST /app/things/{id}/logs */
+    function writeThingRecord(thing: TempoThing, at: string) {
+      records.value.push({
+        category: thing.category,
+        date: todayKey(),
+        id: `thing-${thing.id}-${at}`,
+        status: 'done',
+        time: at,
+        title: thing.title,
+        type: thing.form === 'consume' ? 'once' : 'cycle',
+      })
+    }
 
-  /**
-   * 新建物件：页面只给天数与日期，已用天数、剩余天数、展示文案全在 thingFrom 里换算，
-   * 保证新物件与种子数据同一口径，buildBuckets 不需要为新数据单开分支。
-   */
-  function addThing(draft: ThingDraft): TempoThing {
-    const thing = thingFrom(draft)
-    things.value.unshift(thing)
-    return thing
-  }
+    /** 换了：已用天数归零，关联的周期事项一起顺延 */
+    function replaceThing(thing: TempoThing) {
+      const at = stamp()
+      thing.usedDays = 0
+      thing.doneAt = at
+      thing.lastAt = '今天'
 
-  /**
-   * 新建事项：五类各自补齐必需的进度结构，
-   * 缺字段的事项在首页会被算成「无期限」，所以 itemFrom 一律给全。
-   */
-  function addItem(draft: ItemDraft): TempoItem {
-    const item = itemFrom(draft)
-    items.value.unshift(item)
-    return item
-  }
+      const item = thing.itemId ? items.value.find((row) => row.id === thing.itemId) : undefined
+      if (item) {
+        item.daysLeft = item.totalDays ?? 0
+        item.lastDone = `今天 ${at}`
+        item.stateLabel = `${item.totalDays ?? 0} 天后`
+      }
+      writeThingRecord(thing, at)
+    }
 
-  function findById(id: string): TempoItem | null {
-    return items.value.find((row) => row.id === id) ?? null
-  }
+    /** 用完了：剩余归零并扣掉一件，留在第一层等补货 */
+    function finishThing(thing: TempoThing) {
+      const at = stamp()
+      thing.daysLeft = 0
+      thing.stock = Math.max(0, (thing.stock ?? 0) - 1)
+      thing.lastAt = '今天'
+      writeThingRecord(thing, at)
+    }
 
-  function findThingById(id: string): TempoThing | null {
-    return things.value.find((row) => row.id === id) ?? null
-  }
+    /** 又买了一瓶：库存加一，按单件天数重新计时 */
+    function restockThing(thing: TempoThing) {
+      const at = stamp()
+      thing.stock = (thing.stock ?? 0) + 1
+      thing.daysLeft = thing.spanDays ?? 0
+      thing.doneAt = at
+      thing.lastAt = '今天'
+      writeThingRecord(thing, at)
+    }
 
-  return {
-    addItem,
-    addThing,
-    findById,
-    findThingById,
-    finish,
-    finishThing,
-    items,
-    recordDates,
-    recordsOf,
-    replaceThing,
-    restockThing,
-    skip,
-    things,
-    togglePause,
-    toggleThingPause,
-  }
-}, {
-  /** 种子换版本就抬 v 号，否则旧快照会把上一版内容灌回首页 */
-  persist: {
-    key: 'tempo:snapshot:v5',
-    paths: ['items', 'things', 'records'],
-    afterRestore: ({ store }) => {
-      // 档案已迁到服务端，旧快照里的演示档案不再进内存
-      store.things = store.things.filter((thing: TempoThing) => thing.form !== 'archive')
+    /**
+     * 新建物件：页面只给天数与日期，已用天数、剩余天数、展示文案全在 thingFrom 里换算，
+     * 保证新物件与种子数据同一口径，buildBuckets 不需要为新数据单开分支。
+     */
+    function addThing(draft: ThingDraft): TempoThing {
+      const thing = thingFrom(draft)
+      things.value.unshift(thing)
+      return thing
+    }
+
+    /**
+     * 新建事项：五类各自补齐必需的进度结构，
+     * 缺字段的事项在首页会被算成「无期限」，所以 itemFrom 一律给全。
+     */
+    function addItem(draft: ItemDraft): TempoItem {
+      const item = itemFrom(draft)
+      items.value.unshift(item)
+      return item
+    }
+
+    function findById(id: string): TempoItem | null {
+      return items.value.find((row) => row.id === id) ?? null
+    }
+
+    function findThingById(id: string): TempoThing | null {
+      return things.value.find((row) => row.id === id) ?? null
+    }
+
+    return {
+      addItem,
+      addThing,
+      findById,
+      findThingById,
+      finish,
+      finishThing,
+      items,
+      recordDates,
+      recordsOf,
+      replaceThing,
+      restockThing,
+      skip,
+      things,
+      togglePause,
+      toggleThingPause,
+    }
+  },
+  {
+    /** 种子换版本就抬 v 号，否则旧快照会把上一版内容灌回首页 */
+    persist: {
+      key: 'tempo:snapshot:v5',
+      paths: ['items', 'things', 'records'],
+      afterRestore: ({ store }) => {
+        // 档案已迁到服务端，旧快照里的演示档案不再进内存
+        store.things = store.things.filter((thing: TempoThing) => thing.form !== 'archive')
+      },
     },
   },
-})
+)

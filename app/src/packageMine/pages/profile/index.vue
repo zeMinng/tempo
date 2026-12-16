@@ -28,8 +28,8 @@
 import { onShow } from '@dcloudio/uni-app'
 import { computed } from 'vue'
 
-import ListCell, { type ListCellItem } from "@/components/ListCell.vue"
 import { getProfileMeasures } from '@/api/profile'
+import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
 const measurements = useMeasurementsStore()
@@ -56,19 +56,21 @@ const bodyRows = computed(() =>
   }),
 )
 // 编辑页
-function toBody() { uni.navigateTo({ url: '/packageMine/pages/profile/edit' }) }
+function toBody() {
+  uni.navigateTo({ url: '/packageMine/pages/profile/edit' })
+}
 
 /** 档案 */
 const entryItems = computed<ListCellItem[]>(() => [
   {
-    key: "closet",
-    title: "衣橱",
-    to: "/packageMine/pages/profile/closet/index",
+    key: 'closet',
+    title: '衣橱',
+    to: '/packageMine/pages/profile/closet/index',
   },
   {
-    key: "archive",
-    title: "其他档案",
-    to: "/packageMine/pages/profile/archive/index",
+    key: 'archive',
+    title: '其他档案',
+    to: '/packageMine/pages/profile/archive/index',
   },
 ])
 </script>

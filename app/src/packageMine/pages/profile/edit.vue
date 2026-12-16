@@ -11,12 +11,7 @@
       center
       value-align="right"
     >
-      <wd-form-item
-        v-for="field in fields"
-        :key="field.key"
-        :prop="field.key"
-        title-width="200rpx"
-      >
+      <wd-form-item v-for="field in fields" :key="field.key" :prop="field.key" title-width="200rpx">
         <template #title>
           <text class="field-name">{{ field.label }}</text>
           <text class="field-unit">{{ field.unit }}</text>
@@ -46,12 +41,20 @@
 </template>
 
 <script setup lang="ts">
-import type { FormSchema } from '@wot-ui/ui'
 import { onLoad } from '@dcloudio/uni-app'
+import type { FormSchema } from '@wot-ui/ui'
 import { reactive, ref } from 'vue'
 
-import { getProfileMeasures, type ProfileMeasuresPayload, updateProfileMeasures } from '@/api/profile'
-import { BODY_FIELDS, BODY_FORM_FIELDS, type BodyFormField } from '@/packageMine/constants/body-measures'
+import {
+  getProfileMeasures,
+  type ProfileMeasuresPayload,
+  updateProfileMeasures,
+} from '@/api/profile'
+import {
+  BODY_FIELDS,
+  BODY_FORM_FIELDS,
+  type BodyFormField,
+} from '@/packageMine/constants/body-measures'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { createIssueCollector } from '@/utils/auth-form'
 const measurements = useMeasurementsStore()
@@ -72,7 +75,9 @@ const fields: BodyFormField[] = BODY_FORM_FIELDS // 表单项
 
 /** 接收表单数据 */
 type MeasureModel = Record<string, number | string>
-const model = reactive<MeasureModel>(Object.fromEntries(BODY_FIELDS.map((field) => [field.key, ''])))
+const model = reactive<MeasureModel>(
+  Object.fromEntries(BODY_FIELDS.map((field) => [field.key, ''])),
+)
 
 /** 保存身材信息 */
 const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)

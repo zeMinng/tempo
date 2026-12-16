@@ -59,7 +59,9 @@
       <text class="footnote">档案只存参数，不进首页也不催提醒</text>
       <view class="actions">
         <wd-button block size="large" @click="editArchive">编辑档案</wd-button>
-        <wd-button block size="large" type="danger" variant="plain" @click="deleteArchive">删除</wd-button>
+        <wd-button block size="large" type="danger" variant="plain" @click="deleteArchive"
+          >删除</wd-button
+        >
       </view>
     </template>
   </view>
@@ -69,10 +71,15 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 
-import { deleteProfileArchive, getProfileArchive, getProfileMeasures, type ProfileArchive } from '@/api/profile'
+import {
+  deleteProfileArchive,
+  getProfileArchive,
+  getProfileMeasures,
+  type ProfileArchive,
+} from '@/api/profile'
 import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
-import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { useProfileStore } from '@/store/modules/profile'
+import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { categoryRoot, displayCategory } from '@/utils/home-entry'
 
 const profile = useProfileStore()
@@ -93,7 +100,10 @@ onLoad(async (query) => {
 })
 
 function editArchive() {
-  if (thing.value) uni.navigateTo({ url: `/packageRecord/pages/item/create?kind=thing&form=archive&id=${thing.value.id}` })
+  if (thing.value)
+    uni.navigateTo({
+      url: `/packageRecord/pages/item/create?kind=thing&form=archive&id=${thing.value.id}`,
+    })
 }
 
 function deleteArchive() {

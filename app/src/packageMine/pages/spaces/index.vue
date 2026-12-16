@@ -20,7 +20,13 @@
       </wd-button>
     </view>
     <view class="submit second">
-      <wd-button variant="plain" type="info" size="large" block @click="showComingSoon('加入共享空间')">
+      <wd-button
+        variant="plain"
+        type="info"
+        size="large"
+        block
+        @click="showComingSoon('加入共享空间')"
+      >
         输入邀请码加入
       </wd-button>
     </view>

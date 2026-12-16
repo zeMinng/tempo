@@ -2,9 +2,10 @@ import { defineStore } from 'pinia'
 
 import { getProfile } from '@/api/auth'
 import type { AuthLoginResp, UserInfo } from '@/types/api'
-import { useMeasurementsStore } from './measurements'
+
 import { useProfileDictionaryStore } from '../dict/profile'
 import { useProfileStore } from '../profile'
+import { useMeasurementsStore } from './measurements'
 
 interface UserState {
   token: string

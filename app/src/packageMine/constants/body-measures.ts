@@ -13,7 +13,6 @@ export const BODY_FIELDS = [
 export type BodyField = (typeof BODY_FIELDS)[number]
 export type BodyFieldKey = BodyField['key']
 
-
 /** 个人档案：编辑身材尺码信息，基础字段+输入约束 - (编辑用) */
 // 输入约束
 const DEFAULT_TUNING: BodyFieldTuning = { step: 1, precision: 0, max: 200 }

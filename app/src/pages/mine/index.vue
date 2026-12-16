@@ -36,8 +36,8 @@
 import { useToast } from '@wot-ui/ui'
 import { computed, nextTick, onMounted, ref } from 'vue'
 
-import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import { type AppIdentity, getIdentities, logout } from '@/api/auth'
+import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 import { useAuthGuard } from '@/composables/use-auth-guard'
 import { config } from '@/config'
 import { useUserStore } from '@/store/modules/user'

@@ -115,7 +115,11 @@ const ringRatio = computed(() => {
 const shortLabel = computed(() => (thing.value?.form === 'consume' ? '该补货' : '该换'))
 
 /** 三形态的用户话术，页面只查表不判断 */
-const FORM_TEXT: Record<string, string> = { archive: '档案', consume: '消耗品', replace: '更换物件' }
+const FORM_TEXT: Record<string, string> = {
+  archive: '档案',
+  consume: '消耗品',
+  replace: '更换物件',
+}
 
 const kicker = computed(() => {
   const form = thing.value?.form
