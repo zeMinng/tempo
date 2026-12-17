@@ -2,6 +2,7 @@ package com.ruoyi.app.service.dict.impl;
 
 import java.util.ArrayList;
 import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.ruoyi.app.dto.dict.ProfileCategoryVo;
@@ -15,10 +16,11 @@ import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.core.domain.entity.SysDictType;
 import com.ruoyi.system.service.ISysDictTypeService;
 
-/** Read profile dictionary groups from standard and tree dictionary types. */
+/**
+ * Read profile dictionary groups from standard and tree dictionary types.
+ */
 @Service
-public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
-{
+public class ProfileDictionaryServiceImpl implements IProfileDictionaryService {
     private static final String PREFIX = "tempo_profile_";
     private static final String CATEGORY_TYPE = PREFIX + "category";
     private static final String PLACE_TYPE = PREFIX + "place";
@@ -32,35 +34,30 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
     private ITreeDictService treeDictService;
 
     @Override
-    public List<ProfileCategoryVo> getCategories()
-    {
+    public List<ProfileCategoryVo> getCategories() {
         TreeDictType query = new TreeDictType();
         query.setDictType(CATEGORY_TYPE);
         List<TreeDictType> types = treeDictService.selectTypes(query);
         TreeDictType type = types == null || types.isEmpty() ? null : types.get(0);
         if (type == null || !"0".equals(type.getStatus())) return new ArrayList<>();
         List<ProfileCategoryVo> result = new ArrayList<>();
-        for (TreeDictData root : treeDictService.selectNodeTree(CATEGORY_TYPE))
-        {
+        for (TreeDictData root : treeDictService.selectNodeTree(CATEGORY_TYPE)) {
             if ("0".equals(root.getStatus())) result.add(category(root));
         }
         return result;
     }
 
     @Override
-    public List<ProfileDictionaryOptionVo> getPlaces()
-    {
+    public List<ProfileDictionaryOptionVo> getPlaces() {
         return isTypeActive(PLACE_TYPE) ? options(dictTypeService.selectDictDataByType(PLACE_TYPE)) : new ArrayList<>();
     }
 
     @Override
-    public List<ProfileTemplateVo> getTemplates()
-    {
+    public List<ProfileTemplateVo> getTemplates() {
         List<ProfileTemplateVo> result = new ArrayList<>();
         if (!isTypeActive(TEMPLATE_TYPE)) return result;
 
-        for (SysDictData template : safe(dictTypeService.selectDictDataByType(TEMPLATE_TYPE)))
-        {
+        for (SysDictData template : safe(dictTypeService.selectDictDataByType(TEMPLATE_TYPE))) {
             ProfileTemplateVo item = new ProfileTemplateVo();
             item.setId(template.getDictCode());
             item.setCode(template.getDictValue());
@@ -75,14 +72,12 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
         return result;
     }
 
-    private boolean isTypeActive(String dictType)
-    {
+    private boolean isTypeActive(String dictType) {
         SysDictType type = dictTypeService.selectDictTypeByType(dictType);
         return type != null && "0".equals(type.getStatus());
     }
 
-    private ProfileCategoryVo category(TreeDictData data)
-    {
+    private ProfileCategoryVo category(TreeDictData data) {
         ProfileCategoryVo result = new ProfileCategoryVo();
         result.setId(data.getTreeDictCode());
         result.setCode(data.getDictValue());
@@ -90,18 +85,15 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
         result.setSort(data.getDictSort());
         result.setStatus(data.getStatus());
         result.setParentId(data.getParentId() == null || data.getParentId() == 0L ? null : data.getParentId());
-        for (TreeDictData child : data.getChildren())
-        {
+        for (TreeDictData child : data.getChildren()) {
             if ("0".equals(child.getStatus())) result.getChildren().add(category(child));
         }
         return result;
     }
 
-    private List<ProfileDictionaryOptionVo> options(List<SysDictData> rows)
-    {
+    private List<ProfileDictionaryOptionVo> options(List<SysDictData> rows) {
         List<ProfileDictionaryOptionVo> result = new ArrayList<>();
-        for (SysDictData row : safe(rows))
-        {
+        for (SysDictData row : safe(rows)) {
             ProfileDictionaryOptionVo option = new ProfileDictionaryOptionVo(row.getDictValue(), row.getDictLabel(), row.getDictSort());
             option.setStatus(row.getStatus());
             result.add(option);
@@ -109,8 +101,7 @@ public class ProfileDictionaryServiceImpl implements IProfileDictionaryService
         return result;
     }
 
-    private List<SysDictData> safe(List<SysDictData> rows)
-    {
+    private List<SysDictData> safe(List<SysDictData> rows) {
         return rows == null ? List.of() : rows;
     }
 }

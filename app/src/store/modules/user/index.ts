@@ -3,10 +3,10 @@ import { defineStore } from 'pinia'
 import { getProfile } from '@/api/auth'
 import type { AuthLoginResp, UserInfo } from '@/types/api'
 
-import { useProfileDictionaryStore } from '../dict/profile'
-import { useArchiveStore } from './archive'
-import { useMeasurementsStore } from './measurements'
-
+import {
+  initializeUserSession,
+  resetUserSession,
+} from '../../session'
 interface UserState {
   token: string
   userInfo: UserInfo | null
@@ -33,9 +33,7 @@ export const useUserStore = defineStore('user', {
     clear() {
       this.token = ''
       this.userInfo = null
-      useProfileDictionaryStore().reset()
-      useArchiveStore().reset()
-      useMeasurementsStore().reset()
+      resetUserSession()
     },
 
     /** 用本地 token 换取最新用户信息；失败返回 false */
@@ -54,18 +52,14 @@ export const useUserStore = defineStore('user', {
 
     /** 页面登录/注册成功后把接口结果交进来，统一把token 与用户信息保存 */
     setLoginResult(result: AuthLoginResp) {
-      useArchiveStore().reset()
-      useMeasurementsStore().reset()
+      this.clear()
       this.token = result.accessToken
       this.userInfo = {
         id: result.userId,
         nickname: result.nickname,
         avatar: result.avatar,
       }
-      // 拉取所有的字典
-      void useProfileDictionaryStore()
-        .init()
-        .catch(() => undefined)
+      initializeUserSession()
     },
   },
   persist: true,

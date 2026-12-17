@@ -7,29 +7,27 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.app.service.dict.IProfileDictionaryService;
 import com.ruoyi.common.core.domain.AjaxResult;
 
-/** Separate read endpoints for each C-end profile dictionary group. */
+/**
+ * Separate read endpoints for each C-end profile dictionary group.
+ */
 @RestController
 @RequestMapping("/app/dict")
-public class AppProfileDictController
-{
+public class AppProfileDictController {
     @Autowired
     private IProfileDictionaryService profileDictionaryService;
 
     @GetMapping("/profile/categories")
-    public AjaxResult categories()
-    {
+    public AjaxResult categories() {
         return AjaxResult.success(profileDictionaryService.getCategories());
     }
 
     @GetMapping("/profile/places")
-    public AjaxResult places()
-    {
+    public AjaxResult places() {
         return AjaxResult.success(profileDictionaryService.getPlaces());
     }
 
     @GetMapping("/profile/templates")
-    public AjaxResult templates()
-    {
+    public AjaxResult templates() {
         return AjaxResult.success(profileDictionaryService.getTemplates());
     }
 }

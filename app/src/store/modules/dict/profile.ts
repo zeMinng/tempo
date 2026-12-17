@@ -29,14 +29,15 @@ export const useProfileDictionaryStore = defineStore('profile-dict', {
   actions: {
     /** 登录后调一次；单组失败只保留该组旧缓存，不影响其余分组 */
     async init() {
-      const [categories, places, templates] = await Promise.allSettled([
+      Promise.allSettled([
         getProfileCategories(),
         getProfilePlaces(),
         getProfileTemplates(),
-      ])
-      if (categories.status === 'fulfilled') this.categories = categories.value
-      if (places.status === 'fulfilled') this.places = places.value
-      if (templates.status === 'fulfilled') this.templates = templates.value
+      ]).then(([categories, places, templates]) => {
+        if (categories.status === 'fulfilled') this.categories = categories.value
+        if (places.status === 'fulfilled') this.places = places.value
+        if (templates.status === 'fulfilled') this.templates = templates.value
+      })
     },
 
     /** 登出时清空，下次登录重新拉 */
