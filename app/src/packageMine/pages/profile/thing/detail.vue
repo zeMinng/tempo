@@ -78,11 +78,11 @@ import {
   type ProfileArchive,
 } from '@/api/profile'
 import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
-import { useProfileStore } from '@/store/modules/profile'
+import { useArchiveStore } from '@/store/modules/user/archive'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { categoryRoot, displayCategory } from '@/utils/home-entry'
 
-const profile = useProfileStore()
+const archives = useArchiveStore()
 const measurements = useMeasurementsStore()
 const thing = ref<ProfileArchive | null>(null)
 
@@ -91,7 +91,7 @@ onLoad(async (query) => {
   if (id) {
     const [archive, measures] = await Promise.all([getProfileArchive(id), getProfileMeasures()])
     measurements.set(measures)
-    profile.upsert(archive)
+    archives.upsert(archive)
     thing.value = archive
   }
   if (thing.value) {
@@ -116,7 +116,7 @@ function deleteArchive() {
     success: async ({ confirm }) => {
       if (!confirm || !thing.value) return
       await deleteProfileArchive(thing.value.id)
-      profile.remove(thing.value.id)
+      archives.remove(thing.value.id)
       uni.navigateBack()
     },
   })

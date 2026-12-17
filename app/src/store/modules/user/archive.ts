@@ -2,21 +2,17 @@ import { defineStore } from 'pinia'
 
 import type { ProfileArchive } from '@/api/profile'
 
-interface ProfileState {
+interface ArchiveState {
   archives: ProfileArchive[]
 }
 
 /**
- * 个人档案 store（useProfileStore）：当前账号已拉到的档案，纯内存一份。
- *
- * - 管什么：档案 archives 缓存，以及单条的增、改、删；分页、搜索、tab 这些查询状态由页面自己持有
- * - 类型：服务端态 store，跟着登录态走，不参与首页看板；store 不碰接口
- * - 数据来源：页面调 /app/profile/archives 与 add / update / delete 之后把结果交给
- *   upsert / remove
- * - 持久化：不持久化；登录、登出时由 useUserStore 调 reset()，避免跨账号复用
+ * 个人档案 store：当前账号已拉到的档案，只存内存。
+ * 页面调 /app/profile/archives 增删改后交给 upsert / remove；分页、搜索由页面自己管，
+ * 登出或换账号时 reset()。
  */
-export const useProfileStore = defineStore('profile', {
-  state: (): ProfileState => ({
+export const useArchiveStore = defineStore('archive', {
+  state: (): ArchiveState => ({
     archives: [],
   }),
 

@@ -248,25 +248,16 @@ function skip(item: TempoItem) {
 }
 
 /**
- * 今日看板 store（useTodayStore）：首页「今天」面板的唯一数据源。
- *
- * - 管什么：事项 items（周期 / 频次 / 总量 / 提醒）、物件 things（更换型 / 消耗型）、
- *   当天记录 records，首页三段都从这里派生，不各自维护列表
- * - 类型：本地态 store。种子数据（@/config/seeds）起步，完成、跳过、补货、改物件都在内存里推进
- * - 数据来源：暂无接口，后续由 GET /app/dashboard/today 替换初始值
- * - 持久化：persist 到 tempo:snapshot:v5，只存 items / things / records；
- *   恢复时丢掉旧快照里 form === 'archive' 的演示档案（档案已迁服务端）
+ * 今日看板 store：事项、物件、当天记录的唯一数据源，首页三段都从这里派生。
+ * 目前是本地演示态：种子来自 @/config/seeds，完成、跳过、补货只在内存推进，
+ * persist 到 tempo:snapshot:v5；接接口后换成 GET /app/dashboard/today。
  */
 export const useTodayStore = defineStore(
   'today',
   () => {
-    /** 唯一数据源：首页三段都从这里派生，不各自维护列表 */
+    /** 事项：首页三段的来源 */
     const items = ref<TempoItem[]>(SEED_ITEMS.map((draft) => itemFrom(draft)))
-    /**
-     * 物件：首页第一、二层的数据源。更换型与周期性事项一对一（itemId 指回去），
-     * 消耗型只在这里，不生成固定事项
-     */
-    // Personal archives now live in /app/profile and must never use the shared demo snapshot.
+    /** 物件：更换型与周期性事项一对一（itemId 指回去），消耗型只在这里；档案型归服务端 */
     const things = ref<TempoThing[]>(
       SEED_THINGS.filter((draft) => draft.form !== 'archive').map((draft) => thingFrom(draft)),
     )

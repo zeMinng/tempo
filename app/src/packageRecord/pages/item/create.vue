@@ -330,13 +330,13 @@ import { computed, reactive, ref } from 'vue'
 import { createProfileArchive, getProfileArchive, updateProfileArchive } from '@/api/profile'
 import { joinCategory } from '@/config/dict'
 import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
-import { useProfileStore } from '@/store/modules/profile'
 import { useTodayStore } from '@/store/modules/today'
+import { useArchiveStore } from '@/store/modules/user/archive'
 import type { ItemField, ItemType, ThingForm } from '@/types/item'
 
 const toast = useToast('item-create')
 const today = useTodayStore()
-const profile = useProfileStore()
+const archives = useArchiveStore()
 const profileDictionary = useProfileDictionaryStore()
 
 const PERIODS = ['今天', '本周', '本月']
@@ -430,7 +430,7 @@ onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id && nextKind === 'thing' && thingForm.value === 'archive') {
     const archive = await getProfileArchive(id)
-    profile.upsert(archive)
+    archives.upsert(archive)
     editingArchiveId.value = String(archive.id)
     form.title = archive.title
     form.categoryCode = archive.categoryCode ?? ''
@@ -763,7 +763,7 @@ async function save() {
       const archive = editingArchiveId.value
         ? await updateProfileArchive(editingArchiveId.value, payload)
         : await createProfileArchive(payload)
-      profile.upsert(archive)
+      archives.upsert(archive)
       toast.success(editingArchiveId.value ? '已保存' : '已添加')
       setTimeout(() => {
         uni.redirectTo({ url: `/packageMine/pages/profile/thing/detail?id=${archive.id}` })

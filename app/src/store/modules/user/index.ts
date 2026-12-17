@@ -4,7 +4,7 @@ import { getProfile } from '@/api/auth'
 import type { AuthLoginResp, UserInfo } from '@/types/api'
 
 import { useProfileDictionaryStore } from '../dict/profile'
-import { useProfileStore } from '../profile'
+import { useArchiveStore } from './archive'
 import { useMeasurementsStore } from './measurements'
 
 interface UserState {
@@ -13,14 +13,8 @@ interface UserState {
 }
 
 /**
- * 登录态 store（useUserStore）：token 与当前用户信息。
- *
- * - 管什么：token、userInfo，以及登录后的连带动作（拉字典、清其他账号数据）；
- *   请求层（utils/request.ts）直接从这里取 token
- * - 类型：全局单例态 store，App 生命周期内一直存在；登录/注册接口由页面调，store 只收结果
- * - 数据来源：setLoginResult 收接口结果，refreshProfile 用本地 token 换最新资料
- * - 持久化：persist: true（整份 state）；clear / setLoginResult 会连带 reset
- *   字典、档案、身材数据，防止换账号后串数据
+ * 登录态 store：token 与当前用户信息，utils/request.ts 直接从这里取 token。
+ * persist 整份 state；登录、登出会连带清理字典、档案、身材缓存，避免串账号。
  */
 export const useUserStore = defineStore('user', {
   state: (): UserState => ({
@@ -40,7 +34,7 @@ export const useUserStore = defineStore('user', {
       this.token = ''
       this.userInfo = null
       useProfileDictionaryStore().reset()
-      useProfileStore().reset()
+      useArchiveStore().reset()
       useMeasurementsStore().reset()
     },
 
@@ -60,7 +54,7 @@ export const useUserStore = defineStore('user', {
 
     /** 页面登录/注册成功后把接口结果交进来，统一把token 与用户信息保存 */
     setLoginResult(result: AuthLoginResp) {
-      useProfileStore().reset()
+      useArchiveStore().reset()
       useMeasurementsStore().reset()
       this.token = result.accessToken
       this.userInfo = {

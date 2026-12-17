@@ -16,13 +16,8 @@ interface DictCache {
 }
 
 /**
- * 个人档案字典 store（useProfileDictionaryStore）：类别 / 位置 / 模板三组选项。
- *
- * - 管什么：类别树 categories、位置 places、模板 templates，页面直接取 state，不再各自请求
- * - 类型：服务端态 + 本地缓存 store，登录后拉一次全局复用
- * - 数据来源：GET /app/dict/profile/{categories|places|templates}，三组用 allSettled 并行，
- *   单组失败只保留该组旧缓存
- * - 持久化：persist: true，冷启动直接恢复；只有登出（reset）才清空
+ * 档案字典 store：类别树、位置、模板三组选项，登录后拉一次全局复用。
+ * 数据来自 GET /app/dict/profile/*，单组失败保留旧缓存；persist 缓存，登出清空。
  */
 export const useProfileDictionaryStore = defineStore('profile-dict', {
   state: (): DictCache => ({
