@@ -160,7 +160,7 @@
 
 <script setup lang="ts" name="TreeDict">
 import { ElMessageBox } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus/es/components/form'
 import { addTreeDictNode, addTreeDictType, deleteTreeDictNode, deleteTreeDictType, getTreeDict, listTreeDictTypes, updateTreeDictNode, updateTreeDictType } from '@/api/system/tree-dict'
 import type { TreeDictData, TreeDictType } from '@/types/api/system/tree-dict'
 
@@ -173,7 +173,16 @@ const CODE_PATTERN = /^[a-z][a-z0-9_]{0,99}$/
 const types = ref<TreeDictType[]>([])
 const selectedType = ref<TreeDictType>()
 const keyword = ref('')
-const flatNodes = ref<TreeDictData[]>([])
+const treeData = ref<TreeDictData[]>([])
+const flatNodes = computed(() => {
+  const rows: TreeDictData[] = []
+  const visit = (nodes: TreeDictData[]) => nodes.forEach((node) => {
+    rows.push(node)
+    visit(node.children ?? [])
+  })
+  visit(treeData.value)
+  return rows
+})
 const typeLoading = ref(false)
 const nodeLoading = ref(false)
 const typeSubmitting = ref(false)
@@ -212,27 +221,7 @@ const nodeRules: FormRules = {
 const filteredTypes = computed(() => {
   const key = keyword.value.trim().toLowerCase()
   if (!key) return types.value
-  return types.value.filter((item) => item.dictName.toLowerCase().includes(key) || item.dictType.toLowerCase().includes(key))
-})
-
-/** 平铺节点按 parentId 组装成树；排序在后端 order by 之外再按 sort 保证展示顺序 */
-const treeData = computed(() => {
-  const map = new Map<number, TreeDictData>()
-  flatNodes.value.forEach((item) => {
-    if (item.treeDictCode) map.set(item.treeDictCode, { ...item, children: [] })
-  })
-  const roots: TreeDictData[] = []
-  map.forEach((item) => {
-    const parent = item.parentId ? map.get(item.parentId) : undefined
-    if (parent) parent.children!.push(item)
-    else roots.push(item)
-  })
-  const sortTree = (nodes: TreeDictData[]) => {
-    nodes.sort((a, b) => (a.dictSort ?? 0) - (b.dictSort ?? 0) || (a.treeDictCode ?? 0) - (b.treeDictCode ?? 0))
-    nodes.forEach((node) => sortTree(node.children ?? []))
-  }
-  sortTree(roots)
-  return roots
+  return types.value.filter((item: TreeDictType) => item.dictName.toLowerCase().includes(key) || item.dictType.toLowerCase().includes(key))
 })
 
 /** 上级节点候选：排除自身及其子孙，避免把节点挂到自己的子树下 */
@@ -254,9 +243,9 @@ function emptyNodeForm(): TreeDictData {
 
 /** 新节点排到同层末尾，不用手工改数字 */
 function nextSort(parentId: number): number {
-  const siblings = flatNodes.value.filter((item) => (item.parentId ?? 0) === parentId)
+  const siblings = flatNodes.value.filter((item: TreeDictData) => (item.parentId ?? 0) === parentId)
   if (!siblings.length) return 1
-  return Math.max(...siblings.map((item) => Number(item.dictSort) || 0)) + 1
+  return Math.max(...siblings.map((item: TreeDictData) => Number(item.dictSort) || 0)) + 1
 }
 
 async function loadTypes() {
@@ -265,7 +254,7 @@ async function loadTypes() {
     const res = await listTreeDictTypes()
     types.value = res.data ?? []
     const current = selectedType.value
-    selectedType.value = current ? types.value.find((item) => item.treeDictId === current.treeDictId) : types.value[0]
+    selectedType.value = current ? types.value.find((item: TreeDictType) => item.treeDictId === current.treeDictId) : types.value[0]
     await loadNodes()
   } finally {
     typeLoading.value = false
@@ -273,11 +262,11 @@ async function loadTypes() {
 }
 
 async function loadNodes() {
-  flatNodes.value = []
+  treeData.value = []
   if (!selectedType.value) return
   nodeLoading.value = true
   try {
-    flatNodes.value = (await getTreeDict(selectedType.value.dictType)).data ?? []
+    treeData.value = (await getTreeDict(selectedType.value.dictType)).data ?? []
   } finally {
     nodeLoading.value = false
   }

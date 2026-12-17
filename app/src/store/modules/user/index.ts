@@ -2,16 +2,19 @@ import { defineStore } from 'pinia'
 
 import { getProfile } from '@/api/auth'
 import type { AuthLoginResp, UserInfo } from '@/types/api'
-import { useProfileDictionaryStore } from './profile-dict'
 
+import {
+  initializeUserSession,
+  resetUserSession,
+} from '../../session'
 interface UserState {
   token: string
   userInfo: UserInfo | null
 }
 
 /**
- * 登录态：token 与用户信息都在 state 里，请求层也直接从这里取 token。
- * 登录/注册接口由页面调，store 只收结果。
+ * 登录态 store：token 与当前用户信息，utils/request.ts 直接从这里取 token。
+ * persist 整份 state；登录、登出会连带清理字典、档案、身材缓存，避免串账号。
  */
 export const useUserStore = defineStore('user', {
   state: (): UserState => ({
@@ -30,7 +33,7 @@ export const useUserStore = defineStore('user', {
     clear() {
       this.token = ''
       this.userInfo = null
-      useProfileDictionaryStore().reset()
+      resetUserSession()
     },
 
     /** 用本地 token 换取最新用户信息；失败返回 false */
@@ -49,16 +52,14 @@ export const useUserStore = defineStore('user', {
 
     /** 页面登录/注册成功后把接口结果交进来，统一把token 与用户信息保存 */
     setLoginResult(result: AuthLoginResp) {
+      this.clear()
       this.token = result.accessToken
       this.userInfo = {
         id: result.userId,
         nickname: result.nickname,
         avatar: result.avatar,
       }
-      // 拉取所有的字典
-      void useProfileDictionaryStore()
-        .init()
-        .catch(() => undefined)
+      initializeUserSession()
     },
   },
   persist: true,

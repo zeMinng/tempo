@@ -25,62 +25,54 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { onShow } from '@dcloudio/uni-app'
+import { computed } from 'vue'
 
-import ListCell, { type ListCellItem } from "@/components/ListCell.vue";
-import { useBodyStore } from "@/store/modules/body"
-import { useProfileDictionaryStore } from "@/store/modules/profile-dict"
-import { useTodayStore } from "@/store/modules/today";
-import type { TempoThing } from "@/types/item";
+import { getProfileMeasures } from '@/api/profile'
+import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
+import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
+import { useMeasurementsStore } from '@/store/modules/user/measurements'
+const measurements = useMeasurementsStore()
 
-const MEASURE_EDIT_PAGE = "/packageMine/pages/profile/edit";
+onShow(() => {
+  loadMeasures()
+})
 
-const body = useBodyStore();
-const profileDictionary = useProfileDictionaryStore();
-const today = useTodayStore();
-const CLOTH_LEAVES = computed(
-  () => profileDictionary.categories.find((node) => node.code === "clothing")?.children.map((child) => child.label) ?? [],
-);
-
-/** 表里只答「记了多少」，空值写「未填」，不留白行 */
-const bodyRows = computed(() =>
-  body.measures.map((item) => ({
-    label: item.label,
-    unit: item.unit,
-    value: item.value === null ? "未填" : `${item.value}`,
-  })),
-);
-
-function leafOf(thing: TempoThing): string {
-  return thing.category?.split("›").pop()?.trim() ?? "";
+// 获取身材尺码数据
+async function loadMeasures() {
+  measurements.set(await getProfileMeasures())
 }
 
-const archives = computed(() => today.things.filter((thing) => thing.form === "archive"));
-const clothes = computed(() =>
-  archives.value.filter((thing) => CLOTH_LEAVES.value.includes(leafOf(thing))),
-);
-const others = computed(() =>
-  archives.value.filter((thing) => !CLOTH_LEAVES.value.includes(leafOf(thing))),
-);
+/** 身材尺码 */
+// 计算身材尺码表格数据
+const bodyRows = computed(() =>
+  BODY_FIELDS.map((field) => {
+    const value = measurements.values[field.key]
+    return {
+      label: field.label,
+      unit: field.unit,
+      value: value === null || value === undefined ? '未填' : `${value}`,
+    }
+  }),
+)
+// 编辑页
+function toBody() {
+  uni.navigateTo({ url: '/packageMine/pages/profile/edit' })
+}
 
+/** 档案 */
 const entryItems = computed<ListCellItem[]>(() => [
   {
-    key: "closet",
-    title: "衣橱",
-    value: `${clothes.value.length} 件`,
-    to: "/packageMine/pages/profile/closet/index",
+    key: 'closet',
+    title: '衣橱',
+    to: '/packageMine/pages/profile/closet/index',
   },
   {
-    key: "archive",
-    title: "其他档案",
-    value: `${others.value.length} 件`,
-    to: "/packageMine/pages/profile/archive/index",
+    key: 'archive',
+    title: '其他档案',
+    to: '/packageMine/pages/profile/archive/index',
   },
-]);
-
-function toBody() {
-  uni.navigateTo({ url: MEASURE_EDIT_PAGE });
-}
+])
 </script>
 
 <style lang="scss" scoped>

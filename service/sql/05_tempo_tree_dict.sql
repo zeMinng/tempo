@@ -63,9 +63,9 @@ FROM (
   SELECT 'clothing', 1, '上衣', 'tops' UNION ALL SELECT 'clothing', 2, '裤子', 'pants' UNION ALL SELECT 'clothing', 3, '鞋', 'shoes' UNION ALL SELECT 'clothing', 4, '外套', 'outerwear' UNION ALL SELECT 'clothing', 5, '配饰', 'clothing_accessories'
 ) c JOIN sys_tree_dict_data p ON p.dict_type='tempo_profile_category' AND p.dict_value=c.parent_value;
 
--- New tree dictionary entry under System Management. Existing roles can grant its button permissions.
+-- 树形字典菜单：挂在 04 定义的 6105「字典管理」目录下。
 INSERT IGNORE INTO sys_menu VALUES
-  (6100, '树形字典', 1, 10, 'treeDict', 'system/treeDict/index', '', '', 1, 0, 'C', '0', '0', 'system:treeDict:list', 'tree', 'admin', sysdate(), '', NULL, '树形字典管理菜单'),
+  (6100, '树形字典', 6105, 2, 'treeDict', 'system/treeDict/index', '', '', 1, 0, 'C', '0', '0', 'system:treeDict:list', 'tree', 'admin', sysdate(), '', NULL, '树形字典管理菜单'),
   (6101, '树形字典查询', 6100, 1, '#', '', '', '', 1, 0, 'F', '0', '0', 'system:treeDict:query', '#', 'admin', sysdate(), '', NULL, ''),
   (6102, '树形字典新增', 6100, 2, '#', '', '', '', 1, 0, 'F', '0', '0', 'system:treeDict:add', '#', 'admin', sysdate(), '', NULL, ''),
   (6103, '树形字典修改', 6100, 3, '#', '', '', '', 1, 0, 'F', '0', '0', 'system:treeDict:edit', '#', 'admin', sysdate(), '', NULL, ''),
@@ -73,3 +73,6 @@ INSERT IGNORE INTO sys_menu VALUES
 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
   (1, 6100), (1, 6101), (1, 6102), (1, 6103), (1, 6104);
+
+
+

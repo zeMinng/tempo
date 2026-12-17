@@ -7,7 +7,7 @@ import {
   type ProfileCategoryOption,
   type ProfileDictionaryOption,
   type ProfileTemplateOption,
-} from '@/api/profile-dict'
+} from '@/api/dict'
 
 interface DictCache {
   categories: ProfileCategoryOption[]
@@ -16,8 +16,8 @@ interface DictCache {
 }
 
 /**
- * 个人档案字典：类别 / 位置 / 模板。
- * 登录后调 init 拉齐写进 state，页面直接取 state，不再请求。
+ * 档案字典 store：类别树、位置、模板三组选项，登录后拉一次全局复用。
+ * 数据来自 GET /app/dict/profile/*，单组失败保留旧缓存；persist 缓存，登出清空。
  */
 export const useProfileDictionaryStore = defineStore('profile-dict', {
   state: (): DictCache => ({
@@ -27,16 +27,17 @@ export const useProfileDictionaryStore = defineStore('profile-dict', {
   }),
 
   actions: {
-    /** 登录后调一次：三份并发拉齐，直接写 state */
+    /** 登录后调一次；单组失败只保留该组旧缓存，不影响其余分组 */
     async init() {
-      const [categories, places, templates] = await Promise.all([
+      Promise.allSettled([
         getProfileCategories(),
         getProfilePlaces(),
         getProfileTemplates(),
-      ])
-      this.categories = categories
-      this.places = places
-      this.templates = templates
+      ]).then(([categories, places, templates]) => {
+        if (categories.status === 'fulfilled') this.categories = categories.value
+        if (places.status === 'fulfilled') this.places = places.value
+        if (templates.status === 'fulfilled') this.templates = templates.value
+      })
     },
 
     /** 登出时清空，下次登录重新拉 */
@@ -46,7 +47,5 @@ export const useProfileDictionaryStore = defineStore('profile-dict', {
       this.templates = []
     },
   },
-
-  /** 落本地，冷启动直接恢复 */
   persist: true,
 })

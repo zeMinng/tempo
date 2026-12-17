@@ -57,6 +57,12 @@
       </view>
 
       <text class="footnote">档案只存参数，不进首页也不催提醒</text>
+      <view class="actions">
+        <wd-button block size="large" @click="editArchive">编辑档案</wd-button>
+        <wd-button block size="large" type="danger" variant="plain" @click="deleteArchive"
+          >删除</wd-button
+        >
+      </view>
     </template>
   </view>
 </template>
@@ -65,24 +71,56 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 
-import { useBodyStore } from '@/store/modules/body'
-import { useTodayStore } from '@/store/modules/today'
-import type { TempoThing } from '@/types/item'
+import {
+  deleteProfileArchive,
+  getProfileArchive,
+  getProfileMeasures,
+  type ProfileArchive,
+} from '@/api/profile'
+import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
+import { useArchiveStore } from '@/store/modules/user/archive'
+import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { categoryRoot, displayCategory } from '@/utils/home-entry'
 
-const today = useTodayStore()
-const body = useBodyStore()
-const thing = ref<TempoThing | null>(null)
+const archives = useArchiveStore()
+const measurements = useMeasurementsStore()
+const thing = ref<ProfileArchive | null>(null)
 
-onLoad((query) => {
+onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id) {
-    thing.value = today.findThingById(id)
+    const [archive, measures] = await Promise.all([getProfileArchive(id), getProfileMeasures()])
+    measurements.set(measures)
+    archives.upsert(archive)
+    thing.value = archive
   }
   if (thing.value) {
     uni.setNavigationBarTitle({ title: thing.value.title })
   }
 })
+
+function editArchive() {
+  if (thing.value)
+    uni.navigateTo({
+      url: `/packageRecord/pages/item/create?kind=thing&form=archive&id=${thing.value.id}`,
+    })
+}
+
+function deleteArchive() {
+  if (!thing.value) return
+  uni.showModal({
+    title: '删除档案',
+    content: `确定删除「${thing.value.title}」吗？`,
+    confirmText: '删除',
+    confirmColor: '#d94b45',
+    success: async ({ confirm }) => {
+      if (!confirm || !thing.value) return
+      await deleteProfileArchive(thing.value.id)
+      archives.remove(thing.value.id)
+      uni.navigateBack()
+    },
+  })
+}
 
 const kicker = computed(() => displayCategory(thing.value?.category))
 
@@ -123,12 +161,12 @@ function diffText(label: string, mine: number | null): string {
 }
 
 const bodyRows = computed(() =>
-  body.measures.map((item) => {
-    const mine = item.value === null ? null : Number(item.value)
+  BODY_FIELDS.map((field) => {
+    const mine = measurements.values[field.key] ?? null
     return {
-      diff: diffText(item.label, mine),
-      label: item.label,
-      value: mine === null ? '未填' : `${mine} ${item.unit}`,
+      diff: diffText(field.label, mine),
+      label: field.label,
+      value: mine === null ? '未填' : `${mine} ${field.unit}`,
     }
   }),
 )
@@ -137,7 +175,21 @@ const bodyRows = computed(() =>
 <style lang="scss" scoped>
 .page {
   width: 100%;
-  padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 32rpx calc(300rpx + env(safe-area-inset-bottom));
+}
+
+.actions {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1px solid $tempo-line;
+  background: $tempo-panel;
 }
 
 /* 名字在导航栏，这里只留一行归属，别和大标题抢层级 */

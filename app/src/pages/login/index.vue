@@ -9,7 +9,7 @@
           >
           <text class="brand-wordmark">TEMPO</text>
           <text class="brand-title">{{ config.appName }}</text>
-          <text class="brand-slogan">{{ slogan }}</text>
+          <text class="brand-slogan">{{ config.appSlogan }}</text>
         </view>
 
         <!-- #ifdef MP-WEIXIN -->
@@ -54,13 +54,9 @@ import { ref } from 'vue'
 import { wechatLogin } from '@/api/auth'
 import { config } from '@/config'
 import { useUserStore } from '@/store/modules/user'
-
 const userStore = useUserStore()
-const loading = ref(false)
+
 const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight ?? 0)
-const slogan = config.appSlogan.includes('|')
-  ? config.appSlogan.split('|').pop()!.trim()
-  : config.appSlogan
 
 function getWechatLoginCode(): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -78,20 +74,13 @@ function getWechatLoginCode(): Promise<string> {
   })
 }
 
-function openOtherLogin() {
-  uni.navigateTo({ url: '/pages/login/account' })
-}
-
-function openRegister() {
-  uni.navigateTo({ url: '/pages/login/register' })
-}
-
+const loading = ref(false)
 async function handleWechatLogin() {
   if (loading.value) return
   loading.value = true
   try {
-    const result = await wechatLogin(await getWechatLoginCode())
-    userStore.setLoginResult(result)
+    const res = await wechatLogin(await getWechatLoginCode())
+    userStore.setLoginResult(res)
     uni.showToast({ icon: 'success', title: '登录成功' })
     uni.reLaunch({ url: '/pages/index/index' })
   } catch (error) {
@@ -101,6 +90,14 @@ async function handleWechatLogin() {
   } finally {
     loading.value = false
   }
+}
+
+function openOtherLogin() {
+  uni.navigateTo({ url: '/pages/login/account' })
+}
+
+function openRegister() {
+  uni.navigateTo({ url: '/pages/login/register' })
 }
 
 function handleBrandClick() {

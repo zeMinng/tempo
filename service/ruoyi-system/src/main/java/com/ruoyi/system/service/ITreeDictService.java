@@ -12,6 +12,7 @@ public interface ITreeDictService
     int updateType(TreeDictType type);
     void deleteTypes(Long[] ids);
     List<TreeDictData> selectNodes(String dictType);
+    List<TreeDictData> selectNodeTree(String dictType);
     TreeDictData selectNodeById(Long id);
     int insertNode(TreeDictData data);
     int updateNode(TreeDictData data);

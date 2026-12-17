@@ -1,6 +1,5 @@
 package com.ruoyi.web.controller.system;
 
-import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -32,7 +31,7 @@ public class TreeDictController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('system:treeDict:query')")
     @GetMapping("/tree/{dictType}")
-    public AjaxResult tree(@PathVariable String dictType) { return success(service.selectNodes(dictType)); }
+    public AjaxResult tree(@PathVariable String dictType) { return success(service.selectNodeTree(dictType)); }
 
     @PreAuthorize("@ss.hasPermi('system:treeDict:query')")
     @GetMapping("/node/{id}")

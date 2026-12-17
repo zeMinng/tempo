@@ -31,9 +31,15 @@
 
     <el-table v-loading="loading" :data="userList">
       <el-table-column label="用户 ID" prop="userId" width="100" align="center" />
-      <el-table-column label="昵称" prop="nickname" min-width="140" show-overflow-tooltip />
-      <el-table-column label="手机号" prop="phone" min-width="150" show-overflow-tooltip />
-      <el-table-column label="邮箱" prop="email" min-width="200" show-overflow-tooltip />
+      <el-table-column label="昵称" prop="nickname" min-width="140" show-overflow-tooltip>
+        <template #default="scope">{{ scope.row.nickname || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="手机号" prop="phone" min-width="150" show-overflow-tooltip>
+        <template #default="scope">{{ scope.row.phone || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="邮箱" prop="email" min-width="200" show-overflow-tooltip>
+        <template #default="scope">{{ scope.row.email || '—' }}</template>
+      </el-table-column>
       <el-table-column label="登录方式" prop="loginMethods" width="160" align="center">
         <template #default="scope">{{ scope.row.loginMethods || '—' }}</template>
       </el-table-column>

@@ -7,6 +7,7 @@ export function listTreeDictTypes(): Promise<AjaxResult<TreeDictType[]>> {
 }
 
 export function getTreeDict(dictType: string): Promise<AjaxResult<TreeDictData[]>> {
+  // The backend returns nested nodes with children, ready for tree tables/selectors.
   return request({ url: `/system/treeDict/tree/${dictType}`, method: 'get' })
 }
 

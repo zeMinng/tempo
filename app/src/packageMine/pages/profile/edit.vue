@@ -11,12 +11,7 @@
       center
       value-align="right"
     >
-      <wd-form-item
-        v-for="field in fields"
-        :key="field.key"
-        :prop="field.key"
-        title-width="200rpx"
-      >
+      <wd-form-item v-for="field in fields" :key="field.key" :prop="field.key" title-width="200rpx">
         <template #title>
           <text class="field-name">{{ field.label }}</text>
           <text class="field-unit">{{ field.unit }}</text>
@@ -40,46 +35,52 @@
     <text class="hint">留空就是不记录；脚长按鞋码表的毫米填，体重可带一位小数</text>
 
     <view class="bar">
-      <wd-button block size="large" @click="save">保存</wd-button>
+      <wd-button block size="large" :loading="saving" @click="save">保存</wd-button>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { onLoad } from '@dcloudio/uni-app'
 import type { FormSchema } from '@wot-ui/ui'
 import { reactive, ref } from 'vue'
 
-import { type BodyMeasure, useBodyStore } from '@/store/modules/body'
+import {
+  getProfileMeasures,
+  type ProfileMeasuresPayload,
+  updateProfileMeasures,
+} from '@/api/profile'
+import {
+  BODY_FIELDS,
+  BODY_FORM_FIELDS,
+  type BodyFormField,
+} from '@/packageMine/constants/body-measures'
+import { useMeasurementsStore } from '@/store/modules/user/measurements'
 import { createIssueCollector } from '@/utils/auth-form'
+const measurements = useMeasurementsStore()
 
-/** 只有一个地方改的单位不改数，改的是步进和精度 */
-const TUNING: Record<string, { step: number; precision: number; max: number }> = {
-  foot: { step: 5, precision: 0, max: 350 },
-  weight: { step: 0.5, precision: 1, max: 200 },
+onLoad(() => {
+  initView()
+})
+
+async function initView() {
+  measurements.set(await getProfileMeasures())
+  for (const field of BODY_FIELDS) {
+    model[field.key] = measurements.values[field.key] ?? ''
+  }
 }
-const DEFAULT_TUNING = { step: 1, precision: 0, max: 200 }
 
-interface Field extends BodyMeasure {
-  step: number
-  precision: number
-  max: number
-}
+/** 遍历表单 */
+const fields: BodyFormField[] = BODY_FORM_FIELDS // 表单项
 
+/** 接收表单数据 */
 type MeasureModel = Record<string, number | string>
-
-const body = useBodyStore()
-const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
-
-const fields: Field[] = body.measures.map((item) => ({
-  ...item,
-  ...(TUNING[item.key] ?? DEFAULT_TUNING),
-}))
-
-/** 空值用空串，交给组件显示「未填」，不让 null 混进受控输入 */
 const model = reactive<MeasureModel>(
-  Object.fromEntries(body.measures.map((item) => [item.key, item.value ?? ''])),
+  Object.fromEntries(BODY_FIELDS.map((field) => [field.key, ''])),
 )
 
+/** 保存身材信息 */
+const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
 const formSchema: FormSchema = {
   validate(value) {
     const form = createIssueCollector<MeasureModel>()
@@ -93,19 +94,30 @@ const formSchema: FormSchema = {
     return form.issues
   },
 }
-
+const saving = ref(false) // 保存中：既给按钮转圈，也挡住连点导致的重复提交
 async function save() {
+  if (saving.value) return
+
   const validation = await formRef.value?.validate()
   if (!validation?.valid) return
 
-  const patch: Record<string, number | null> = {}
+  const patch = {} as ProfileMeasuresPayload
   for (const field of fields) {
     const raw = model[field.key]
     const value = typeof raw === 'number' ? raw : Number(raw)
     patch[field.key] = raw === '' || !Number.isFinite(value) ? null : value
   }
-  body.update(patch)
-  uni.navigateBack()
+
+  saving.value = true
+  try {
+    await updateProfileMeasures(patch)
+    measurements.set(patch)
+    uni.navigateBack()
+  } catch {
+    uni.showToast({ title: '保存失败，请重试', icon: 'none' })
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 

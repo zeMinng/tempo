@@ -1,0 +1,12 @@
+target/
+*/target/
+logs/
+*.log
+.idea/
+*.iml
+.git/
+sql/
+doc/
+bin/
+ry.sh
+ry.bat

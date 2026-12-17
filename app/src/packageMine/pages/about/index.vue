@@ -36,7 +36,6 @@ import { useToast } from '@wot-ui/ui'
 import { computed } from 'vue'
 
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
-
 import { config } from '@/config'
 
 const toast = useToast('about')

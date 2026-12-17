@@ -1,6 +1,9 @@
 package com.ruoyi.system.service.impl;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +58,28 @@ public class TreeDictServiceImpl implements ITreeDictService
     }
 
     @Override public List<TreeDictData> selectNodes(String dictType) { return mapper.selectNodes(dictType); }
+
+    @Override
+    public List<TreeDictData> selectNodeTree(String dictType)
+    {
+        List<TreeDictData> rows = mapper.selectNodes(dictType);
+        Map<Long, TreeDictData> nodes = new HashMap<>();
+        for (TreeDictData row : rows)
+        {
+            row.setChildren(new ArrayList<>());
+            nodes.put(row.getTreeDictCode(), row);
+        }
+        List<TreeDictData> roots = new ArrayList<>();
+        for (TreeDictData row : rows)
+        {
+            TreeDictData parent = row.getParentId() == null || row.getParentId() == 0L
+                    ? null : nodes.get(row.getParentId());
+            if (parent == null) roots.add(row);
+            else parent.getChildren().add(row);
+        }
+        return roots;
+    }
+
     @Override public TreeDictData selectNodeById(Long id) { return mapper.selectNodeById(id); }
 
     @Override

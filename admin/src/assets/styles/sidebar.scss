@@ -54,7 +54,7 @@
       display: none;
     }
 
-    a {
+    a:not(.sidebar-logo-link) {
       display: inline-block;
       width: 100%;
       overflow: hidden;
@@ -76,10 +76,6 @@
       white-space: nowrap !important;
       height: 44px !important;
       line-height: 44px !important;
-    }
-
-    .el-menu-item .el-menu-tooltip__trigger {
-      display: inline-block !important;
     }
 
     // menu hover
@@ -210,15 +206,18 @@
       margin-left: 54px;
     }
 
-    .sub-menu-title-noDropdown {
+    .submenu-title-noDropdown {
       padding: 0 !important;
       position: relative;
 
-      .el-tooltip {
+      .el-menu-tooltip__trigger {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
         padding: 0 !important;
 
         .svg-icon {
-          margin-left: 20px;
+          margin: 0 !important;
         }
       }
     }
@@ -228,11 +227,11 @@
 
       &>.el-sub-menu__title {
         padding: 0 !important;
+        justify-content: center;
 
         .svg-icon {
-          margin-left: 20px;
+          margin: 0 !important;
         }
-
       }
     }
 
