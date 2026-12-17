@@ -12,6 +12,7 @@
       />
 
       <wd-tabs
+        :key="tabKey"
         v-model="activeCat"
         custom-class="head-tabs"
         color="#171717"
@@ -22,17 +23,26 @@
       </wd-tabs>
     </view>
 
-    <view v-if="rows.length" class="list">
-      <ListCell :items="rows" />
-    </view>
+    <scroll-view scroll-y class="body" :lower-threshold="120" @scrolltolower="loadMore">
+      <view v-if="rows.length" class="list">
+        <ListCell :items="rows" />
+      </view>
 
-    <view v-else class="empty">
-      <wd-empty :tip="emptyText" />
-    </view>
+      <view v-else class="empty">
+        <wd-empty :tip="emptyText" />
+      </view>
 
-    <view v-if="archives.length" class="foot">
-      <text>{{ loading ? '加载中…' : hasMore ? '上拉加载更多' : '没有更多了' }}</text>
-    </view>
+      <view v-if="archives.length" class="foot">
+        <wd-loadmore
+          custom-class="foot-more"
+          :state="moreState"
+          loading-text="加载中…"
+          finished-text="没有更多了"
+        />
+      </view>
+
+      <view class="body-pad" />
+    </scroll-view>
 
     <view class="bar">
       <wd-button block size="large" type="primary" @click="addArchive">新增档案</wd-button>
@@ -41,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { onLoad, onReachBottom } from '@dcloudio/uni-app'
+import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref, unref, watch } from 'vue'
 
 import {
@@ -59,17 +69,22 @@ onLoad(() => {
   initView()
 })
 
-/** 触底也是 initView：页码往后挪一页，再拉同一套条件 */
-onReachBottom(() => {
+/** 列表自己 scroll，触底也是 initView：页码往后挪一页，再拉同一套条件 */
+function loadMore() {
   if (loading.value || !hasMore.value) return
   params.value.pageNum += 1
   initView()
-})
+}
 
 /** 列表状态由本页自己持有，不走 store */
 const loading = ref(false)
 /** 本页返回条数少于 pageSize，就是最后一页了 */
 const hasMore = ref(false)
+
+/** 交给 wd-loadmore：undefined＝还有下一页但没在加载，组件什么都不渲染 */
+const moreState = computed<'loading' | 'finished' | undefined>(() =>
+  loading.value ? 'loading' : hasMore.value ? undefined : 'finished',
+)
 
 /** Tabs 来自服务端给的一级分类分布：全部 + 有数据的分类 */
 const categoryCounts = ref<ProfileArchiveCategoryCount[]>([])
@@ -78,6 +93,11 @@ const CATS = computed(() => [
   { key: ALL_CAT, label: '全部' },
   ...categoryCounts.value.map((cat) => ({ key: cat.categoryCode, label: cat.label })),
 ])
+/**
+ * wd-tabs 的指示线只在 mounted 时量一次，tab 数量变了不会重算。
+ * 这页的 tab 是接口回来后才补上的，所以 tab 集合一变就让它重挂，指示线才会量到最终位置。
+ */
+const tabKey = computed(() => CATS.value.map((cat) => cat.key).join('|'))
 
 /** 查询条件：全页一份，翻页只动 pageNum */
 const params = ref<ProfileArchiveQuery>({
@@ -164,11 +184,14 @@ function addArchive() {
 
 <style lang="scss" scoped>
 .page {
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
+  height: 100vh;
 }
 
 .head {
+  flex: none;
   overflow: hidden;
   padding: 8px 32rpx 0;
   background: $tempo-panel;
@@ -186,6 +209,17 @@ function addArchive() {
   }
 }
 
+/* head 留在流内，只有这块列表自己滚（同首页写法） */
+.body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 给固定的底部按钮让位 */
+.body-pad {
+  height: calc(180rpx + env(safe-area-inset-bottom));
+}
+
 .list {
   padding: 20rpx 32rpx 0;
 }
@@ -195,11 +229,7 @@ function addArchive() {
 }
 
 .foot {
-  padding: 28rpx 32rpx 0;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.4;
-  text-align: center;
+  padding: 12rpx 32rpx 0;
 }
 
 .bar {

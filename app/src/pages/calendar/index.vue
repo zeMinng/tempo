@@ -1,32 +1,17 @@
 <template>
   <view class="page">
-    <view class="head">
-      <text class="nav" @click="shiftMonth(-1)">上月</text>
-      <text class="month">{{ year }} 年 {{ month + 1 }} 月</text>
-      <text class="nav" @click="shiftMonth(1)">下月</text>
-    </view>
-
-    <view class="panel">
-      <view class="week-head">
-        <text v-for="label in WEEK" :key="label" class="week-label">{{ label }}</text>
-      </view>
-
-      <view class="days">
-        <view
-          v-for="cell in cells"
-          :key="cell.key"
-          class="day"
-          :class="{
-            'is-outside': !cell.inMonth,
-            'is-selected': cell.key === selected,
-            'is-today': cell.isToday,
-          }"
-          @click="select(cell.key)"
-        >
-          <text class="day-num">{{ cell.date }}</text>
-          <view v-if="cell.hasRecord" class="dot" />
-        </view>
-      </view>
+    <view class="panel cal">
+      <wd-calendar-view
+        :key="calKey"
+        v-model="selectedTs"
+        type="date"
+        :min-date="MIN_TS"
+        :max-date="MAX_TS"
+        :first-day-of-week="1"
+        :show-panel-title="false"
+        switch-mode="month"
+        :formatter="dayFormatter"
+      />
     </view>
 
     <view class="sec">
@@ -66,69 +51,65 @@
 
 <script setup lang="ts">
 import { onLoad } from '@dcloudio/uni-app'
+import type { CalendarDayItem } from '@wot-ui/ui/components/wd-calendar-view/types'
 import { computed, ref } from 'vue'
 
 import { useTodayStore } from '@/store/modules/today'
 import type { TempoRecord } from '@/types/item'
 
-const WEEK = ['一', '二', '三', '四', '五', '六', '日']
 const WEEK_FULL = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
+/** 记录按自然日存 YYYY-MM-DD，日历用当日零点的时间戳，两边都从这里对齐 */
 function toKey(target: Date): string {
   const month = `${target.getMonth() + 1}`.padStart(2, '0')
   const day = `${target.getDate()}`.padStart(2, '0')
   return `${target.getFullYear()}-${month}-${day}`
 }
+function toStamp(target: Date): number {
+  return new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime()
+}
 
 const today = useTodayStore()
 
-const initial = new Date()
-const year = ref(initial.getFullYear())
-const month = ref(initial.getMonth())
-const selected = ref(toKey(initial))
-const todayStr = toKey(initial)
+/** 只回看，不让选未来：最晚今天，历史给足十年 */
+const MAX_TS = toStamp(new Date())
+const MIN_TS = toStamp(new Date(2015, 0, 1))
+const TODAY_KEY = toKey(new Date(MAX_TS))
 
-/** 周一开头，补齐整周；跨月日期淡显但可点，便于回看月初月末 */
-const cells = computed(() => {
-  const first = new Date(year.value, month.value, 1)
-  const offset = (first.getDay() + 6) % 7
-  const days = new Date(year.value, month.value + 1, 0).getDate()
-  const total = Math.ceil((offset + days) / 7) * 7
+const selectedTs = ref(MAX_TS)
+/** 从今天页的周日期条进来时选中的是别的月份，得让日历按新值重挂才停对月份 */
+const calKey = ref(0)
 
-  return Array.from({ length: total }, (ignored, index) => {
-    const day = new Date(year.value, month.value, index - offset + 1)
-    const key = toKey(day)
-    return {
-      date: day.getDate(),
-      hasRecord: today.recordDates.has(key),
-      inMonth: day.getMonth() === month.value,
-      isToday: key === todayStr,
-      key,
-    }
-  })
-})
-
+const selected = computed(() => toKey(new Date(selectedTs.value)))
 const selectedRecords = computed(() => today.recordsOf(selected.value))
 
-/** 从今天页的周日期条进来时带上 date，直接定位到那天 */
 onLoad((query) => {
   const date = typeof query?.date === 'string' ? query.date : ''
-  if (!date) {
-    return
-  }
   const target = new Date(`${date}T00:00:00`)
-  if (Number.isNaN(target.getTime())) {
+  if (!date || Number.isNaN(target.getTime())) {
     return
   }
-  selected.value = date
-  year.value = target.getFullYear()
-  month.value = target.getMonth()
+  selectedTs.value = toStamp(target)
+  calKey.value += 1
 })
 
 const selectedLabel = computed(() => {
-  const target = new Date(`${selected.value}T00:00:00`)
+  const target = new Date(selectedTs.value)
   return `${target.getMonth() + 1}月${target.getDate()}日 · ${WEEK_FULL[target.getDay()]}`
 })
+
+/** 有记录的日子在格底点一个点，今天再额外描一圈；wot 的日期格会把 customClass 透传出来 */
+function dayFormatter(day: CalendarDayItem): CalendarDayItem {
+  const key = toKey(new Date(day.date))
+  const classes = []
+  if (today.recordDates.has(key)) {
+    classes.push('has-record')
+  }
+  if (key === TODAY_KEY) {
+    classes.push('is-today')
+  }
+  return classes.length ? { ...day, customClass: classes.join(' ') } : day
+}
 
 /** 记录副文：类别 + 当次执行字段，一行读完 */
 function sub(record: TempoRecord): string {
@@ -139,16 +120,6 @@ function sub(record: TempoRecord): string {
     )
   }
   return parts.filter(Boolean).join(' · ')
-}
-
-function shiftMonth(step: number) {
-  const target = new Date(year.value, month.value + step, 1)
-  year.value = target.getFullYear()
-  month.value = target.getMonth()
-}
-
-function select(key: string) {
-  selected.value = key
 }
 </script>
 
@@ -161,88 +132,58 @@ function select(key: string) {
   background: $tempo-bg;
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16rpx 4rpx 20rpx;
-}
-.month {
-  color: $tempo-ink;
-  font-size: 30rpx;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.nav {
-  padding: 8rpx;
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  line-height: 1.4;
-}
-
 .panel {
   border-radius: 8px;
   background: $tempo-panel;
 }
 
-.week-head {
-  display: flex;
-  padding: 20rpx 12rpx 8rpx;
-}
-.week-label {
-  flex: 1;
-  color: $tempo-ink3;
-  font-size: 20rpx;
-  line-height: 1.4;
-  text-align: center;
-}
+.cal {
+  overflow: hidden;
 
-.days {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 0 12rpx 20rpx;
-}
-.day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 14.2857%;
-  height: 84rpx;
-}
-.day-num {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52rpx;
-  height: 52rpx;
-  border-radius: 50%;
-  color: $tempo-ink;
-  font-size: 26rpx;
-  line-height: 1;
-}
-.day.is-outside .day-num {
-  color: $tempo-ink3;
-  opacity: 0.5;
-}
-.day.is-today .day-num {
-  background: $tempo-ink;
-  color: $tempo-panel;
-  font-weight: 600;
-}
-.day.is-selected:not(.is-today) .day-num {
-  border: 1rpx solid $tempo-ink;
-}
-.dot {
-  width: 6rpx;
-  height: 6rpx;
-  margin-top: 6rpx;
-  border-radius: 50%;
-  background: $tempo-ink;
-}
-.day.is-today .dot {
-  background: $tempo-ink3;
+  /* 面板默认按 60px 一行写死高度，5 行和 6 行的月份会差一行，这里让它跟着内容走 */
+  :deep(.wd-month-panel__container) {
+    height: auto !important;
+  }
+
+  :deep(.wd-calendar-view) {
+    --wot-calendar-view-controls-padding: 12rpx 8rpx;
+    --wot-calendar-view-control-icon-color: #{$tempo-ink3};
+    --wot-calendar-view-weeks-padding: 16rpx 12rpx 4rpx;
+    --wot-calendar-view-week-font-size: 20rpx;
+    --wot-calendar-view-week-color: #{$tempo-ink3};
+    --wot-calendar-view-item-padding: 0 12rpx 12rpx;
+    --wot-calendar-view-day-height: 52px;
+    --wot-calendar-view-day-font-size: 26rpx;
+    --wot-calendar-view-day-color: #{$tempo-ink};
+    --wot-calendar-view-color-active: #{$tempo-ink};
+    --wot-calendar-view-color-selected: #{$tempo-panel};
+    --wot-calendar-view-color-disabled: #{$tempo-ink3};
+    --wot-calendar-view-border-radius-active: 8px;
+  }
+
+  /* 有记录：格底一个小点；今天有记录时就是常驻的那个点 */
+  :deep(.wd-month__day.has-record)::after {
+    position: absolute;
+    bottom: 10rpx;
+    left: 50%;
+    width: 6rpx;
+    height: 6rpx;
+    border-radius: 50%;
+    background: $tempo-ink3;
+    content: '';
+    transform: translateX(-50%);
+  }
+
+  /* 选中那格是深色底，点要反过来 */
+  :deep(.wd-month__day.is-selected.has-record)::after {
+    background: $tempo-panel;
+  }
+
+  /* 今天：没被选中时描一圈，用 inset 阴影免得文字挪位 */
+  :deep(.wd-month__day.is-today:not(.is-selected) .wd-month__day-container) {
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1rpx $tempo-ink;
+  }
 }
 
 .sec {

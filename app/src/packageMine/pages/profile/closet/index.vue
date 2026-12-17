@@ -12,6 +12,7 @@
       />
 
       <wd-tabs
+        :key="tabKey"
         v-model="activeCat"
         custom-class="head-tabs"
         color="#171717"
@@ -22,31 +23,40 @@
       </wd-tabs>
     </view>
 
-    <view v-if="tiles.length" class="grid">
-      <view
-        v-for="tile in tiles"
-        :key="tile.id"
-        class="tile"
-        hover-class="tile-hover"
-        @click="openThing(tile.id)"
-      >
-        <view class="cover">
-          <text class="cover-letter">{{ tile.letter }}</text>
-        </view>
-        <view class="tile-body">
-          <text class="tile-name">{{ tile.title }}</text>
-          <text class="tile-spec">{{ tile.spec }}</text>
+    <scroll-view scroll-y class="body" :lower-threshold="120" @scrolltolower="loadMore">
+      <view v-if="tiles.length" class="grid">
+        <view
+          v-for="tile in tiles"
+          :key="tile.id"
+          class="tile"
+          hover-class="tile-hover"
+          @click="openThing(tile.id)"
+        >
+          <view class="cover">
+            <text class="cover-letter">{{ tile.letter }}</text>
+          </view>
+          <view class="tile-body">
+            <text class="tile-name">{{ tile.title }}</text>
+            <text class="tile-spec">{{ tile.spec }}</text>
+          </view>
         </view>
       </view>
-    </view>
 
-    <view v-else class="empty">
-      <wd-empty :tip="emptyText" />
-    </view>
+      <view v-else class="empty">
+        <wd-empty :tip="emptyText" />
+      </view>
 
-    <view v-if="archives.length" class="foot">
-      <text>{{ loading ? '加载中…' : hasMore ? '上拉加载更多' : '没有更多了' }}</text>
-    </view>
+      <view v-if="archives.length" class="foot">
+        <wd-loadmore
+          custom-class="foot-more"
+          :state="moreState"
+          loading-text="加载中…"
+          finished-text="没有更多了"
+        />
+      </view>
+
+      <view class="body-pad" />
+    </scroll-view>
 
     <view class="bar">
       <wd-button block size="large" type="primary" @click="addCloth">新增衣物</wd-button>
@@ -55,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { onReachBottom, onShow } from '@dcloudio/uni-app'
+import { onShow } from '@dcloudio/uni-app'
 import { computed, ref, unref, watch } from 'vue'
 
 import { getProfileArchives, type ProfileArchive, type ProfileArchiveQuery } from '@/api/profile'
@@ -69,17 +79,22 @@ onShow(() => {
   initView()
 })
 
-/** 触底也是 initView：页码往后挪一页，再拉同一套条件 */
-onReachBottom(() => {
+/** 列表自己 scroll，触底也是 initView：页码往后挪一页，再拉同一套条件 */
+function loadMore() {
   if (loading.value || !hasMore.value) return
   params.value.pageNum += 1
   initView()
-})
+}
 
 /** 列表状态由本页自己持有，不走 store */
 const loading = ref(false)
 /** 本页返回条数少于 pageSize，就是最后一页了 */
 const hasMore = ref(false)
+
+/** 交给 wd-loadmore：undefined＝还有下一页但没在加载，组件什么都不渲染 */
+const moreState = computed<'loading' | 'finished' | undefined>(() =>
+  loading.value ? 'loading' : hasMore.value ? undefined : 'finished',
+)
 
 /** 字典里的「衣物」节点，叶子取它下面的 children */
 const clothing = computed(() =>
@@ -93,6 +108,8 @@ const CATS = computed(() => [
   { key: ALL_CAT, label: '全部' },
   ...LEAVES.value.map((leaf) => ({ key: leaf.code, label: leaf.label })),
 ])
+/** wd-tabs 指示线只在 mounted 量一次，tab 集合一变就重挂，避免字典晚到时线停在旧位置 */
+const tabKey = computed(() => CATS.value.map((cat) => cat.key).join('|'))
 // 切 tab 就是把条件恢复默认再拉
 watch(activeCat, resetQuery)
 
@@ -173,11 +190,14 @@ function addCloth() {
 
 <style lang="scss" scoped>
 .page {
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
+  height: 100vh;
 }
 
 .head {
+  flex: none;
   overflow: hidden;
   padding: 8px 32rpx 0;
   background: $tempo-panel;
@@ -193,6 +213,17 @@ function addCloth() {
     --wot-tabs-nav-bg: transparent;
     --wot-tabs-nav-item-padding: 22rpx 26rpx;
   }
+}
+
+/* head 留在流内，只有这块列表自己滚（同首页写法） */
+.body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 给固定的底部按钮让位 */
+.body-pad {
+  height: calc(180rpx + env(safe-area-inset-bottom));
 }
 
 .grid {
@@ -260,11 +291,7 @@ function addCloth() {
 }
 
 .foot {
-  padding: 28rpx 32rpx 0;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.4;
-  text-align: center;
+  padding: 12rpx 32rpx 0;
 }
 
 .bar {
