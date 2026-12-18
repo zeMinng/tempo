@@ -142,6 +142,19 @@ public class TokenService
         return createToken(claims);
     }
 
+    public void revokeAppSessions(Long userId)
+    {
+        Collection<String> accessKeys = redisCache.keys(CacheConstants.APP_LOGIN_TOKEN_KEY + "*");
+        if (accessKeys != null)
+        {
+            for (String key : accessKeys)
+            {
+                LoginUser loginUser = redisCache.getCacheObject(key);
+                if (loginUser != null && userId.equals(loginUser.getUserId())) redisCache.deleteObject(key);
+            }
+        }
+    }
+
     /**
      * 验证令牌有效期，相差不足20分钟，自动刷新缓存
      * 

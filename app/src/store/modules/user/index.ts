@@ -36,7 +36,7 @@ export const useUserStore = defineStore('user', {
       resetUserSession()
     },
 
-    /** 用本地 token 换取最新用户信息；失败返回 false */
+    /** 用本地 Access Token 换取最新用户信息；401 由请求层处理，其余失败保留登录态。 */
     async refreshProfile(): Promise<boolean> {
       if (!this.token) {
         return false
@@ -46,6 +46,7 @@ export const useUserStore = defineStore('user', {
         this.userInfo = { id: profile.id, nickname: profile.nickname, avatar: profile.avatar }
         return true
       } catch {
+        // request 层仅对 401 清理登录态；网络错误和服务端故障保留本地会话。
         return false
       }
     },
@@ -61,6 +62,7 @@ export const useUserStore = defineStore('user', {
       }
       initializeUserSession()
     },
+
   },
   persist: true,
 })

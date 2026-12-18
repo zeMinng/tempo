@@ -16,9 +16,6 @@ public class WechatSession
     /** 微信unionid（可空） */
     private String unionid;
 
-    /** 会话密钥（仅服务端保存） */
-    private String sessionKey;
-
     public String getAppid()
     {
         return appid;
@@ -49,13 +46,4 @@ public class WechatSession
         this.unionid = unionid;
     }
 
-    public String getSessionKey()
-    {
-        return sessionKey;
-    }
-
-    public void setSessionKey(String sessionKey)
-    {
-        this.sessionKey = sessionKey;
-    }
 }

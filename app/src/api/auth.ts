@@ -68,6 +68,10 @@ export function bindWechat(code: string) {
   return http.post<boolean>('/auth/identity/wechat-bind', { code }, { showError: false })
 }
 
+export function unbindIdentity(type: 'EMAIL' | 'PHONE' | 'WECHAT', target: string, code: string) {
+  return http.post<boolean>('/auth/identity/unbind', { type, target, code }, { showError: false })
+}
+
 export interface AppIdentity {
   type: 'EMAIL' | 'PHONE' | 'WECHAT'
   maskedValue: string

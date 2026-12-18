@@ -29,7 +29,7 @@ public class WechatApiClient
     private String secret;
 
     /**
-     * 用小程序登录凭证 code 换取 openid/unionid/session_key。
+     * 用小程序登录凭证 code 换取 openid/unionid。
      */
     public WechatSession code2Session(String code)
     {
@@ -58,7 +58,6 @@ public class WechatApiClient
         session.setAppid(appid);
         session.setOpenid(openid);
         session.setUnionid(json.getString("unionid"));
-        session.setSessionKey(json.getString("session_key"));
         return session;
     }
 

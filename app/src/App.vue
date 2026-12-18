@@ -5,7 +5,7 @@ import { useUserStore } from '@/store/modules/user'
 import { setUnauthorizedHandler } from '@/utils/request'
 
 onLaunch(() => {
-  // 本地有 token 时，启动即校验并恢复登录态；失败由请求层统一跳转登录页
+  // 本地有 token 时，启动即校验；仅 401 会清登录态并跳转，网络或服务端故障保留登录态。
   const userStore = useUserStore()
   setUnauthorizedHandler(() => userStore.clear())
   userStore.refreshProfile()
