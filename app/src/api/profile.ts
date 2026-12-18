@@ -63,20 +63,20 @@ export function updateProfileMeasures(payload: ProfileMeasuresPayload) {
   return http.put<void>('/app/profile/measures/update', payload)
 }
 
-export function getProfileArchives(data: ProfileArchiveQuery) {
-  return http.get<ProfileArchivePage>('/app/profile/archives', { data })
+export function getProfileArchives(params: ProfileArchiveQuery) {
+  return http.get<ProfileArchivePage>('/app/profile/archives', { data: params})
 }
 
 export function getProfileArchive(id: string | number) {
   return http.get<ProfileArchive>(`/app/profile/archives/${id}`)
 }
 
-export function createProfileArchive(payload: ProfileArchivePayload) {
-  return http.post<ProfileArchive>('/app/profile/archives/add', payload)
+export function createProfileArchive(params: ProfileArchivePayload) {
+  return http.post<ProfileArchive>('/app/profile/archives/add', params)
 }
 
-export function updateProfileArchive(id: string | number, payload: ProfileArchivePayload) {
-  return http.put<ProfileArchive>(`/app/profile/archives/update/${id}`, payload)
+export function updateProfileArchive(id: string | number, params: ProfileArchivePayload) {
+  return http.put<ProfileArchive>(`/app/profile/archives/update/${id}`, params)
 }
 
 export function deleteProfileArchive(id: string | number) {

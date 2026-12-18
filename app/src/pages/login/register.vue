@@ -133,12 +133,12 @@ async function register() {
   loading.value = true
   try {
     // 接口在页面里调，store 只负责收登录态
-    const result = await registerAccount(
-      resolveIdentityType(target),
+    const result = await registerAccount({
+      code: formModel.code.trim(),
+      password: formModel.password,
       target,
-      formModel.code.trim(),
-      formModel.password,
-    )
+      type: resolveIdentityType(target),
+    })
     userStore.setLoginResult(result)
     uni.showToast({ icon: 'success', title: '注册成功' })
     uni.reLaunch({ url: '/pages/index/index' })

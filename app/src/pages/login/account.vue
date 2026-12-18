@@ -73,8 +73,11 @@ async function handleLogin() {
 
   loading.value = true
   try {
-    const identity = resolveIdentityType(formModel.target.trim())
-    const result = await passwordLogin(identity, formModel.target.trim(), formModel.password)
+    const result = await passwordLogin({
+      password: formModel.password,
+      target: formModel.target.trim(),
+      type: resolveIdentityType(formModel.target.trim()),
+    })
     userStore.setLoginResult(result)
     uni.showToast({ icon: 'success', title: '登录成功' })
     uni.reLaunch({ url: '/pages/index/index' })

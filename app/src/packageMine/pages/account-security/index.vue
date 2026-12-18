@@ -248,11 +248,11 @@ async function bind() {
 
   binding.value = true
   try {
-    await bindIdentity(
-      resolveIdentityType(bindModel.target.trim()),
-      bindModel.target.trim(),
-      bindModel.code.trim(),
-    )
+    await bindIdentity({
+      code: bindModel.code.trim(),
+      target: bindModel.target.trim(),
+      type: resolveIdentityType(bindModel.target.trim()),
+    })
     bindModel.target = ''
     bindModel.code = ''
     await refresh()
@@ -321,12 +321,12 @@ async function savePassword() {
 
   savingPassword.value = true
   try {
-    await setPassword(
-      resolveIdentityType(passwordModel.target.trim()),
-      passwordModel.target.trim(),
-      passwordModel.code.trim(),
-      passwordModel.password,
-    )
+    await setPassword({
+      code: passwordModel.code.trim(),
+      password: passwordModel.password,
+      target: passwordModel.target.trim(),
+      type: resolveIdentityType(passwordModel.target.trim()),
+    })
     passwordModel.target = ''
     passwordModel.code = ''
     passwordModel.password = ''
