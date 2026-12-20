@@ -12,7 +12,6 @@ const config = defineConfig({
   lang: 'zh-CN',
   locales: i18n,
   // 站点是纯深色品牌页，锁定外观，避免文档页与首页一深一浅
-  appearance: false,
   cleanUrls: true,
   lastUpdated: true,
   // 站点根目录即 docs/；README、三端源码不参与构建
