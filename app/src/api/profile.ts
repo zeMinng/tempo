@@ -1,5 +1,5 @@
 import type { Field } from '@/types/field'
-import { http } from '@/utils/request'
+import { request } from '@/utils/request'
 
 export interface ProfileMeasuresPayload {
   shoulder: number | null
@@ -55,30 +55,30 @@ export interface ProfileArchivePage {
   categoryCounts: ProfileArchiveCategoryCount[]
 }
 
-export function getProfileMeasures() {
-  return http.get<ProfileMeasuresPayload>('/app/profile/measures')
+export const getProfileMeasures = () => {
+  return request.get<ProfileMeasuresPayload>('/app/profile/measures')
 }
 
-export function updateProfileMeasures(payload: ProfileMeasuresPayload) {
-  return http.put<void>('/app/profile/measures/update', payload)
+export const updateProfileMeasures = (data: ProfileMeasuresPayload) => {
+  return request.put<void>('/app/profile/measures/update', data)
 }
 
-export function getProfileArchives(params: ProfileArchiveQuery) {
-  return http.get<ProfileArchivePage>('/app/profile/archives', { data: params})
+export const getProfileArchives = (params: ProfileArchiveQuery) => {
+  return request.get<ProfileArchivePage>('/app/profile/archives', { params })
 }
 
-export function getProfileArchive(id: string | number) {
-  return http.get<ProfileArchive>(`/app/profile/archives/${id}`)
+export const getProfileArchive = (id: string | number) => {
+  return request.get<ProfileArchive>(`/app/profile/archives/${id}`)
 }
 
-export function createProfileArchive(params: ProfileArchivePayload) {
-  return http.post<ProfileArchive>('/app/profile/archives/add', params)
+export const createProfileArchive = (data: ProfileArchivePayload) => {
+  return request.post<ProfileArchive>('/app/profile/archives/add', data)
 }
 
-export function updateProfileArchive(id: string | number, params: ProfileArchivePayload) {
-  return http.put<ProfileArchive>(`/app/profile/archives/update/${id}`, params)
+export const updateProfileArchive = (id: string | number, data: ProfileArchivePayload) => {
+  return request.put<ProfileArchive>(`/app/profile/archives/update/${id}`, data)
 }
 
-export function deleteProfileArchive(id: string | number) {
-  return http.delete<void>(`/app/profile/archives/delete/${id}`)
+export const deleteProfileArchive = (id: string | number) => {
+  return request.delete<void>(`/app/profile/archives/delete/${id}`)
 }

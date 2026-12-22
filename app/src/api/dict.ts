@@ -1,4 +1,4 @@
-import { http } from '@/utils/request'
+import { request } from '@/utils/request'
 
 export interface ProfileCategoryOption {
   id: number
@@ -26,16 +26,16 @@ export interface ProfileTemplateOption {
 }
 
 // 类别
-export function getProfileCategories() {
-  return http.get<ProfileCategoryOption[]>('/app/dict/profile/categories', { showError: false })
+export const getProfileCategories = () => {
+  return request.get<ProfileCategoryOption[]>('/app/dict/profile/categories', { showError: false })
 }
 
 // 位置
-export function getProfilePlaces() {
-  return http.get<ProfileDictionaryOption[]>('/app/dict/profile/places', { showError: false })
+export const getProfilePlaces = () => {
+  return request.get<ProfileDictionaryOption[]>('/app/dict/profile/places', { showError: false })
 }
 
 // 模板
-export function getProfileTemplates() {
-  return http.get<ProfileTemplateOption[]>('/app/dict/profile/templates', { showError: false })
+export const getProfileTemplates = () => {
+  return request.get<ProfileTemplateOption[]>('/app/dict/profile/templates', { showError: false })
 }

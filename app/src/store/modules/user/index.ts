@@ -1,12 +1,9 @@
 import { defineStore } from 'pinia'
 
-import { getProfile } from '@/api/auth'
-import type { AuthLoginResp, UserInfo } from '@/types/api'
+import type { AuthLoginResp, AuthProfileResp, UserInfo } from '@/types/api'
+import { resetUnauthorizedState } from '@/utils/request'
 
-import {
-  initializeUserSession,
-  resetUserSession,
-} from '../../session'
+import { initializeUserSession, resetUserSession } from '../../session'
 interface UserState {
   token: string
   userInfo: UserInfo | null
@@ -36,23 +33,15 @@ export const useUserStore = defineStore('user', {
       resetUserSession()
     },
 
-    /** 用本地 Access Token 换取最新用户信息；401 由请求层处理，其余失败保留登录态。 */
-    async refreshProfile(): Promise<boolean> {
-      if (!this.token) {
-        return false
-      }
-      try {
-        const profile = await getProfile()
-        this.userInfo = { id: profile.id, nickname: profile.nickname, avatar: profile.avatar }
-        return true
-      } catch {
-        // request 层仅对 401 清理登录态；网络错误和服务端故障保留本地会话。
-        return false
-      }
+    /** 页面拿到接口结果后写进来，store 不自己发请求 */
+    setProfile(profile: AuthProfileResp) {
+      this.userInfo = { id: profile.id, nickname: profile.nickname, avatar: profile.avatar }
     },
 
     /** 页面登录/注册成功后把接口结果交进来，统一把token 与用户信息保存 */
     setLoginResult(result: AuthLoginResp) {
+      // 登录成功后复位 401 处理标记，否则本次会话后续再收到 401 将不再清理登录态
+      resetUnauthorizedState()
       this.clear()
       this.token = result.accessToken
       this.userInfo = {
@@ -62,7 +51,6 @@ export const useUserStore = defineStore('user', {
       }
       initializeUserSession()
     },
-
   },
   persist: true,
 })

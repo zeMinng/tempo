@@ -51,9 +51,24 @@
     <view v-if="supply && !isArchive" class="bar">
       <view class="bar-inner">
         <template v-if="supply.form === 'consume'">
-          <wd-button v-if="supply.active" block size="large" variant="plain" @click="doFinish">用完了</wd-button>
-          <wd-button v-else-if="(supply.stock ?? 0) > 0" block size="large" type="primary" @click="doOpen">开启一件</wd-button>
-          <wd-button block size="large" :type="supply.active ? 'primary' : 'info'" @click="doRestock">又买了一瓶</wd-button>
+          <wd-button v-if="supply.active" block size="large" variant="plain" @click="doFinish"
+            >用完了</wd-button
+          >
+          <wd-button
+            v-else-if="(supply.stock ?? 0) > 0"
+            block
+            size="large"
+            type="primary"
+            @click="doOpen"
+            >开启一件</wd-button
+          >
+          <wd-button
+            block
+            size="large"
+            :type="supply.active ? 'primary' : 'info'"
+            @click="doRestock"
+            >又买了一瓶</wd-button
+          >
         </template>
         <template v-else>
           <wd-button block size="large" type="primary" @click="doReplace">换新了</wd-button>
@@ -73,10 +88,12 @@ import { onLoad } from '@dcloudio/uni-app'
 import { useToast } from '@wot-ui/ui'
 import { computed, ref } from 'vue'
 
+import type { SupplyAction } from '@/api/supply'
+import { getSupply, logSupply, pauseSupply } from '@/api/supply'
+import { getTask } from '@/api/task'
 import ProgressRing from '@/components/ProgressRing.vue'
 import { useTodayStore } from '@/store/modules/today'
 import type { TempoSupply } from '@/types/supply'
-import type { SupplyAction } from '@/api/supply'
 import { buildSupplyEntry, displayCategory, remainingOf } from '@/utils/home-entry'
 
 const toast = useToast('supply-detail')
@@ -86,8 +103,8 @@ const supply = ref<TempoSupply | null>(null)
 onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id) {
-    supply.value = await today.loadSupply(id)
-    if (supply.value.taskId) await today.loadTask(supply.value.taskId)
+    supply.value = today.upsertSupply(await getSupply(id))
+    if (supply.value.taskId) today.upsertTask(await getTask(supply.value.taskId))
   }
 })
 
@@ -238,18 +255,24 @@ async function act(kind: SupplyAction, message: string, amount?: number) {
   if (!supply.value || busy.value) return
   busy.value = true
   try {
-    supply.value = await today.actOnSupply(supply.value, kind, amount)
+    supply.value = today.upsertSupply(await logSupply({ id: supply.value.id, kind, amount }))
     toast.success(message)
-    if (supply.value.taskId) await today.loadTask(supply.value.taskId)
+    if (supply.value.taskId) today.upsertTask(await getTask(supply.value.taskId))
     if (kind === 'replace') backToHome()
   } finally {
     busy.value = false
   }
 }
 
-function doReplace() { void act('replace', '已换新，下一轮从现在开始') }
-function doFinish() { void act('finish', '已记为用完') }
-function doOpen() { void act('open', '已开启') }
+function doReplace() {
+  void act('replace', '已换新，下一轮从现在开始')
+}
+function doFinish() {
+  void act('finish', '已记为用完')
+}
+function doOpen() {
+  void act('open', '已开启')
+}
 
 async function doRestock() {
   const price = await new Promise<string | null>((resolve) => {
@@ -274,7 +297,9 @@ async function togglePause() {
   if (!supply.value || busy.value) return
   busy.value = true
   try {
-    supply.value = await today.toggleSupplyPause(supply.value)
+    supply.value = today.upsertSupply(
+      await pauseSupply({ id: supply.value.id, paused: !supply.value.paused }),
+    )
     toast.info(supply.value.paused ? '已暂停' : '已恢复')
   } finally {
     busy.value = false
