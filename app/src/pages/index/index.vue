@@ -12,7 +12,7 @@
 
     <!-- 两个主操作：主按钮实心，次按钮描边 -->
     <view class="quick">
-      <wd-button type="primary" size="large" block icon="plus" @click="createItem">新建事项</wd-button>
+      <wd-button type="primary" size="large" block icon="plus" @click="createTask">新建事项</wd-button>
       <wd-button variant="plain" size="large" block icon="gift" @click="comingSoon('添加物件')">
         添加物件
       </wd-button>
@@ -106,8 +106,8 @@
         </view>
       </template>
 
-      <view v-if="thingCards.length" class="objects">
-        <view v-for="card in thingCards" :key="card.id" class="object" @click="openThing(card)">
+      <view v-if="supplyCards.length" class="objects">
+        <view v-for="card in supplyCards" :key="card.id" class="object" @click="openSupply(card)">
           <text class="obj-name">{{ card.title }}</text>
           <wd-progress
             :class="card.tone === 'soon' ? 'obj-progress is-soon' : 'obj-progress'"
@@ -165,14 +165,14 @@ import { computed, ref } from 'vue'
 
 import { useAuthGuard } from '@/composables/use-auth-guard'
 import { useTodayStore } from '@/store/modules/today'
-import type { TempoThing } from '@/types/item'
-import { buildBuckets, buildThingEntry, type HomeEntry, leadOf } from '@/utils/home-entry'
+import type { TempoSupply } from '@/types/supply'
+import { buildBuckets, buildSupplyEntry, type HomeEntry, leadOf } from '@/utils/home-entry'
 
 useAuthGuard()
 
 const toast = useToast('home')
 const today = useTodayStore()
-const { items, things } = storeToRefs(today)
+const { tasks, supplies } = storeToRefs(today)
 
 const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
@@ -212,28 +212,28 @@ onPageScroll((event) => {
 
 /* ── 分区：与清单页同一套判定，首页不再自己算一遍 ── */
 
-const buckets = computed(() => buildBuckets(items.value, things.value))
+const buckets = computed(() => buildBuckets(tasks.value, supplies.value))
 
 /** 事与物分家：事走今天/本周/在推进，物只在物件状态，避免同一行出现两次 */
-function onlyItems(rows: HomeEntry[]): HomeEntry[] {
-  return rows.filter((row) => row.kind === 'item')
+function onlyTasks(rows: HomeEntry[]): HomeEntry[] {
+  return rows.filter((row) => row.kind === 'task')
 }
 
-const itemBuckets = computed(() => ({
-  action: onlyItems(buckets.value.action),
-  progress: onlyItems(buckets.value.progress),
-  upcoming: onlyItems(buckets.value.upcoming),
+const taskBuckets = computed(() => ({
+  action: onlyTasks(buckets.value.action),
+  progress: onlyTasks(buckets.value.progress),
+  upcoming: onlyTasks(buckets.value.upcoming),
 }))
 
-const actionCount = computed(() => itemBuckets.value.action.length)
+const actionCount = computed(() => taskBuckets.value.action.length)
 
 const overdueCount = computed(
-  () => itemBuckets.value.action.filter((row) => (row.daysLeft ?? 0) < 0).length,
+  () => taskBuckets.value.action.filter((row) => (row.daysLeft ?? 0) < 0).length,
 )
 
 /** 本周视图：要处理 + 七天内的都进这张卡，按剩余天数排 */
 const weekEntries = computed<HomeEntry[]>(() =>
-  [...itemBuckets.value.action, ...itemBuckets.value.upcoming]
+  [...taskBuckets.value.action, ...taskBuckets.value.upcoming]
     // eslint-disable-next-line unicorn/no-array-sort -- 已复制一份，不动 bucket 原数组
     .sort((left, right) => (left.daysLeft ?? 99) - (right.daysLeft ?? 99)),
 )
@@ -242,7 +242,7 @@ const weekCount = computed(() => weekEntries.value.length)
 
 /* ── 完成度 ───────────────────────────────── */
 
-const todayRecords = computed(() => today.recordsOf(dateKey(new Date())))
+const todayRecords = computed(() => today.recordsOf(dateKey(new Date())).filter((row) => row.status === 'done'))
 const doneToday = computed(() => todayRecords.value.length)
 const todayTotal = computed(() => doneToday.value + actionCount.value)
 
@@ -250,7 +250,7 @@ const todayTotal = computed(() => doneToday.value + actionCount.value)
 const weekDone = computed(() => {
   let count = 0
   for (let offset = 0; offset > -7; offset -= 1) {
-    count += today.recordsOf(dateKey(dayAt(offset))).length
+    count += today.recordsOf(dateKey(dayAt(offset))).filter((row) => row.status === 'done').length
   }
   return count
 })
@@ -283,7 +283,7 @@ const emptyTip = computed(() =>
 /** 今天看 action 分区（与“待处理”同口径），其它日期按剩余天数取 */
 const filteredRows = computed<HomeEntry[]>(() =>
   dayOffset.value === 0
-    ? itemBuckets.value.action
+    ? taskBuckets.value.action
     : weekEntries.value.filter((row) => row.daysLeft === dayOffset.value),
 )
 
@@ -302,12 +302,12 @@ function selectDay(offset: number) {
 const PROGRESS_PREVIEW = 5
 const progressExpanded = ref(false)
 
-const progressCount = computed(() => itemBuckets.value.progress.length)
+const progressCount = computed(() => taskBuckets.value.progress.length)
 
 const progressRows = computed<HomeEntry[]>(() =>
   progressExpanded.value
-    ? itemBuckets.value.progress
-    : itemBuckets.value.progress.slice(0, PROGRESS_PREVIEW),
+    ? taskBuckets.value.progress
+    : taskBuckets.value.progress.slice(0, PROGRESS_PREVIEW),
 )
 
 const progressRest = computed(() => Math.max(0, progressCount.value - PROGRESS_PREVIEW))
@@ -324,7 +324,7 @@ function progressValueOf(row: HomeEntry): string {
 
 /* ── 物件状态 ─────────────────────────────── */
 
-interface ThingCard {
+interface SupplyCard {
   daysLeft: number
   id: string
   percent: number
@@ -333,10 +333,10 @@ interface ThingCard {
   tone?: 'overdue' | 'soon'
 }
 
-const thingCards = computed<ThingCard[]>(() =>
-  things.value
-    .map((thing: TempoThing) => {
-      const entry = buildThingEntry(thing)
+const supplyCards = computed<SupplyCard[]>(() =>
+  supplies.value
+    .map((thing: TempoSupply) => {
+      const entry = buildSupplyEntry(thing)
       return {
         daysLeft: entry.daysLeft ?? 0,
         id: thing.id,
@@ -366,20 +366,20 @@ function toneStyleOf(row: HomeEntry): string {
 }
 
 function open(row: HomeEntry) {
-  const url = row.thing
-    ? `/packageRecord/pages/thing/detail?id=${row.thing.id}`
-    : `/packageRecord/pages/item/detail?id=${row.item?.id ?? ''}`
+  const url = row.supply
+    ? `/packageRecord/pages/supply/detail?id=${row.supply.id}`
+    : `/packageRecord/pages/task/detail?id=${row.task?.id ?? ''}`
   uni.navigateTo({ url })
 }
 
-function openThing(card: ThingCard) {
-  uni.navigateTo({ url: `/packageRecord/pages/thing/detail?id=${card.id}` })
+function openSupply(card: SupplyCard) {
+  uni.navigateTo({ url: `/packageRecord/pages/supply/detail?id=${card.id}` })
 }
 
 /* ── 动作 ─────────────────────────────────── */
 
-function createItem() {
-  uni.navigateTo({ url: '/packageRecord/pages/item/entry' })
+function createTask() {
+  uni.navigateTo({ url: '/packageRecord/pages/task/entry' })
 }
 
 function comingSoon(name: string) {
@@ -388,10 +388,12 @@ function comingSoon(name: string) {
 
 
 
-onShow(() => {
+onShow(async () => {
   // 跨零点回到首页时，标题与“今天”要跟着系统日期重算
   dayOffset.value = 0
   syncTitle()
+  const end = dateKey(new Date())
+  await Promise.all([today.refreshAll(), today.loadRecords(dateKey(dayAt(-6)), end)])
 })
 </script>
 

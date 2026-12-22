@@ -32,7 +32,7 @@
         />
 
         <wd-form-item
-          v-if="isThing"
+          v-if="isSupply"
           title="位置"
           is-link
           :value="form.place"
@@ -221,7 +221,7 @@
         <wd-form-item :title="attrTitle" :value="attrHint" />
 
         <wd-form-item
-          v-for="(row, index) in isThing ? form.attrs : form.fields"
+          v-for="(row, index) in isSupply ? form.attrs : form.fields"
           :key="index"
           :title-width="0"
         >
@@ -229,10 +229,10 @@
             <wd-input
               v-model="row.label"
               custom-class="attr-key"
-              :placeholder="isThing ? '如 尺寸' : '如 距离'"
+              :placeholder="isSupply ? '如 尺寸' : '如 距离'"
             />
             <wd-input v-model="row.value" custom-class="attr-value" placeholder="填值" />
-            <view class="attr-del" @click="removeAttr(isThing ? 'attrs' : 'fields', index)">
+            <view class="attr-del" @click="removeAttr(isSupply ? 'attrs' : 'fields', index)">
               <wd-icon name="delete" size="32rpx" />
             </view>
           </view>
@@ -243,7 +243,7 @@
             size="small"
             variant="text"
             custom-class="attr-add"
-            @click="addAttr(isThing ? 'attrs' : 'fields')"
+            @click="addAttr(isSupply ? 'attrs' : 'fields')"
           >
             + 加一条
           </wd-button>
@@ -327,12 +327,16 @@ import { onLoad } from '@dcloudio/uni-app'
 import { type FormSchema, useToast } from '@wot-ui/ui'
 import { computed, reactive, ref } from 'vue'
 
+import { createTask, updateTask } from '@/api/task'
+import { createSupply } from '@/api/supply'
 import { createProfileArchive, getProfileArchive, updateProfileArchive } from '@/api/profile'
 import { joinCategory } from '@/config/dict'
 import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
 import { useTodayStore } from '@/store/modules/today'
 import { useArchiveStore } from '@/store/modules/user/archive'
-import type { ItemField, ItemType, ThingForm } from '@/types/item'
+import type { Field } from '@/types/field'
+import type { TaskType } from '@/types/task'
+import type { SupplyForm } from '@/types/supply'
 
 const toast = useToast('item-create')
 const today = useTodayStore()
@@ -359,12 +363,12 @@ const NOTE_HINTS: Record<string, string> = {
   replace: '收在哪、多久换一次，写一句就够',
 }
 
-const LABEL_BY_FORM: Record<ThingForm, string> = {
+const LABEL_BY_FORM: Record<SupplyForm, string> = {
   archive: '档案',
   consume: '消耗',
   replace: '更换',
 }
-const LABEL_BY_TYPE: Record<ItemType, string> = {
+const LABEL_BY_TYPE: Record<TaskType, string> = {
   cycle: '周期',
   frequency: '频次',
   once: '单次',
@@ -373,22 +377,23 @@ const LABEL_BY_TYPE: Record<ItemType, string> = {
 }
 
 /** 入口页把类型选好再进来，本页只负责填表单；状态一律存原始值，展示名再查表 */
-const kind = ref<'item' | 'thing'>('thing')
-const thingForm = ref<ThingForm>('replace')
-const itemType = ref<ItemType>('cycle')
+const kind = ref<'task' | 'supply'>('supply')
+const supplyForm = ref<SupplyForm>('replace')
+const taskType = ref<TaskType>('cycle')
 const editingArchiveId = ref<string | null>(null)
+const editingTaskId = ref<string | null>(null)
 
-const isThing = computed(() => kind.value === 'thing')
+const isSupply = computed(() => kind.value === 'supply')
 
-const isArchive = computed(() => isThing.value && thingForm.value === 'archive')
-const isReplace = computed(() => isThing.value && thingForm.value === 'replace')
-const isConsume = computed(() => isThing.value && thingForm.value === 'consume')
+const isArchive = computed(() => isSupply.value && supplyForm.value === 'archive')
+const isReplace = computed(() => isSupply.value && supplyForm.value === 'replace')
+const isConsume = computed(() => isSupply.value && supplyForm.value === 'consume')
 
-const isCycle = computed(() => !isThing.value && itemType.value === 'cycle')
-const isFrequency = computed(() => !isThing.value && itemType.value === 'frequency')
-const isTotal = computed(() => !isThing.value && itemType.value === 'total')
-const isRemind = computed(() => !isThing.value && itemType.value === 'remind')
-const isOnce = computed(() => !isThing.value && itemType.value === 'once')
+const isCycle = computed(() => !isSupply.value && taskType.value === 'cycle')
+const isFrequency = computed(() => !isSupply.value && taskType.value === 'frequency')
+const isTotal = computed(() => !isSupply.value && taskType.value === 'total')
+const isRemind = computed(() => !isSupply.value && taskType.value === 'remind')
+const isOnce = computed(() => !isSupply.value && taskType.value === 'once')
 
 /**
  * 标题只由这一处派生：档案单独叫「新增档案」——它不进首页、也不催提醒，
@@ -398,37 +403,66 @@ const navTitle = computed(() => {
   if (isArchive.value) {
     return editingArchiveId.value ? '编辑档案' : '新增登记'
   }
-  return isThing.value
-    ? `新增物件 · ${LABEL_BY_FORM[thingForm.value]}`
-    : `新增事项 · ${LABEL_BY_TYPE[itemType.value]}`
+  return isSupply.value
+    ? `新增物件 · ${LABEL_BY_FORM[supplyForm.value]}`
+    : `${editingTaskId.value ? '编辑' : '新增'}事项 · ${LABEL_BY_TYPE[taskType.value]}`
 })
 
 /** 入口页把形态 / 类型带在 query 上，这里只负责落到本地状态 */
 onLoad(async (query) => {
+  const nextKind = query?.kind === 'task' ? 'task' : 'supply'
+  kind.value = nextKind
+
+  if (nextKind === 'supply') {
+    const form = query?.form as SupplyForm | undefined
+    if (form && LABEL_BY_FORM[form]) {
+      supplyForm.value = form
+    }
+  } else {
+    const type = query?.type as TaskType | undefined
+    if (type && LABEL_BY_TYPE[type]) {
+      taskType.value = type
+    }
+  }
+
   if (
     !profileDictionary.categories.length ||
     !profileDictionary.places.length ||
     !profileDictionary.templates.length
   ) {
-    await profileDictionary.init()
-  }
-  const nextKind = query?.kind === 'item' ? 'item' : 'thing'
-  kind.value = nextKind
-
-  if (nextKind === 'thing') {
-    const form = query?.form as ThingForm | undefined
-    if (form && LABEL_BY_FORM[form]) {
-      thingForm.value = form
-    }
-  } else {
-    const type = query?.type as ItemType | undefined
-    if (type && LABEL_BY_TYPE[type]) {
-      itemType.value = type
+    try {
+      await profileDictionary.init()
+    } catch {
+      toast.error('类别加载失败，请稍后重试')
     }
   }
 
   const id = typeof query?.id === 'string' ? query.id : ''
-  if (id && nextKind === 'thing' && thingForm.value === 'archive') {
+  if (id && nextKind === 'task') {
+    const task = await today.loadTask(id)
+    editingTaskId.value = id
+    taskType.value = task.type
+    form.title = task.title
+    form.note = task.note ?? ''
+    form.fields = (task.fields ?? []).map((field) => ({ ...field }))
+    form.cycleDays = String(task.cycleDays ?? 7)
+    form.quotaPeriod = task.quotaPeriod ?? '本周'
+    form.quotaTarget = String(task.quotaTarget ?? 3)
+    form.totalTarget = String(task.totalTarget ?? 100)
+    form.totalUnit = task.totalUnit ?? '次'
+    form.deadline = task.deadline ?? ''
+    form.remindDate = task.remindDate ?? ''
+    form.remindTime = task.remindTime?.slice(0, 5) ?? '09:00'
+    form.categoryCode = task.categoryCode ?? ''
+    const root = profileDictionary.categories.find((node) => node.code === form.categoryCode)
+    const parent = profileDictionary.categories.find((node) =>
+      node.children.some((leaf) => leaf.code === form.categoryCode),
+    )
+    form.categoryRoot = root?.label ?? parent?.label ?? ''
+    form.categoryLeaf = parent?.children.find((leaf) => leaf.code === form.categoryCode)?.label ?? ''
+    categoryValue.value = form.categoryCode
+  }
+  if (id && nextKind === 'supply' && supplyForm.value === 'archive') {
     const archive = await getProfileArchive(id)
     archives.upsert(archive)
     editingArchiveId.value = String(archive.id)
@@ -454,11 +488,11 @@ onLoad(async (query) => {
 })
 
 /** 当前形态或类型，作为查表键：物件看形态，事项看类型 */
-const formKey = computed(() => (isThing.value ? thingForm.value : itemType.value))
+const formKey = computed(() => (isSupply.value ? supplyForm.value : taskType.value))
 
 const titlePlaceholder = computed(() => `例如 ${TITLE_SAMPLES[formKey.value] ?? ''}`)
 const notePlaceholder = computed(() =>
-  isThing.value
+  isSupply.value
     ? (NOTE_HINTS[formKey.value] ?? '收在哪、注意什么，写一句就够')
     : '为什么要做、做到什么算完，写一句就够',
 )
@@ -472,7 +506,7 @@ const categoryText = computed(() => {
 })
 
 const form = reactive({
-  attrs: [] as ItemField[],
+  attrs: [] as Field[],
   categoryCode: '',
   categoryLeaf: '',
   categoryRoot: '',
@@ -482,7 +516,7 @@ const form = reactive({
   daysPerUnit: '30',
   deadline: '',
   /** 事项的自定义字段，与物件的 attrs 分开存，切的形态不同互不干扰 */
-  fields: [] as ItemField[],
+  fields: [] as Field[],
   lastAt: '',
   note: '',
   place: '',
@@ -527,6 +561,12 @@ const formSchema: FormSchema = {
     }
     if (isFrequency.value && Number(model.quotaTarget) < 1) {
       issues.push({ message: '至少 1 次', path: ['quotaTarget'] })
+    }
+    if (isOnce.value && !model.deadline) {
+      issues.push({ message: '请选择截止日期', path: ['deadline'] })
+    }
+    if (isFrequency.value && Number(model.quotaTarget) > 100) {
+      issues.push({ message: '每轮最多 100 次', path: ['quotaTarget'] })
     }
     if (isTotal.value && Number(model.totalTarget) < 1) {
       issues.push({ message: '至少 1', path: ['totalTarget'] })
@@ -714,14 +754,14 @@ function removeAttr(key: 'attrs' | 'fields', index: number) {
 }
 
 const attrTitle = computed(() => {
-  if (!isThing.value) {
+  if (!isSupply.value) {
     return '自定义字段'
   }
   return isArchive.value ? '参数项' : '补充参数'
 })
 
 const attrHint = computed(() => {
-  if (!isThing.value) {
+  if (!isSupply.value) {
     return '不够用就自己加，如 距离 5'
   }
   return isArchive.value ? '至少填一项，如 尺寸、型号' : '可选，如 品牌、型号'
@@ -771,37 +811,38 @@ async function save() {
       return
     }
 
-    if (isThing.value) {
+    if (isSupply.value) {
       const attrs = form.attrs
         .filter((attr) => attr.label.trim() || attr.value.trim())
         .map((attr) => ({ label: attr.label.trim(), value: attr.value.trim() }))
 
-      const thing = today.addThing({
+      const supply = await createSupply({
         attrs,
         category,
         categoryCode: form.categoryCode || undefined,
         channel: form.channel.trim() || undefined,
         daysPerUnit: Number(form.daysPerUnit) || 1,
-        form: thingForm.value,
+        form: supplyForm.value,
         lastAt: form.lastAt || undefined,
         note: form.note.trim() || undefined,
         place: form.place || undefined,
         placeCode: form.placeCode || undefined,
-        price: Number.isFinite(price) && price > 0 ? price : undefined,
+        price: Number.isFinite(price) && price >= 0 ? price : undefined,
         replaceDays: Number(form.replaceDays) || 1,
         spec: form.spec.trim() || undefined,
         stock: Number(form.stock) || 0,
         title: form.title.trim(),
       })
 
+      today.upsertSupply(supply)
       toast.success('已添加')
       setTimeout(() => {
-        uni.redirectTo({ url: `/packageRecord/pages/thing/detail?id=${thing.id}` })
+        uni.redirectTo({ url: `/packageRecord/pages/supply/detail?id=${supply.id}` })
       }, 320)
       return
     }
 
-    const item = today.addItem({
+    const draft = {
       category,
       categoryCode: form.categoryCode || undefined,
       cycleDays: Number(form.cycleDays) || 1,
@@ -817,12 +858,16 @@ async function save() {
       title: form.title.trim(),
       totalTarget: Number(form.totalTarget) || 1,
       totalUnit: form.totalUnit.trim() || undefined,
-      type: itemType.value,
-    })
+      type: taskType.value,
+    }
+    const task = editingTaskId.value
+      ? await updateTask(editingTaskId.value, draft)
+      : await createTask(draft)
 
-    toast.success('已添加')
+    today.upsertTask(task)
+    toast.success(editingTaskId.value ? '已保存' : '已添加')
     setTimeout(() => {
-      uni.redirectTo({ url: `/packageRecord/pages/item/detail?id=${item.id}` })
+      uni.redirectTo({ url: `/packageRecord/pages/task/detail?id=${task.id}` })
     }, 320)
   } finally {
     saving.value = false

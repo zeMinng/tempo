@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <view v-if="!thing" class="card empty">
+    <view v-if="!supply" class="card empty">
       <text class="empty-text">物件不存在或已被删除</text>
     </view>
 
@@ -12,15 +12,15 @@
           <ProgressRing
             :days-left="left"
             :label="left <= 0 ? shortLabel : undefined"
-            :paused="thing.paused"
+            :paused="supply.paused"
             :ratio="ringRatio"
             :size="280"
-            :total-days="thing.spanDays"
-            :unit-text="left <= 0 ? '' : thing.form === 'consume' ? '天' : '天后'"
+            :total-days="supply.spanDays"
+            :unit-text="left <= 0 ? '' : supply.form === 'consume' ? '天' : '天后'"
           />
         </view>
 
-        <text class="title">{{ thing.title }}</text>
+        <text class="title">{{ supply.title }}</text>
         <text class="state" :class="{ 'is-alert': left < 0 }">{{ stateText }}</text>
         <text class="sub">{{ subline }}</text>
       </view>
@@ -39,31 +39,32 @@
       </view>
 
       <!-- 与更换型物件一对一的周期事项，从这里回到事项视角 -->
-      <view v-if="linkedItem" class="panel link" @click="openItem">
+      <view v-if="linkedTask" class="panel link" @click="openItem">
         <text class="link-label">对应事项</text>
-        <text class="link-title">{{ linkedItem.title }}</text>
+        <text class="link-title">{{ linkedTask.title }}</text>
         <text class="link-arrow">→</text>
       </view>
 
       <text class="footnote">所有动作都在这一步完成，首页只负责展示</text>
     </template>
 
-    <view v-if="thing && !isArchive" class="bar">
+    <view v-if="supply && !isArchive" class="bar">
       <view class="bar-inner">
-        <template v-if="thing.form === 'consume'">
-          <wd-button block size="large" variant="plain" @click="doFinish">用完了</wd-button>
-          <wd-button block size="large" type="primary" @click="doRestock">又买了一瓶</wd-button>
+        <template v-if="supply.form === 'consume'">
+          <wd-button v-if="supply.active" block size="large" variant="plain" @click="doFinish">用完了</wd-button>
+          <wd-button v-else-if="(supply.stock ?? 0) > 0" block size="large" type="primary" @click="doOpen">开启一件</wd-button>
+          <wd-button block size="large" :type="supply.active ? 'primary' : 'info'" @click="doRestock">又买了一瓶</wd-button>
         </template>
         <template v-else>
           <wd-button block size="large" type="primary" @click="doReplace">换新了</wd-button>
           <wd-button block size="large" variant="plain" type="info" @click="togglePause">
-            {{ thing.paused ? '恢复' : '暂停' }}
+            {{ supply.paused ? '恢复' : '暂停' }}
           </wd-button>
         </template>
       </view>
     </view>
 
-    <wd-toast selector="thing-detail" />
+    <wd-toast selector="supply-detail" />
   </view>
 </template>
 
@@ -74,35 +75,37 @@ import { computed, ref } from 'vue'
 
 import ProgressRing from '@/components/ProgressRing.vue'
 import { useTodayStore } from '@/store/modules/today'
-import type { TempoThing } from '@/types/item'
-import { buildThingEntry, displayCategory, remainingOf } from '@/utils/home-entry'
+import type { TempoSupply } from '@/types/supply'
+import type { SupplyAction } from '@/api/supply'
+import { buildSupplyEntry, displayCategory, remainingOf } from '@/utils/home-entry'
 
-const toast = useToast('thing-detail')
+const toast = useToast('supply-detail')
 const today = useTodayStore()
-const thing = ref<TempoThing | null>(null)
+const supply = ref<TempoSupply | null>(null)
 
-onLoad((query) => {
+onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id) {
-    thing.value = today.findThingById(id)
+    supply.value = await today.loadSupply(id)
+    if (supply.value.taskId) await today.loadTask(supply.value.taskId)
   }
 })
 
 /** 展示文案与首页同一套口径，不在这里另写一遍 */
 const entry = computed(() =>
-  thing.value
-    ? buildThingEntry(thing.value)
+  supply.value
+    ? buildSupplyEntry(supply.value)
     : { category: '', place: '', progressText: '', stateText: '', typeLabel: '' },
 )
 
-const left = computed(() => (thing.value ? remainingOf(thing.value) : 0))
+const left = computed(() => (supply.value ? remainingOf(supply.value) : 0))
 
 /** 档案型没有时间轴，环与动作条都不适用，只列参数 */
-const isArchive = computed(() => thing.value?.form === 'archive')
+const isArchive = computed(() => supply.value?.form === 'archive')
 
 /** 环画「还剩多少」；已经到期就画满，红环比空环保留信息 */
 const ringRatio = computed(() => {
-  const span = thing.value?.spanDays ?? 0
+  const span = supply.value?.spanDays ?? 0
   if (span <= 0) {
     return 0
   }
@@ -112,7 +115,7 @@ const ringRatio = computed(() => {
   return Math.min(1, Math.max(0, left.value / span))
 })
 
-const shortLabel = computed(() => (thing.value?.form === 'consume' ? '该补货' : '该换'))
+const shortLabel = computed(() => (supply.value?.form === 'consume' ? '该补货' : '该换'))
 
 /** 三形态的用户话术，页面只查表不判断 */
 const FORM_TEXT: Record<string, string> = {
@@ -122,14 +125,14 @@ const FORM_TEXT: Record<string, string> = {
 }
 
 const kicker = computed(() => {
-  const form = thing.value?.form
+  const form = supply.value?.form
   const kind = form ? FORM_TEXT[form] : ''
   return [kind, entry.value.category].filter(Boolean).join(' · ')
 })
 
 /** 环已经说了还剩多久，这里补一句「用了多久 / 该补货」 */
 const stateText = computed(() => {
-  const current = thing.value
+  const current = supply.value
   if (!current) {
     return ''
   }
@@ -148,7 +151,7 @@ const stateText = computed(() => {
 const subline = computed(() => entry.value.place)
 
 const cells = computed<{ label: string; value: string }[]>(() => {
-  const current = thing.value
+  const current = supply.value
   if (!current) {
     return []
   }
@@ -211,14 +214,14 @@ const cells = computed<{ label: string; value: string }[]>(() => {
   return rows
 })
 
-const linkedItem = computed(() => {
-  const id = thing.value?.itemId
-  return id ? today.findById(id) : null
+const linkedTask = computed(() => {
+  const id = supply.value?.taskId
+  return id ? today.findTaskById(id) : null
 })
 
 function openItem() {
-  if (linkedItem.value) {
-    uni.navigateTo({ url: `/packageRecord/pages/item/detail?id=${linkedItem.value.id}` })
+  if (linkedTask.value) {
+    uni.navigateTo({ url: `/packageRecord/pages/task/detail?id=${linkedTask.value.id}` })
   }
 }
 
@@ -229,37 +232,53 @@ function backToHome() {
   }, 400)
 }
 
-function doReplace() {
-  if (!thing.value) {
-    return
+const busy = ref(false)
+
+async function act(kind: SupplyAction, message: string, amount?: number) {
+  if (!supply.value || busy.value) return
+  busy.value = true
+  try {
+    supply.value = await today.actOnSupply(supply.value, kind, amount)
+    toast.success(message)
+    if (supply.value.taskId) await today.loadTask(supply.value.taskId)
+    if (kind === 'replace') backToHome()
+  } finally {
+    busy.value = false
   }
-  today.replaceThing(thing.value)
-  toast.success('已换新，下一轮从现在开始')
-  backToHome()
 }
 
-function doFinish() {
-  if (!thing.value) {
+function doReplace() { void act('replace', '已换新，下一轮从现在开始') }
+function doFinish() { void act('finish', '已记为用完') }
+function doOpen() { void act('open', '已开启') }
+
+async function doRestock() {
+  const price = await new Promise<string | null>((resolve) => {
+    uni.showModal({
+      title: '记录购买',
+      editable: true,
+      placeholderText: '购买金额，可留空',
+      success: (res) => resolve(res.confirm ? (res.content ?? '') : null),
+      fail: () => resolve(null),
+    })
+  })
+  if (price === null) return
+  const amount = price.trim() ? Number(price) : undefined
+  if (amount !== undefined && (!Number.isFinite(amount) || amount < 0)) {
+    toast.error('请输入有效金额')
     return
   }
-  today.finishThing(thing.value)
-  toast.info('已记为用完，记得补货')
+  await act('purchase', '已记录购买', amount)
 }
 
-function doRestock() {
-  if (!thing.value) {
-    return
+async function togglePause() {
+  if (!supply.value || busy.value) return
+  busy.value = true
+  try {
+    supply.value = await today.toggleSupplyPause(supply.value)
+    toast.info(supply.value.paused ? '已暂停' : '已恢复')
+  } finally {
+    busy.value = false
   }
-  today.restockThing(thing.value)
-  toast.success('已入库，按新的一瓶重新计时')
-}
-
-function togglePause() {
-  if (!thing.value) {
-    return
-  }
-  today.toggleThingPause(thing.value)
-  toast.info(thing.value.paused ? '已暂停' : '已恢复')
 }
 </script>
 

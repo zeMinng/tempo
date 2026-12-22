@@ -178,7 +178,7 @@ const emptyText = computed(() => {
 })
 
 function addArchive() {
-  uni.navigateTo({ url: '/packageRecord/pages/item/create?kind=thing&form=archive' })
+  uni.navigateTo({ url: '/packageRecord/pages/task/create?kind=supply&form=archive' })
 }
 </script>
 

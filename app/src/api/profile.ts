@@ -1,4 +1,4 @@
-import type { ItemField } from '@/types/item'
+import type { Field } from '@/types/field'
 import { http } from '@/utils/request'
 
 export interface ProfileMeasuresPayload {
@@ -19,7 +19,7 @@ export interface ProfileArchive {
   category?: string
   placeCode?: string
   place?: string
-  attrs: ItemField[]
+  attrs: Field[]
   note?: string
 }
 
@@ -28,7 +28,7 @@ export interface ProfileArchivePayload {
   categoryCode?: string
   placeCode?: string
   note?: string
-  attrs: ItemField[]
+  attrs: Field[]
 }
 
 export type ProfileArchiveScope = 'closet' | 'other'

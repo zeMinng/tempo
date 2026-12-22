@@ -50,12 +50,12 @@
 </template>
 
 <script setup lang="ts">
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import type { CalendarDayItem } from '@wot-ui/ui/components/wd-calendar-view/types'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { useTodayStore } from '@/store/modules/today'
-import type { TempoRecord } from '@/types/item'
+import type { TempoRecord } from '@/types/record'
 
 const WEEK_FULL = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
@@ -81,6 +81,14 @@ const selectedTs = ref(MAX_TS)
 const calKey = ref(0)
 
 const selected = computed(() => toKey(new Date(selectedTs.value)))
+async function loadMonth() {
+  const date = new Date(selectedTs.value)
+  const start = toKey(new Date(date.getFullYear(), date.getMonth(), 1))
+  const end = toKey(new Date(date.getFullYear(), date.getMonth() + 1, 0))
+  await today.loadRecords(start, end)
+}
+watch(selected, () => { void loadMonth() })
+onShow(() => { void loadMonth() })
 const selectedRecords = computed(() => today.recordsOf(selected.value))
 
 onLoad((query) => {

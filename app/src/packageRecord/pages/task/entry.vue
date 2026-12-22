@@ -25,7 +25,7 @@ const ARCHIVE_ITEMS: ListCellItem[] = [
     value: '存尺码型号',
     key: 'archive',
     title: '登记',
-    to: '/packageRecord/pages/item/create?kind=thing&form=archive',
+    to: '/packageRecord/pages/task/create?kind=supply&form=archive',
   },
 ]
 
@@ -35,13 +35,13 @@ const THING_ITEMS: ListCellItem[] = [
     value: '到期换新',
     key: 'replace',
     title: '更换',
-    to: '/packageRecord/pages/item/create?kind=thing&form=replace',
+    to: '/packageRecord/pages/task/create?kind=supply&form=replace',
   },
   {
     value: '用完补货',
     key: 'consume',
     title: '消耗',
-    to: '/packageRecord/pages/item/create?kind=thing&form=consume',
+    to: '/packageRecord/pages/task/create?kind=supply&form=consume',
   },
 ]
 
@@ -51,31 +51,31 @@ const ITEM_ITEMS: ListCellItem[] = [
     value: '隔几天一次',
     key: 'cycle',
     title: '周期',
-    to: '/packageRecord/pages/item/create?kind=item&type=cycle',
+    to: '/packageRecord/pages/task/create?kind=task&type=cycle',
   },
   {
     value: '一周几次',
     key: 'frequency',
     title: '频次',
-    to: '/packageRecord/pages/item/create?kind=item&type=frequency',
+    to: '/packageRecord/pages/task/create?kind=task&type=frequency',
   },
   {
     value: '攒到目标',
     key: 'total',
     title: '累计',
-    to: '/packageRecord/pages/item/create?kind=item&type=total',
+    to: '/packageRecord/pages/task/create?kind=task&type=total',
   },
   {
     value: '到期提醒',
     key: 'remind',
     title: '提醒',
-    to: '/packageRecord/pages/item/create?kind=item&type=remind',
+    to: '/packageRecord/pages/task/create?kind=task&type=remind',
   },
   {
     value: '按截止日',
     key: 'once',
     title: '单次',
-    to: '/packageRecord/pages/item/create?kind=item&type=once',
+    to: '/packageRecord/pages/task/create?kind=task&type=once',
   },
 ]
 </script>
