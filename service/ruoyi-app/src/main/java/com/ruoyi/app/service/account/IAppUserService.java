@@ -4,11 +4,10 @@ import com.ruoyi.app.domain.entity.AppUser;
 
 /**
  * C端用户业务层
- * 
+ *
  * @author tempo
  */
-public interface IAppUserService
-{
+public interface IAppUserService {
     /**
      * 根据用户ID查询用户
      */
@@ -27,7 +26,7 @@ public interface IAppUserService
     int updateUser(AppUser user);
 
     /**
-     * 删除用户（级联清理身份与微信绑定）
+     * 删除用户（级联清理统一身份绑定）
      */
     int deleteUserById(Long userId);
 }

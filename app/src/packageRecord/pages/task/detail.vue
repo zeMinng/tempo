@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <view v-if="!item" class="card">
+    <view v-if="!task" class="card">
       <view class="empty">
         <text class="empty-text">事项不存在或已被删除</text>
       </view>
@@ -16,26 +16,26 @@
         <view class="ring-wrap">
           <ProgressRing
             v-if="ringVisible"
-            :days-left="item.daysLeft ?? 0"
+            :days-left="task.daysLeft ?? 0"
             :label="ringLabel.value"
-            :paused="item.paused"
-            :ratio="ringRatio(item)"
+            :paused="task.paused"
+            :ratio="ringRatio(task)"
             :size="320"
-            :ticks="item.type === 'cycle'"
+            :ticks="task.type === 'cycle'"
             :unit-text="ringLabel.unit"
           />
-          <view v-else-if="item.type === 'once'" class="deadline">
+          <view v-else-if="task.type === 'once'" class="deadline">
             <text class="deadline-day">{{ dueDate.day }}</text>
             <text class="deadline-month">{{ dueDate.month }}</text>
           </view>
           <view v-else class="remind-mark">
-            <text class="remind-value">{{ item.lastDone ?? '未开始' }}</text>
+            <text class="remind-value">{{ task.lastDone ?? '未开始' }}</text>
             <text class="remind-unit">上次完成</text>
           </view>
         </view>
 
-        <text class="title">{{ item.title }}</text>
-        <text class="state" :class="{ 'is-alert': tone === 'overdue' }">{{ item.stateLabel }}</text>
+        <text class="title">{{ task.title }}</text>
+        <text class="state" :class="{ 'is-alert': tone === 'overdue' }">{{ task.stateLabel }}</text>
         <text class="sub">{{ subline }}</text>
       </view>
 
@@ -46,32 +46,32 @@
           <text class="card-value">{{ rhythmValue }}</text>
         </view>
 
-        <view v-if="item.type === 'frequency'" class="quota">
+        <view v-if="task.type === 'frequency'" class="quota">
           <view class="quota-dots">
             <view
-              v-for="index in item.quota?.target ?? 0"
+              v-for="index in task.quota?.target ?? 0"
               :key="index"
               class="quota-dot"
-              :class="{ 'is-filled': index <= (item.quota?.done ?? 0) }"
+              :class="{ 'is-filled': index <= (task.quota?.done ?? 0) }"
             />
           </view>
           <text class="quota-note">{{ quotaNote }}</text>
         </view>
 
-        <view v-else-if="item.type === 'total'" class="bar-wrap">
+        <view v-else-if="task.type === 'total'" class="bar-wrap">
           <view class="progress">
             <view
               class="progress-fill"
-              :style="{ width: `${Math.round(ringRatio(item) * 100)}%` }"
+              :style="{ width: `${Math.round(ringRatio(task) * 100)}%` }"
             />
           </view>
           <text class="quota-note">{{ totalNote }}</text>
         </view>
 
-        <view v-else-if="item.type === 'remind'" class="plain-rows">
+        <view v-else-if="task.type === 'remind'" class="plain-rows">
           <view class="plain-row">
             <text class="plain-k">频率</text>
-            <text class="plain-v">{{ item.cycleLabel }}</text>
+            <text class="plain-v">{{ task.cycleLabel }}</text>
           </view>
         </view>
 
@@ -97,47 +97,48 @@
       </view>
 
       <!-- 定义级字段：创建时填，属于事项本身 -->
-      <view v-if="item.fields?.length" class="card block-card">
+      <view v-if="task.fields?.length" class="card block-card">
         <text class="card-label">事项字段</text>
-        <view v-for="field in item.fields" :key="field.label" class="field-row">
+        <view v-for="field in task.fields" :key="field.label" class="field-row">
           <text class="plain-k">{{ field.label }}</text>
           <text class="plain-v">{{ field.value }}{{ field.unit ? ` ${field.unit}` : '' }}</text>
         </view>
       </view>
 
       <!-- 执行级字段：每次完成时填，只属于那一次 -->
-      <view v-if="item.lastLog" class="card block-card">
+      <view v-if="task.lastLog" class="card block-card">
         <view class="card-head">
           <text class="card-label">上次记录</text>
-          <text class="stamp">{{ item.lastLog.at }}</text>
+          <text class="stamp">{{ task.lastLog.at }}</text>
         </view>
-        <view v-for="field in item.lastLog.fields" :key="field.label" class="field-row">
+        <view v-for="field in task.lastLog.fields" :key="field.label" class="field-row">
           <text class="plain-k">{{ field.label }}</text>
           <text class="plain-v">{{ field.value }}{{ field.unit ? ` ${field.unit}` : '' }}</text>
         </view>
       </view>
 
-      <view v-if="item.note" class="card block-card">
-        <text class="note">{{ item.note }}</text>
+      <view v-if="task.note" class="card block-card">
+        <text class="note">{{ task.note }}</text>
       </view>
 
-      <text v-if="item.createdAt" class="footnote">创建于 {{ item.createdAt }}</text>
+      <text v-if="task.createdAt" class="footnote">创建于 {{ task.createdAt }}</text>
     </template>
 
-    <view v-if="item" class="bar">
+    <view v-if="task" class="bar">
       <view class="bar-inner">
-        <wd-button type="primary" size="large" block @click="complete">{{ primaryText }}</wd-button>
+        <wd-button v-if="!task.completed && !task.paused" type="primary" size="large" block @click="complete">{{ primaryText }}</wd-button>
         <view v-if="barMode === 'cycle'" class="bar-row">
           <wd-button variant="plain" type="info" size="large" block @click="skip">
             跳过本次
           </wd-button>
-          <wd-button variant="plain" type="info" size="large" block @click="pause">暂停</wd-button>
+          <wd-button variant="plain" type="info" size="large" block @click="pause">{{ task.paused ? '恢复' : '暂停' }}</wd-button>
         </view>
         <view v-else-if="barMode === 'count'" class="bar-row">
           <wd-button variant="plain" type="info" size="large" block @click="pause">
-            暂停
+            {{ task.paused ? '恢复' : '暂停' }}
           </wd-button>
         </view>
+        <view class="delete-action" @click="remove">删除事项</view>
       </view>
     </view>
     <wd-toast selector="detail" />
@@ -147,43 +148,47 @@
 <script setup lang="ts">
 import { onLoad } from '@dcloudio/uni-app'
 import { useToast } from '@wot-ui/ui'
+import { deleteTask } from '@/api/task'
 import { computed, ref } from 'vue'
 
 import ProgressRing from '@/components/ProgressRing.vue'
 import { useTodayStore } from '@/store/modules/today'
-import type { TempoItem } from '@/types/item'
-import { ringRatio, ringText, typeName } from '@/utils/item-display'
+import type { TempoTask } from '@/types/task'
+import { ringRatio, ringText, typeName } from '@/utils/task-display'
 
 const toast = useToast('detail')
 const today = useTodayStore()
-const item = ref<TempoItem | null>(null)
+const task = ref<TempoTask | null>(null)
 
-onLoad((query) => {
+onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id) {
-    item.value = today.findById(id)
+    task.value = await today.loadTask(id)
+    if (task.value.supplyId) {
+      uni.redirectTo({ url: `/packageRecord/pages/supply/detail?id=${task.value.supplyId}` })
+    }
   }
 })
 
 const tone = computed(() => {
-  if (item.value?.stateLabel === '已完成') {
+  if (task.value?.stateLabel === '已完成') {
     return 'done'
   }
-  return (item.value?.daysLeft ?? 0) < 0 ? 'overdue' : 'normal'
+  return (task.value?.daysLeft ?? 0) < 0 ? 'overdue' : 'normal'
 })
 
 /** 环只给三种有进度的类型，提醒页首用上次完成时间，一次性用日期块 */
 const ringVisible = computed(
   () =>
-    item.value?.type === 'cycle' ||
-    item.value?.type === 'frequency' ||
-    item.value?.type === 'total',
+    task.value?.type === 'cycle' ||
+    task.value?.type === 'frequency' ||
+    task.value?.type === 'total',
 )
 
-const ringLabel = computed(() => (item.value ? ringText(item.value) : { unit: '', value: '—' }))
+const ringLabel = computed(() => (task.value ? ringText(task.value) : { unit: '', value: '—' }))
 
 const kicker = computed(() => {
-  const current = item.value
+  const current = task.value
   if (!current) {
     return ''
   }
@@ -191,7 +196,7 @@ const kicker = computed(() => {
 })
 
 const barMode = computed(() => {
-  switch (item.value?.type) {
+  switch (task.value?.type) {
     case 'cycle': {
       return 'cycle'
     }
@@ -206,7 +211,7 @@ const barMode = computed(() => {
 })
 
 const primaryText = computed(() => {
-  switch (item.value?.type) {
+  switch (task.value?.type) {
     case 'cycle': {
       return '完成本次'
     }
@@ -236,7 +241,7 @@ function cnDate(text: string) {
 
 /** 节律节点：上次完成 → 今天 → 下次到期；下次就是今天时合并成一个点 */
 const nodes = computed(() => {
-  const current = item.value
+  const current = task.value
   if (!current) {
     return []
   }
@@ -265,7 +270,7 @@ const nodes = computed(() => {
 })
 
 const rhythmTitle = computed(() => {
-  switch (item.value?.type) {
+  switch (task.value?.type) {
     case 'frequency': {
       return '本轮额度'
     }
@@ -285,7 +290,7 @@ const rhythmTitle = computed(() => {
 })
 
 const rhythmValue = computed(() => {
-  const current = item.value
+  const current = task.value
   if (!current) {
     return ''
   }
@@ -317,7 +322,7 @@ const rhythmValue = computed(() => {
 })
 
 const quotaNote = computed(() => {
-  const quota = item.value?.quota
+  const quota = task.value?.quota
   if (!quota) {
     return ''
   }
@@ -329,7 +334,7 @@ const quotaNote = computed(() => {
 })
 
 const totalNote = computed(() => {
-  const current = item.value
+  const current = task.value
   if (!current?.progress) {
     return ''
   }
@@ -339,7 +344,7 @@ const totalNote = computed(() => {
 })
 
 const subline = computed(() => {
-  const current = item.value
+  const current = task.value
   if (!current) {
     return ''
   }
@@ -358,7 +363,7 @@ const subline = computed(() => {
 
 /** 一次性用截止日期大字替代环 */
 const dueDate = computed(() => {
-  const text = item.value?.periodEnd ?? item.value?.nextDue ?? ''
+  const text = task.value?.periodEnd ?? task.value?.nextDue ?? ''
   const cn = text.match(/(?<month>\d{1,2})月(?<day>\d{1,2})日/)
   if (cn?.groups) {
     return { day: cn.groups.day, month: `${cn.groups.month}月` }
@@ -371,7 +376,7 @@ const dueDate = computed(() => {
 })
 
 const gridItems = computed(() => {
-  const current = item.value
+  const current = task.value
   if (!current) {
     return []
   }
@@ -433,38 +438,101 @@ const gridItems = computed(() => {
   return rows
 })
 
-function complete() {
-  const current = item.value
-  if (!current) {
-    return
+const busy = ref(false)
+
+async function complete() {
+  const current = task.value
+  if (!current || busy.value) return
+  let amount = 1
+  if (current.type === 'total') {
+    const result = await new Promise<string | null>((resolve) => {
+      uni.showModal({
+        title: '记录增量',
+        editable: true,
+        placeholderText: current.progress?.unit || '请输入数量',
+        success: (res) => resolve(res.confirm ? (res.content || '') : null),
+        fail: () => resolve(null),
+      })
+    })
+    if (result === null) return
+    amount = Number(result)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('请输入大于零的数量')
+      return
+    }
   }
-  today.finish(current)
-  toast.success(`已完成「${current.title}」`)
-  setTimeout(() => {
-    uni.navigateBack()
-  }, 500)
+  const fields = []
+  for (const field of current.fields ?? []) {
+    const value = await new Promise<string | null>((resolve) => {
+      uni.showModal({
+        title: field.label,
+        editable: true,
+        placeholderText: field.unit || '填写本次记录',
+        success: (res) => resolve(res.confirm ? (res.content || field.value || '') : null),
+        fail: () => resolve(null),
+      })
+    })
+    if (value === null) return
+    fields.push({ ...field, value })
+  }
+  busy.value = true
+  try {
+    task.value = await today.finish(current, amount, fields)
+    toast.success(`已完成「${current.title}」`)
+    setTimeout(() => uni.navigateBack(), 500)
+  } finally {
+    busy.value = false
+  }
 }
 
-function skip() {
-  const current = item.value
-  if (!current) {
-    return
+async function skip() {
+  const current = task.value
+  if (!current || busy.value) return
+  busy.value = true
+  try {
+    task.value = await today.skip(current)
+    toast.info('已跳过本次')
+  } finally {
+    busy.value = false
   }
-  today.skip(current)
-  toast.info('已跳过本次，顺延到下一轮')
 }
 
-function pause() {
-  const current = item.value
-  if (!current) {
-    return
+async function pause() {
+  const current = task.value
+  if (!current || busy.value) return
+  busy.value = true
+  try {
+    task.value = await today.togglePause(current)
+    toast.info(task.value.paused ? '已暂停' : '已恢复')
+  } finally {
+    busy.value = false
   }
-  today.togglePause(current)
-  toast.info(current.paused ? '已暂停' : '已恢复')
 }
 
 function edit() {
-  toast.info('编辑功能即将开放')
+  if (!task.value) return
+  uni.navigateTo({ url: `/packageRecord/pages/task/create?kind=task&type=${task.value.type}&id=${task.value.id}` })
+}
+
+function remove() {
+  const current = task.value
+  if (!current || busy.value) return
+  uni.showModal({
+    title: '删除事项',
+    content: '删除后仍可在日历查看已有记录。',
+    success: async (res) => {
+      if (!res.confirm) return
+      busy.value = true
+      try {
+        await deleteTask(current.id)
+        await today.refreshAll()
+        toast.success('已删除')
+        setTimeout(() => uni.navigateBack(), 400)
+      } finally {
+        busy.value = false
+      }
+    },
+  })
 }
 </script>
 
@@ -834,6 +902,13 @@ function edit() {
   max-width: 100%;
   margin: 0 auto;
 }
+.delete-action {
+  padding-top: 16rpx;
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  text-align: center;
+}
+
 .bar-row {
   display: flex;
   gap: 16rpx;

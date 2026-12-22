@@ -13,59 +13,32 @@ export function sendAuthCode(type: 'EMAIL' | 'PHONE', target: string) {
   return http.post<boolean>('/auth/code/send', { type, target }, { showError: false })
 }
 
-export function passwordLogin(type: 'EMAIL' | 'PHONE', target: string, password: string) {
-  return http.post<AuthLoginResp>(
-    '/auth/password-login',
-    { type, target, password },
-    { showError: false },
-  )
+export function passwordLogin(params: AnyObject) {
+  return http.post<AuthLoginResp>('/auth/password-login', params, { showError: false })
 }
 
-export function registerAccount(
-  type: 'EMAIL' | 'PHONE',
-  target: string,
-  code: string,
-  password: string,
-) {
-  return http.post<AuthLoginResp>(
-    '/auth/register',
-    { type, target, code, password },
-    { showError: false },
-  )
+export function registerAccount(params: AnyObject) {
+  return http.post<AuthLoginResp>('/auth/register', params, { showError: false })
 }
 
-export function resetPassword(
-  type: 'EMAIL' | 'PHONE',
-  target: string,
-  code: string,
-  password: string,
-) {
-  return http.post<boolean>(
-    '/auth/password/reset',
-    { type, target, code, password },
-    { showError: false },
-  )
+export function resetPassword(params: AnyObject) {
+  return http.post<boolean>('/auth/password/reset', params, { showError: false })
 }
 
-export function setPassword(
-  type: 'EMAIL' | 'PHONE',
-  target: string,
-  code: string,
-  password: string,
-) {
-  return http.post<boolean>(
-    '/auth/password/set',
-    { type, target, code, password },
-    { showError: false },
-  )
+export function setPassword(params: AnyObject) {
+  return http.post<boolean>('/auth/password/set', params, { showError: false })
 }
 
-export function bindIdentity(type: 'EMAIL' | 'PHONE', target: string, code: string) {
-  return http.post<boolean>('/auth/identity/bind', { type, target, code }, { showError: false })
+export function bindIdentity(params: AnyObject) {
+  return http.post<boolean>('/auth/identity/bind', params, { showError: false })
 }
 
 export function bindWechat(code: string) {
   return http.post<boolean>('/auth/identity/wechat-bind', { code }, { showError: false })
+}
+
+export function unbindIdentity(params: AnyObject) {
+  return http.post<boolean>('/auth/identity/unbind', params, { showError: false })
 }
 
 export interface AppIdentity {

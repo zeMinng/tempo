@@ -1,73 +1,59 @@
 <template>
   <view class="page">
-    <view class="head">
-      <SpaceSwitcher />
-    </view>
-
     <view class="card">
       <view class="search">
-        <wd-search
-          v-model="keyword"
-          hide-cancel
-          placeholder-left
-          placeholder="搜索事项名称或备注"
-          @search="handleSearch"
-        />
+        <wd-search v-model="keyword" hide-cancel placeholder-left placeholder="搜索名称或备注" />
       </view>
-
-      <wd-tabs
-        v-model="activeType"
-        color="#171717"
-        inactive-color="#858480"
-        line-theme="underline"
-        :animated="false"
-      >
-        <wd-tab title="全部" name="all">
-          <view class="empty">
-            <text class="empty-text">还没有事项</text>
-          </view>
-        </wd-tab>
-        <wd-tab title="周期" name="cycle">
-          <view class="empty">
-            <text class="empty-text">还没有周期事项</text>
-          </view>
-        </wd-tab>
-        <wd-tab title="到期" name="deadline">
-          <view class="empty">
-            <text class="empty-text">还没有到期事项</text>
-          </view>
-        </wd-tab>
+      <wd-tabs v-model="activeType" color="#171717" inactive-color="#858480" line-theme="underline" :animated="false">
+        <wd-tab v-for="tab in tabs" :key="tab.key" :title="tab.label" :name="tab.key" />
       </wd-tabs>
+      <wd-cell-group v-if="rows.length" size="large">
+        <wd-cell v-for="row in rows" :key="row.id" :title="row.title"
+          :label="`${row.typeLabel} · ${row.category}`" :value="row.stateText"
+          is-link ellipsis @click="open(row)" />
+      </wd-cell-group>
+      <view v-else class="empty"><text class="empty-text">没有符合条件的任务或物件</text></view>
     </view>
-
     <view class="submit">
       <wd-button type="primary" size="large" block @click="openCreate">新建</wd-button>
     </view>
-    <wd-toast selector="items" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { useToast } from '@wot-ui/ui'
-import { ref } from 'vue'
-
-import SpaceSwitcher from '@/components/SpaceSwitcher.vue'
+import { onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
 import { useAuthGuard } from '@/composables/use-auth-guard'
+import { useTodayStore } from '@/store/modules/today'
+import { buildBuckets, type HomeEntry } from '@/utils/home-entry'
 
 useAuthGuard()
-const keyword = ref(''),
-  activeType = ref('all')
-const toast = useToast('items')
-
-function handleSearch() {
-  if (keyword.value) {
-    toast.info('事项搜索功能即将开放')
-  }
+const today = useTodayStore()
+const keyword = ref('')
+const activeType = ref('all')
+const tabs = [
+  { key: 'all', label: '全部' }, { key: 'action', label: '要处理' },
+  { key: 'progress', label: '进行中' }, { key: 'upcoming', label: '即将到期' },
+]
+const rows = computed(() => {
+  const buckets = buildBuckets(today.tasks, today.supplies)
+  // 三段互斥且覆盖全部任务与物件，直接拼起来即可，不会再出现关联任务重复一行
+  const all = [...buckets.action, ...buckets.progress, ...buckets.upcoming]
+  const selected = activeType.value === 'all' ? all : buckets[activeType.value as keyof typeof buckets] ?? []
+  const query = keyword.value.trim().toLowerCase()
+  return selected.filter((row) => !query || [row.title, row.category, row.task?.note, row.supply?.note]
+    .some((value) => value?.toLowerCase().includes(query)))
+})
+function open(row: HomeEntry) {
+  const url = row.supply
+    ? `/packageRecord/pages/supply/detail?id=${row.supply.id}`
+    : `/packageRecord/pages/task/detail?id=${row.task?.id}`
+  uni.navigateTo({ url })
 }
-
 function openCreate() {
-  uni.navigateTo({ url: '/packageRecord/pages/item/entry' })
+  uni.navigateTo({ url: '/packageRecord/pages/task/entry' })
 }
+onShow(() => { void today.refreshAll() })
 </script>
 
 <style lang="scss" scoped>

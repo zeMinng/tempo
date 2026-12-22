@@ -130,12 +130,12 @@ async function reset() {
   const target = formModel.target.trim()
   loading.value = true
   try {
-    await resetPassword(
-      resolveIdentityType(target),
+    await resetPassword({
+      code: formModel.code.trim(),
+      password: formModel.password,
       target,
-      formModel.code.trim(),
-      formModel.password,
-    )
+      type: resolveIdentityType(target),
+    })
     toast.success('密码已重置，请登录')
     setTimeout(() => uni.navigateBack(), 500)
   } catch (error) {

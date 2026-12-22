@@ -102,7 +102,7 @@ onLoad(async (query) => {
 function editArchive() {
   if (thing.value)
     uni.navigateTo({
-      url: `/packageRecord/pages/item/create?kind=thing&form=archive&id=${thing.value.id}`,
+      url: `/packageRecord/pages/task/create?kind=supply&form=archive&id=${thing.value.id}`,
     })
 }
 

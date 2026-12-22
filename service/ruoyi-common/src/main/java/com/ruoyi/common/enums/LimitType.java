@@ -16,5 +16,8 @@ public enum LimitType
     /**
      * 根据请求者IP进行限流
      */
-    IP
+    IP,
+
+    /** Combine source IP and a hashed account identifier from an auth request. */
+    IP_ACCOUNT
 }

@@ -10,9 +10,7 @@ interface RequestOptions {
   showError?: boolean
 }
 
-/**
- * 请求异常：携带后端错误码（网络层错误码为 -1）。
- */
+/** 请求异常：携带后端错误码（网络层错误码为 -1）。 */
 export class RequestError extends Error {
   code: number
 
@@ -23,18 +21,15 @@ export class RequestError extends Error {
   }
 }
 
-/** 防止 401 时多次跳转登录页 */
+/** 防止 401 时重复清理和跳转 */
 let isRedirectingToLogin = false
 let unauthorizedHandler: (() => void) | undefined
 
-/** Register app-state cleanup for expired or invalid tokens. */
 export function setUnauthorizedHandler(handler: () => void) {
   unauthorizedHandler = handler
 }
 
-/**
- * 统一请求封装：注入 token、解包 CommonResult、统一错误提示与 401 处理。
- */
+/** 统一请求封装：注入 Access Token、解包响应并处理 401。 */
 export function request<T>(options: RequestOptions): Promise<T> {
   const { url, method = 'GET', data, showError = true } = options
   return new Promise<T>((resolve, reject) => {
@@ -42,9 +37,7 @@ export function request<T>(options: RequestOptions): Promise<T> {
     uni.request({
       data,
       fail: () => {
-        if (showError) {
-          showErrorToast('网络连接失败，请检查网络后重试')
-        }
+        if (showError) showErrorToast('网络连接失败，请检查网络后重试')
         reject(new RequestError(-1, '网络连接失败'))
       },
       header: {
@@ -54,27 +47,19 @@ export function request<T>(options: RequestOptions): Promise<T> {
       method,
       success: (res) => {
         const statusCode = res.statusCode ?? 0
-
-        // 未登录 / token 失效：清空登录态并跳转登录页
         if (statusCode === 401) {
           handleUnauthorized()
           reject(new RequestError(401, '登录已过期，请重新登录'))
           return
         }
-
-        // 其余 HTTP 错误
         if (statusCode < 200 || statusCode >= 300) {
           const body = res.data as Partial<CommonResult<unknown>> | undefined
           const message = body?.msg || `请求失败（${statusCode}）`
-          if (showError) {
-            showErrorToast(message)
-          }
+          if (showError) showErrorToast(message)
           reject(new RequestError(body?.code ?? statusCode, message))
           return
         }
-
         const body = res.data as CommonResult<T>
-        // 非标准响应兜底：直接返回原始数据
         if (!body || typeof body.code !== 'number') {
           resolve(res.data as T)
           return
@@ -83,11 +68,8 @@ export function request<T>(options: RequestOptions): Promise<T> {
           resolve(body.data)
           return
         }
-        // 业务错误码
         const message = body.msg || '操作失败'
-        if (showError) {
-          showErrorToast(message)
-        }
+        if (showError) showErrorToast(message)
         reject(new RequestError(body.code, message))
       },
       timeout: config.timeout,
@@ -97,16 +79,13 @@ export function request<T>(options: RequestOptions): Promise<T> {
 }
 
 function handleUnauthorized() {
-  // 清登录态、清字典缓存全交给 user store，这里只负责跳转
-  unauthorizedHandler?.()
-  if (isRedirectingToLogin) {
-    return
-  }
+  if (isRedirectingToLogin) return
   isRedirectingToLogin = true
+  unauthorizedHandler?.()
   uni.showToast({ icon: 'none', title: '登录已过期，请重新登录' })
   setTimeout(() => {
-    isRedirectingToLogin = false
     uni.reLaunch({ url: '/pages/login/index' })
+    isRedirectingToLogin = false
   }, 800)
 }
 
@@ -114,9 +93,6 @@ function showErrorToast(message: string) {
   uni.showToast({ duration: 2500, icon: 'none', title: message })
 }
 
-/**
- * 便捷请求方法。
- */
 export const http = {
   delete: <T>(url: string, options?: Partial<RequestOptions>) =>
     request<T>({ ...options, url, method: 'DELETE' }),

@@ -8,6 +8,7 @@ export default [
     items: [
       { text: '事项模型与今天页', link: '/product/事项模型与今天页构想' },
       { text: '物件档案与首页重构', link: '/product/物件档案与首页重构' },
+      { text: '事项与物件分类', link: '/product/事项与物件分类' },
       { text: '界面风格', link: '/product/界面风格' },
     ],
   },

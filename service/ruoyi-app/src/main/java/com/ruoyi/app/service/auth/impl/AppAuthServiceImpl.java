@@ -4,17 +4,17 @@ import java.util.Date;
 import java.util.ArrayList;
 import java.util.List;
 import java.nio.charset.StandardCharsets;
+
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.ruoyi.app.client.WechatApiClient;
 import com.ruoyi.app.client.WechatSession;
 import com.ruoyi.app.domain.entity.AppUser;
-import com.ruoyi.app.domain.entity.AppUserWechat;
 import com.ruoyi.app.domain.entity.AppUserIdentity;
 import com.ruoyi.app.dto.account.AppIdentityVo;
 import com.ruoyi.app.dto.auth.LoginResultVo;
-import com.ruoyi.app.mapper.AppUserWechatMapper;
 import com.ruoyi.app.mapper.AppUserIdentityMapper;
 import com.ruoyi.app.service.auth.IAppAuthService;
 import com.ruoyi.app.service.auth.IAppAuthCodeService;
@@ -28,17 +28,13 @@ import com.ruoyi.framework.web.service.TokenService;
 
 /**
  * C端登录编排实现
- * 
+ *
  * @author tempo
  */
 @Service
-public class AppAuthServiceImpl implements IAppAuthService
-{
+public class AppAuthServiceImpl implements IAppAuthService {
     @Autowired
     private WechatApiClient wechatApiClient;
-
-    @Autowired
-    private AppUserWechatMapper appUserWechatMapper;
 
     @Autowired
     private AppUserIdentityMapper appUserIdentityMapper;
@@ -53,75 +49,55 @@ public class AppAuthServiceImpl implements IAppAuthService
     private TokenService tokenService;
 
     @Override
-    public LoginResultVo login(String code)
-    {
-        if (StringUtils.isEmpty(code))
-        {
-            throw new ServiceException("登录凭证 code 不能为空");
+    @Transactional(rollbackFor = Exception.class)
+    public LoginResultVo login(String code) {
+        if (StringUtils.isEmpty(code)) throw new ServiceException("登录凭证 code 不能为空");
+        WechatSession session = wechatApiClient.code2Session(code);
+        AppUserIdentity wechat = appUserIdentityMapper.selectWechat(session.getAppid(), session.getOpenid());
+
+        // UnionID 在微信开放平台下跨应用稳定，可将同一微信账号关联到既有 Tempo 用户。
+        if (wechat == null && StringUtils.isNotEmpty(session.getUnionid())) {
+            wechat = appUserIdentityMapper.selectWechatByUnionid(session.getUnionid());
+            if (wechat != null) {
+                wechat.setIdentifier(session.getAppid() + ":" + session.getOpenid());
+                wechat.setProviderAppid(session.getAppid());
+                wechat.setProviderSubject(session.getOpenid());
+                wechat.setProviderUnionid(session.getUnionid());
+                try {
+                    appUserIdentityMapper.updateIdentity(wechat);
+                } catch (DuplicateKeyException e) {
+                    throw identityConflict();
+                }
+            }
         }
 
-        // 1. code 换 openid/unionid/session_key
-        WechatSession session = wechatApiClient.code2Session(code);
-
-        // 2. 按 (appid, openid) 查绑定，首次登录自动建号 + 建绑定
-        AppUserWechat wechat = appUserWechatMapper.selectByAppidAndOpenid(session.getAppid(), session.getOpenid());
-        AppUser user;
-        if (wechat == null)
-        {
-            // 首次登录：建号（自动注册）
+        AppUser user = null;
+        if (wechat == null) {
             user = new AppUser();
             user.setNickname("微信用户");
             user.setAvatar("");
             user.setStatus("0");
             appUserService.insertUser(user);
-
-            wechat = new AppUserWechat();
-            wechat.setUserId(user.getUserId());
-            wechat.setAppid(session.getAppid());
-            wechat.setOpenid(session.getOpenid());
-            wechat.setUnionid(session.getUnionid());
-            wechat.setSessionKey(session.getSessionKey());
-            appUserWechatMapper.insertWechat(wechat);
-        }
-        else
-        {
-            user = appUserService.selectUserById(wechat.getUserId());
-            if (user == null)
-            {
-                throw new ServiceException("用户不存在或数据异常，请稍后重试");
-            }
-            if (!"0".equals(user.getStatus()))
-            {
-                throw new ServiceException("账号已被停用");
-            }
-            // 刷新 session_key（用于后续解密手机号）
-            if (StringUtils.isNotEmpty(session.getSessionKey()))
-            {
-                wechat.setSessionKey(session.getSessionKey());
-                appUserWechatMapper.updateSessionKey(wechat);
+            try {
+                appUserIdentityMapper.insertIdentity(wechatIdentity(user.getUserId(), session.getAppid(), session.getOpenid(), session.getUnionid()));
+            } catch (DuplicateKeyException e) {
+                // 并发首登时数据库唯一键选出唯一赢家，清理本次临时用户并读取赢家绑定。
+                appUserService.deleteUserById(user.getUserId());
+                wechat = appUserIdentityMapper.selectWechat(session.getAppid(), session.getOpenid());
+                if (wechat == null && StringUtils.isNotEmpty(session.getUnionid()))
+                    wechat = appUserIdentityMapper.selectWechatByUnionid(session.getUnionid());
+                if (wechat == null) throw identityConflict();
             }
         }
-
-        // 3. 复用若依 TokenService 签发 JWT（C 端主体，Redis 前缀 app_tokens:）
-        LoginUser loginUser = new LoginUser();
-        loginUser.setUserId(user.getUserId());
-        loginUser.setLoginType(LoginUser.LOGIN_TYPE_APP);
-        String accessToken = tokenService.createToken(loginUser);
-
-        // 4. 组装返回
-        LoginResultVo result = new LoginResultVo();
-        result.setUserId(user.getUserId());
-        result.setAccessToken(accessToken);
-        result.setExpiresTime(DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD_HH_MM_SS, new Date(loginUser.getExpireTime())));
-        result.setNickname(user.getNickname());
-        result.setAvatar(user.getAvatar());
-        return result;
+        if (wechat != null) user = appUserService.selectUserById(wechat.getUserId());
+        if (user == null) throw new ServiceException("用户不存在或数据异常，请稍后重试");
+        if (!"0".equals(user.getStatus())) throw new ServiceException("账号已被停用");
+        return createLoginResult(user);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public LoginResultVo loginByPassword(String type, String target, String password)
-    {
+    public LoginResultVo loginByPassword(String type, String target, String password) {
         String identityType = authCodeService.normalizeType(type);
         String identifier = authCodeService.normalizeTarget(identityType, target);
         validatePassword(password);
@@ -135,8 +111,7 @@ public class AppAuthServiceImpl implements IAppAuthService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public LoginResultVo register(String type, String target, String code, String password)
-    {
+    public LoginResultVo register(String type, String target, String code, String password) {
         String identityType = authCodeService.normalizeType(type);
         String identifier = authCodeService.normalizeTarget(identityType, target);
         validatePassword(password);
@@ -149,8 +124,6 @@ public class AppAuthServiceImpl implements IAppAuthService
         user.setAvatar("");
         user.setStatus("0");
         user.setPasswordHash(SecurityUtils.encryptPassword(password));
-        if ("EMAIL".equals(identityType)) user.setEmail(identifier);
-        else user.setPhone(identifier);
         appUserService.insertUser(user);
         insertIdentity(user.getUserId(), identityType, identifier);
         return createLoginResult(user);
@@ -158,8 +131,7 @@ public class AppAuthServiceImpl implements IAppAuthService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void resetPassword(String type, String target, String code, String password)
-    {
+    public void resetPassword(String type, String target, String code, String password) {
         String identityType = authCodeService.normalizeType(type);
         String identifier = authCodeService.normalizeTarget(identityType, target);
         validatePassword(password);
@@ -171,8 +143,7 @@ public class AppAuthServiceImpl implements IAppAuthService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void setPassword(Long userId, String type, String target, String code, String password)
-    {
+    public void setPassword(Long userId, String type, String target, String code, String password) {
         String identityType = authCodeService.normalizeType(type);
         String identifier = authCodeService.normalizeTarget(identityType, target);
         validatePassword(password);
@@ -185,104 +156,152 @@ public class AppAuthServiceImpl implements IAppAuthService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void bindIdentity(Long userId, String type, String target, String code)
-    {
+    public void bindIdentity(Long userId, String type, String target, String code) {
         String identityType = authCodeService.normalizeType(type);
         String identifier = authCodeService.normalizeTarget(identityType, target);
         authCodeService.verify(identityType, identifier, code);
         requireActiveUser(userId);
         AppUserIdentity existing = appUserIdentityMapper.selectByIdentity(identityType, identifier);
-        if (existing != null)
-        {
-            if (userId.equals(existing.getUserId())) return;
-            throw new ServiceException("该邮箱或手机号已绑定其他账号，请先登录对应账号");
-        }
+        if (existing != null && !userId.equals(existing.getUserId())) throw identityConflict();
         List<AppUserIdentity> current = appUserIdentityMapper.selectByUserId(userId);
-        for (AppUserIdentity item : current)
-            if (identityType.equals(item.getIdentityType())) throw new ServiceException("该账号已绑定" + label(identityType));
-        insertIdentity(userId, identityType, identifier);
-        AppUser update = new AppUser();
-        update.setUserId(userId);
-        if ("EMAIL".equals(identityType)) update.setEmail(identifier);
-        else update.setPhone(identifier);
-        appUserService.updateUser(update);
+        AppUserIdentity currentType = current.stream().filter(item -> identityType.equals(item.getIdentityType())).findFirst().orElse(null);
+        if (currentType == null) insertIdentity(userId, identityType, identifier);
+        else {
+            if (identifier.equals(currentType.getIdentifier())) return;
+            currentType.setIdentifier(identifier);
+            try {
+                appUserIdentityMapper.updateIdentity(currentType);
+            } catch (DuplicateKeyException e) {
+                throw identityConflict();
+            }
+        }
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void bindWechat(Long userId, String code)
-    {
+    public void bindWechat(Long userId, String code) {
         if (StringUtils.isEmpty(code)) throw new ServiceException("登录凭证 code 不能为空");
         requireActiveUser(userId);
         WechatSession session = wechatApiClient.code2Session(code);
-        AppUserWechat existing = appUserWechatMapper.selectByAppidAndOpenid(session.getAppid(), session.getOpenid());
-        if (existing != null)
-        {
+        AppUserIdentity existing = appUserIdentityMapper.selectWechat(session.getAppid(), session.getOpenid());
+        if (existing == null && StringUtils.isNotEmpty(session.getUnionid()))
+            existing = appUserIdentityMapper.selectWechatByUnionid(session.getUnionid());
+        if (existing != null) {
             if (userId.equals(existing.getUserId())) return;
-            throw new ServiceException("该微信已绑定其他 Tempo 账号。请登录原账号后绑定邮箱或手机号");
+            throw identityConflict();
         }
-        AppUserWechat wechat = new AppUserWechat();
-        wechat.setUserId(userId);
-        wechat.setAppid(session.getAppid());
-        wechat.setOpenid(session.getOpenid());
-        wechat.setUnionid(session.getUnionid());
-        wechat.setSessionKey(session.getSessionKey());
-        appUserWechatMapper.insertWechat(wechat);
+        AppUserIdentity currentWechat = appUserIdentityMapper.selectByUserId(userId).stream()
+                .filter(item -> "WECHAT".equals(item.getIdentityType())).findFirst().orElse(null);
+        AppUserIdentity replacement = wechatIdentity(userId, session.getAppid(), session.getOpenid(), session.getUnionid());
+        if (currentWechat == null) insertIdentity(replacement);
+        else {
+            replacement.setId(currentWechat.getId());
+            try {
+                appUserIdentityMapper.updateIdentity(replacement);
+            } catch (DuplicateKeyException e) {
+                throw identityConflict();
+            }
+        }
     }
 
     @Override
-    public List<AppIdentityVo> listIdentities(Long userId)
-    {
+    @Transactional(rollbackFor = Exception.class)
+    public void unbindIdentity(Long userId, String type, String target, String code) {
+        requireActiveUser(userId);
+        String identityType;
+        AppUserIdentity identity;
+        if ("WECHAT".equalsIgnoreCase(type)) {
+            if (StringUtils.isEmpty(code)) throw new ServiceException("微信身份验证凭证不能为空");
+            WechatSession session = wechatApiClient.code2Session(code);
+            identityType = "WECHAT";
+            identity = appUserIdentityMapper.selectWechat(session.getAppid(), session.getOpenid());
+        } else {
+            identityType = authCodeService.normalizeType(type);
+            String identifier = authCodeService.normalizeTarget(identityType, target);
+            authCodeService.verify(identityType, identifier, code);
+            identity = appUserIdentityMapper.selectByIdentity(identityType, identifier);
+        }
+        if (identity == null || !userId.equals(identity.getUserId()))
+            throw new ServiceException("验证码身份未绑定到当前账号");
+        if (appUserIdentityMapper.selectByUserId(userId).size() <= 1)
+            throw new ServiceException("账号至少需要保留一种登录方式");
+        appUserIdentityMapper.deleteIdentity(userId, identityType);
+        tokenService.revokeAppSessions(userId);
+    }
+
+    @Override
+    public List<AppIdentityVo> listIdentities(Long userId) {
         List<AppIdentityVo> result = new ArrayList<>();
-        if (!appUserWechatMapper.selectByUserId(userId).isEmpty())
+        List<AppUserIdentity> identities = appUserIdentityMapper.selectByUserId(userId);
+        if (identities.stream().anyMatch(item -> "WECHAT".equals(item.getIdentityType())))
             result.add(new AppIdentityVo("WECHAT", "微信已绑定", true));
         else
             result.add(new AppIdentityVo("WECHAT", "", false));
-        for (AppUserIdentity identity : appUserIdentityMapper.selectByUserId(userId))
-            result.add(new AppIdentityVo(identity.getIdentityType(), mask(identity.getIdentityType(), identity.getIdentifier()), true));
-        for (String type : new String[] { "PHONE", "EMAIL" })
-        {
+        for (AppUserIdentity identity : identities)
+            if (!"WECHAT".equals(identity.getIdentityType()))
+                result.add(new AppIdentityVo(identity.getIdentityType(), mask(identity.getIdentityType(), identity.getIdentifier()), true));
+        for (String type : new String[]{"PHONE", "EMAIL"}) {
             boolean present = result.stream().anyMatch(item -> type.equals(item.getType()));
             if (!present) result.add(new AppIdentityVo(type, "", false));
         }
         return result;
     }
 
-    private void insertIdentity(Long userId, String type, String identifier)
-    {
+    private void insertIdentity(Long userId, String type, String identifier) {
         AppUserIdentity identity = new AppUserIdentity();
         identity.setUserId(userId);
         identity.setIdentityType(type);
         identity.setIdentifier(identifier);
-        appUserIdentityMapper.insertIdentity(identity);
+        insertIdentity(identity);
     }
 
-    private void updatePassword(Long userId, String password)
-    {
+    private void insertIdentity(AppUserIdentity identity) {
+        try {
+            appUserIdentityMapper.insertIdentity(identity);
+        } catch (DuplicateKeyException e) {
+            throw identityConflict();
+        }
+    }
+
+    private AppUserIdentity wechatIdentity(Long userId, String appid, String openid, String unionid) {
+        AppUserIdentity identity = new AppUserIdentity();
+        identity.setUserId(userId);
+        identity.setIdentityType("WECHAT");
+        identity.setIdentifier(appid + ":" + openid);
+        identity.setProvider("WECHAT");
+        identity.setProviderAppid(appid);
+        identity.setProviderSubject(openid);
+        identity.setProviderUnionid(unionid);
+        return identity;
+    }
+
+    private ServiceException identityConflict() {
+        return new ServiceException("该身份已绑定其他账号，请切换账号或完成二次验证后重试", 40901);
+    }
+
+    private void updatePassword(Long userId, String password) {
         requireActiveUser(userId);
         AppUser update = new AppUser();
         update.setUserId(userId);
         update.setPasswordHash(SecurityUtils.encryptPassword(password));
         appUserService.updateUser(update);
+        tokenService.revokeAppSessions(userId);
     }
 
-    private void validatePassword(String password)
-    {
+    private void validatePassword(String password) {
         if (password == null || password.length() < 8 || password.length() > 64
                 || password.getBytes(StandardCharsets.UTF_8).length > 72)
             throw new ServiceException("密码需为 8–64 个字符，且不能超过 72 字节");
     }
 
-    private AppUser requireActiveUser(Long userId)
-    {
+    private AppUser requireActiveUser(Long userId) {
         AppUser user = appUserService.selectUserById(userId);
         if (user == null) throw new ServiceException("用户不存在或数据异常，请稍后重试");
         if (!"0".equals(user.getStatus())) throw new ServiceException("账号已被停用");
         return user;
     }
 
-    private LoginResultVo createLoginResult(AppUser user)
-    {
+    private LoginResultVo createLoginResult(AppUser user) {
         LoginUser loginUser = new LoginUser();
         loginUser.setUserId(user.getUserId());
         loginUser.setLoginType(LoginUser.LOGIN_TYPE_APP);
@@ -296,11 +315,8 @@ public class AppAuthServiceImpl implements IAppAuthService
         return result;
     }
 
-    private String label(String type) { return "EMAIL".equals(type) ? "邮箱" : "手机号"; }
-    private String mask(String type, String value)
-    {
-        if ("EMAIL".equals(type))
-        {
+    private String mask(String type, String value) {
+        if ("EMAIL".equals(type)) {
             int at = value.indexOf('@');
             return at <= 1 ? "***" + value.substring(Math.max(at, 0)) : value.substring(0, 1) + "***" + value.substring(at);
         }
