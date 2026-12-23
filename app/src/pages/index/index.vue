@@ -164,32 +164,21 @@ import { useToast } from '@wot-ui/ui'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { getSupplyLogs, getSupplies } from '@/api/supply'
+import { getSupplies, getSupplyLogs } from '@/api/supply'
 import { getTaskLogs, getTasks } from '@/api/task'
 import { useAuthGuard } from '@/composables/use-auth-guard'
-import { useTodayStore } from '@/store/modules/today'
 import type { TempoSupply } from '@/types/supply'
 import dayjs from '@/utils/date'
 import { buildBuckets, buildSupplyEntry, type HomeEntry, leadOf } from '@/utils/home-entry'
-
+import { useTodayStore } from '@/store/modules/today'
+const todayStore = useTodayStore()
 useAuthGuard()
 
-onShow(async () => {
+onShow(() => {
   // 跨零点回到首页时，标题与“今天”要跟着系统日期重算
   dayOffset.value = 0
   uni.setNavigationBarTitle({ title: dayjs().format('M月D日') })
-
-  const end = dayjs().format('YYYY-MM-DD')
-  const start = dayjs().subtract(6, 'day').format('YYYY-MM-DD')
-  const [taskRows, supplyRows, taskLogs, supplyLogs] = await Promise.all([
-    getTasks(),
-    getSupplies(),
-    getTaskLogs({ start, end }),
-    getSupplyLogs({ start, end }),
-  ])
-  today.setTasks(taskRows)
-  today.setSupplies(supplyRows)
-  today.setRecords(start, end, [...taskLogs, ...supplyLogs])
+  initView()
 })
 
 let navScrolled: boolean | null = null
@@ -203,16 +192,27 @@ onPageScroll((event) => {
   })
 })
 
-const toast = useToast('home')
-const today = useTodayStore()
-const { tasks, supplies } = storeToRefs(today)
+async function initView() {
+  const now = dayjs()
+  const end = now.format('YYYY-MM-DD')
+  const start = now.subtract(6, 'day').format('YYYY-MM-DD')
 
-const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+  const [tasksResult, suppliesResult, taskLogsResult, supplyLogsResult] = await Promise.allSettled([
+    getTasks(),
+    getSupplies(),
+    getTaskLogs({ start, end }),
+    getSupplyLogs({ start, end }),
+  ])
 
-/* ── 分区：与清单页同一套判定，首页不再自己算一遍 ── */
+  todayStore.setTasks(tasksResult.status === 'fulfilled' ? tasksResult.value : [])
+  todayStore.setSupplies(suppliesResult.status === 'fulfilled' ? suppliesResult.value : [])
+  todayStore.setRecords(start, end, [
+    ...(taskLogsResult.status === 'fulfilled' ? taskLogsResult.value : []),
+    ...(supplyLogsResult.status === 'fulfilled' ? supplyLogsResult.value : []),
+  ])
+}
 
-const buckets = computed(() => buildBuckets(tasks.value, supplies.value))
-
+/** 完成度 */
 /** 事与物分家：事走今天/本周/在推进，物只在物件状态，避免同一行出现两次 */
 function onlyTasks(rows: HomeEntry[]): HomeEntry[] {
   return rows.filter((row) => row.kind === 'task')
@@ -224,7 +224,28 @@ const taskBuckets = computed(() => ({
   upcoming: onlyTasks(buckets.value.upcoming),
 }))
 
+const todayRecords = computed(() =>
+todayStore.recordsOf(dayjs().format('YYYY-MM-DD')).filter((row) => row.status === 'done'),
+)
 const actionCount = computed(() => taskBuckets.value.action.length)
+console.log('%c [ todayRecords ]-217', 'font-size:13px; background:pink; color:#bf2c9f;', todayRecords)
+const doneToday = computed(() => todayRecords.value.length)
+const todayTotal = computed(() => doneToday.value + actionCount.value)
+const footText = computed(() => {
+  const [next] = weekEntries.value
+  return next ? `最近到期 ${next.stateText} · ${next.title}` : '接下来七天没有安排'
+})
+
+
+const toast = useToast('home')
+const { tasks, supplies } = storeToRefs(todayStore)
+
+const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+/* ── 分区：与清单页同一套判定，首页不再自己算一遍 ── */
+
+const buckets = computed(() => buildBuckets(tasks.value, supplies.value))
+
 
 const overdueCount = computed(
   () => taskBuckets.value.action.filter((row) => (row.daysLeft ?? 0) < 0).length,
@@ -239,29 +260,18 @@ const weekEntries = computed<HomeEntry[]>(() =>
 
 const weekCount = computed(() => weekEntries.value.length)
 
-/* ── 完成度 ───────────────────────────────── */
-
-const todayRecords = computed(() =>
-  today.recordsOf(dayjs().format('YYYY-MM-DD')).filter((row) => row.status === 'done'),
-)
-const doneToday = computed(() => todayRecords.value.length)
-const todayTotal = computed(() => doneToday.value + actionCount.value)
 
 /** 本周完成：今天往前数七天，记录不落库也算得出来 */
 const weekDone = computed(() => {
   let count = 0
   for (let back = 0; back < 7; back += 1) {
     const key = dayjs().subtract(back, 'day').format('YYYY-MM-DD')
-    count += today.recordsOf(key).filter((row) => row.status === 'done').length
+    count += todayStore.recordsOf(key).filter((row) => row.status === 'done').length
   }
   return count
 })
 
-/** 副行只留一条：最近该动的那件事 */
-const footText = computed(() => {
-  const [next] = weekEntries.value
-  return next ? `最近到期 ${next.stateText} · ${next.title}` : '接下来七天没有安排'
-})
+
 
 /* ── 日期条 ───────────────────────────────── */
 
