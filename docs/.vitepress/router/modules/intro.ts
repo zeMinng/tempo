@@ -25,4 +25,8 @@ export default [
       { text: 'Java 后端开发计划', link: '/tech/Java后端开发计划' },
     ],
   },
+  {
+    text: '部署运维',
+    items: [{ text: '服务器首次部署', link: '/tech/服务器首次部署' }],
+  },
 ]
