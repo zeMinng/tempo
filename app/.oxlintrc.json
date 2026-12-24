@@ -8,6 +8,7 @@
   },
   "plugins": ["typescript", "unicorn", "vue"],
   "rules": {
+    "arrow-body-style": "off",
     "curly": ["warn", "multi-line"],
     "func-style": "off",
     "sort-imports": [

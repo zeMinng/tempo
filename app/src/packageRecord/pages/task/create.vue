@@ -327,16 +327,16 @@ import { onLoad } from '@dcloudio/uni-app'
 import { type FormSchema, useToast } from '@wot-ui/ui'
 import { computed, reactive, ref } from 'vue'
 
-import { createTask, updateTask } from '@/api/task'
-import { createSupply } from '@/api/supply'
 import { createProfileArchive, getProfileArchive, updateProfileArchive } from '@/api/profile'
+import { createSupply } from '@/api/supply'
+import { createTask, getTask, updateTask } from '@/api/task'
 import { joinCategory } from '@/config/dict'
 import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
 import { useTodayStore } from '@/store/modules/today'
 import { useArchiveStore } from '@/store/modules/user/archive'
 import type { Field } from '@/types/field'
-import type { TaskType } from '@/types/task'
 import type { SupplyForm } from '@/types/supply'
+import type { TaskType } from '@/types/task'
 
 const toast = useToast('item-create')
 const today = useTodayStore()
@@ -439,7 +439,7 @@ onLoad(async (query) => {
 
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id && nextKind === 'task') {
-    const task = await today.loadTask(id)
+    const task = today.upsertTask(await getTask(id))
     editingTaskId.value = id
     taskType.value = task.type
     form.title = task.title
@@ -459,7 +459,8 @@ onLoad(async (query) => {
       node.children.some((leaf) => leaf.code === form.categoryCode),
     )
     form.categoryRoot = root?.label ?? parent?.label ?? ''
-    form.categoryLeaf = parent?.children.find((leaf) => leaf.code === form.categoryCode)?.label ?? ''
+    form.categoryLeaf =
+      parent?.children.find((leaf) => leaf.code === form.categoryCode)?.label ?? ''
     categoryValue.value = form.categoryCode
   }
   if (id && nextKind === 'supply' && supplyForm.value === 'archive') {
@@ -861,7 +862,7 @@ async function save() {
       type: taskType.value,
     }
     const task = editingTaskId.value
-      ? await updateTask(editingTaskId.value, draft)
+      ? await updateTask({ id: editingTaskId.value, draft })
       : await createTask(draft)
 
     today.upsertTask(task)

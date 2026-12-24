@@ -54,6 +54,8 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import type { CalendarDayItem } from '@wot-ui/ui/components/wd-calendar-view/types'
 import { computed, ref, watch } from 'vue'
 
+import { getSupplyLogs } from '@/api/supply'
+import { getTaskLogs } from '@/api/task'
 import { useTodayStore } from '@/store/modules/today'
 import type { TempoRecord } from '@/types/record'
 
@@ -85,10 +87,18 @@ async function loadMonth() {
   const date = new Date(selectedTs.value)
   const start = toKey(new Date(date.getFullYear(), date.getMonth(), 1))
   const end = toKey(new Date(date.getFullYear(), date.getMonth() + 1, 0))
-  await today.loadRecords(start, end)
+  const [taskRows, supplyRows] = await Promise.all([
+    getTaskLogs({ start, end }),
+    getSupplyLogs({ start, end }),
+  ])
+  today.setRecords(start, end, [...taskRows, ...supplyRows])
 }
-watch(selected, () => { void loadMonth() })
-onShow(() => { void loadMonth() })
+watch(selected, () => {
+  void loadMonth()
+})
+onShow(() => {
+  void loadMonth()
+})
 const selectedRecords = computed(() => today.recordsOf(selected.value))
 
 onLoad((query) => {

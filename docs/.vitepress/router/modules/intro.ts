@@ -13,6 +13,10 @@ export default [
     ],
   },
   {
+    text: '数据库设计',
+    items: [{ text: '表结构与约定', link: '/tech/数据库设计' }],
+  },
+  {
     text: '技术与接入',
     items: [
       { text: '统一账号登录配置', link: '/tech/统一账号登录配置' },

@@ -126,12 +126,21 @@
 
     <view v-if="task" class="bar">
       <view class="bar-inner">
-        <wd-button v-if="!task.completed && !task.paused" type="primary" size="large" block @click="complete">{{ primaryText }}</wd-button>
+        <wd-button
+          v-if="!task.completed && !task.paused"
+          type="primary"
+          size="large"
+          block
+          @click="complete"
+          >{{ primaryText }}</wd-button
+        >
         <view v-if="barMode === 'cycle'" class="bar-row">
           <wd-button variant="plain" type="info" size="large" block @click="skip">
             跳过本次
           </wd-button>
-          <wd-button variant="plain" type="info" size="large" block @click="pause">{{ task.paused ? '恢复' : '暂停' }}</wd-button>
+          <wd-button variant="plain" type="info" size="large" block @click="pause">{{
+            task.paused ? '恢复' : '暂停'
+          }}</wd-button>
         </view>
         <view v-else-if="barMode === 'count'" class="bar-row">
           <wd-button variant="plain" type="info" size="large" block @click="pause">
@@ -148,9 +157,10 @@
 <script setup lang="ts">
 import { onLoad } from '@dcloudio/uni-app'
 import { useToast } from '@wot-ui/ui'
-import { deleteTask } from '@/api/task'
 import { computed, ref } from 'vue'
 
+import { getSupplies } from '@/api/supply'
+import { deleteTask, getTask, getTasks, logTask, pauseTask } from '@/api/task'
 import ProgressRing from '@/components/ProgressRing.vue'
 import { useTodayStore } from '@/store/modules/today'
 import type { TempoTask } from '@/types/task'
@@ -163,7 +173,7 @@ const task = ref<TempoTask | null>(null)
 onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
   if (id) {
-    task.value = await today.loadTask(id)
+    task.value = today.upsertTask(await getTask(id))
     if (task.value.supplyId) {
       uni.redirectTo({ url: `/packageRecord/pages/supply/detail?id=${task.value.supplyId}` })
     }
@@ -450,7 +460,7 @@ async function complete() {
         title: '记录增量',
         editable: true,
         placeholderText: current.progress?.unit || '请输入数量',
-        success: (res) => resolve(res.confirm ? (res.content || '') : null),
+        success: (res) => resolve(res.confirm ? res.content || '' : null),
         fail: () => resolve(null),
       })
     })
@@ -468,7 +478,7 @@ async function complete() {
         title: field.label,
         editable: true,
         placeholderText: field.unit || '填写本次记录',
-        success: (res) => resolve(res.confirm ? (res.content || field.value || '') : null),
+        success: (res) => resolve(res.confirm ? res.content || field.value || '' : null),
         fail: () => resolve(null),
       })
     })
@@ -477,7 +487,7 @@ async function complete() {
   }
   busy.value = true
   try {
-    task.value = await today.finish(current, amount, fields)
+    task.value = today.upsertTask(await logTask({ id: current.id, kind: 'done', fields, valueDelta: amount }))
     toast.success(`已完成「${current.title}」`)
     setTimeout(() => uni.navigateBack(), 500)
   } finally {
@@ -490,7 +500,7 @@ async function skip() {
   if (!current || busy.value) return
   busy.value = true
   try {
-    task.value = await today.skip(current)
+    task.value = today.upsertTask(await logTask({ id: current.id, kind: 'skipped' }))
     toast.info('已跳过本次')
   } finally {
     busy.value = false
@@ -502,7 +512,7 @@ async function pause() {
   if (!current || busy.value) return
   busy.value = true
   try {
-    task.value = await today.togglePause(current)
+    task.value = today.upsertTask(await pauseTask({ id: current.id, paused: !current.paused }))
     toast.info(task.value.paused ? '已暂停' : '已恢复')
   } finally {
     busy.value = false
@@ -511,7 +521,9 @@ async function pause() {
 
 function edit() {
   if (!task.value) return
-  uni.navigateTo({ url: `/packageRecord/pages/task/create?kind=task&type=${task.value.type}&id=${task.value.id}` })
+  uni.navigateTo({
+    url: `/packageRecord/pages/task/create?kind=task&type=${task.value.type}&id=${task.value.id}`,
+  })
 }
 
 function remove() {
@@ -525,7 +537,9 @@ function remove() {
       busy.value = true
       try {
         await deleteTask(current.id)
-        await today.refreshAll()
+        const [taskRows, supplyRows] = await Promise.all([getTasks(), getSupplies()])
+        today.setTasks(taskRows)
+        today.setSupplies(supplyRows)
         toast.success('已删除')
         setTimeout(() => uni.navigateBack(), 400)
       } finally {

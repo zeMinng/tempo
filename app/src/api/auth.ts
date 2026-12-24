@@ -1,44 +1,44 @@
 import type { AuthLoginResp, AuthProfileResp } from '@/types/api'
-import { http } from '@/utils/request'
+import { request } from '@/utils/request'
 
 /**
  * 微信小程序登录：code 换 token。
  * 不自动 toast：登录页自行处理失败提示。
  */
-export function wechatLogin(code: string) {
-  return http.post<AuthLoginResp>('/auth/wechat-login', { code }, { showError: false })
+export const wechatLogin = (code: string) => {
+  return request.post<AuthLoginResp>('/auth/wechat-login', { code }, { showError: false })
 }
 
-export function sendAuthCode(type: 'EMAIL' | 'PHONE', target: string) {
-  return http.post<boolean>('/auth/code/send', { type, target }, { showError: false })
+export const sendAuthCode = (type: 'EMAIL' | 'PHONE', target: string) => {
+  return request.post<boolean>('/auth/code/send', { type, target }, { showError: false })
 }
 
-export function passwordLogin(params: AnyObject) {
-  return http.post<AuthLoginResp>('/auth/password-login', params, { showError: false })
+export const passwordLogin = (data: AnyObject) => {
+  return request.post<AuthLoginResp>('/auth/password-login', data, { showError: false })
 }
 
-export function registerAccount(params: AnyObject) {
-  return http.post<AuthLoginResp>('/auth/register', params, { showError: false })
+export const registerAccount = (data: AnyObject) => {
+  return request.post<AuthLoginResp>('/auth/register', data, { showError: false })
 }
 
-export function resetPassword(params: AnyObject) {
-  return http.post<boolean>('/auth/password/reset', params, { showError: false })
+export const resetPassword = (data: AnyObject) => {
+  return request.post<boolean>('/auth/password/reset', data, { showError: false })
 }
 
-export function setPassword(params: AnyObject) {
-  return http.post<boolean>('/auth/password/set', params, { showError: false })
+export const setPassword = (data: AnyObject) => {
+  return request.post<boolean>('/auth/password/set', data, { showError: false })
 }
 
-export function bindIdentity(params: AnyObject) {
-  return http.post<boolean>('/auth/identity/bind', params, { showError: false })
+export const bindIdentity = (data: AnyObject) => {
+  return request.post<boolean>('/auth/identity/bind', data, { showError: false })
 }
 
-export function bindWechat(code: string) {
-  return http.post<boolean>('/auth/identity/wechat-bind', { code }, { showError: false })
+export const bindWechat = (code: string) => {
+  return request.post<boolean>('/auth/identity/wechat-bind', { code }, { showError: false })
 }
 
-export function unbindIdentity(params: AnyObject) {
-  return http.post<boolean>('/auth/identity/unbind', params, { showError: false })
+export const unbindIdentity = (data: AnyObject) => {
+  return request.post<boolean>('/auth/identity/unbind', data, { showError: false })
 }
 
 export interface AppIdentity {
@@ -47,20 +47,20 @@ export interface AppIdentity {
   bound: boolean
 }
 
-export function getIdentities() {
-  return http.get<AppIdentity[]>('/auth/identities')
+export const getIdentities = () => {
+  return request.get<AppIdentity[]>('/auth/identities')
 }
 
 /**
  * 获取当前登录用户信息（启动时校验 token 与恢复登录态）。
  */
-export function getProfile() {
-  return http.get<AuthProfileResp>('/auth/profile')
+export const getProfile = () => {
+  return request.get<AuthProfileResp>('/auth/profile')
 }
 
 /**
  * 登出。
  */
-export function logout() {
-  return http.delete<boolean>('/auth/logout')
+export const logout = () => {
+  return request.delete<boolean>('/auth/logout')
 }

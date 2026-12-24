@@ -4,44 +4,54 @@ services:
     container_name: tempo-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
-      MYSQL_DATABASE: ry
       TZ: Asia/Shanghai
-      LANG: C.UTF-8
-      LC_ALL: C.UTF-8
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
-    ports:
-      - "3306:3306"
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=30
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./service/sql:/docker-entrypoint-initdb.d:ro
+      - /opt/tempo/data/mysql:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    networks:
+      - tempo-network
+    mem_limit: 384m
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
-      interval: 5s
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent
+      interval: 10s
       timeout: 5s
-      retries: 20
-      start_period: 20s
+      retries: 10
+      start_period: 30s
 
   redis:
     image: redis:7-alpine
     container_name: tempo-redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
+    command:
+      - redis-server
+      - --maxmemory
+      - 96mb
+      - --maxmemory-policy
+      - allkeys-lru
     volumes:
-      - redis_data:/data
+      - /opt/tempo/data/redis:/data
+    networks:
+      - tempo-network
+    mem_limit: 128m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
+      interval: 10s
       timeout: 3s
-      retries: 10
+      retries: 5
 
   backend:
-    build:
-      context: ./service
-      dockerfile: Dockerfile
+    image: ghcr.io/zeminng/tempo-backend:${IMAGE_TAG}
     container_name: tempo-backend
     restart: unless-stopped
     depends_on:
@@ -49,33 +59,39 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    ports:
-      - "8080:8080"
     environment:
       TZ: Asia/Shanghai
-      LOG_PATH: /app/logs
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-druid}
-      SPRING_DATASOURCE_DRUID_MASTER_URL: jdbc:mysql://mysql:3306/ry?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8
-      SPRING_DATASOURCE_DRUID_MASTER_USERNAME: root
-      SPRING_DATASOURCE_DRUID_MASTER_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      SPRING_PROFILES_ACTIVE: druid
+
+      SPRING_DATASOURCE_DRUID_MASTER_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8
+      SPRING_DATASOURCE_DRUID_MASTER_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_DRUID_MASTER_PASSWORD: ${MYSQL_PASSWORD}
+
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
-      RUOYI_PROFILE: /app/uploadPath
-      WECHAT_APPID: ${WECHAT_APPID:-}
-      WECHAT_SECRET: ${WECHAT_SECRET:-}
-      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
-    volumes:
-      - backend_uploads:/app/uploadPath
-      - backend_logs:/app/logs
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/captchaImage >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 30s
 
-volumes:
-  mysql_data:
-  redis_data:
-  backend_uploads:
-  backend_logs:
+      RUOYI_PROFILE: /app/uploadPath
+      WECHAT_APPID: ${WECHAT_APPID}
+      WECHAT_SECRET: ${WECHAT_SECRET}
+
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - /opt/tempo/backend/uploads:/app/uploadPath
+      - /opt/tempo/logs/backend:/app/logs
+    networks:
+      - tempo-network
+    mem_limit: 640m
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS http://127.0.0.1:8080/captchaImage >/dev/null || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+networks:
+  tempo-network:
+    driver: bridge

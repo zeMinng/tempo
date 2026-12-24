@@ -1,5 +1,5 @@
-import type { TaskType, TempoTask } from '@/types/task'
 import type { TempoSupply } from '@/types/supply'
+import type { TaskType, TempoTask } from '@/types/task'
 
 /**
  * 首页把「任务」与「物件」抹平成同一种行数据：

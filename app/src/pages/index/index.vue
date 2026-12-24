@@ -1,6 +1,5 @@
 <template>
   <view class="page">
-
     <!-- 摘要：只留今日进度 + 最近到期；待处理/逾期/本周完成跟着各自区块走 -->
     <view class="focus">
       <view class="focus-line">
@@ -12,7 +11,9 @@
 
     <!-- 两个主操作：主按钮实心，次按钮描边 -->
     <view class="quick">
-      <wd-button type="primary" size="large" block icon="plus" @click="createTask">新建事项</wd-button>
+      <wd-button type="primary" size="large" block icon="plus" @click="createTask"
+        >新建事项</wd-button
+      >
       <wd-button variant="plain" size="large" block icon="gift" @click="comingSoon('添加物件')">
         添加物件
       </wd-button>
@@ -22,11 +23,11 @@
     <wd-card custom-class="sec-card">
       <template #title>
         <view class="sec-head">
-          <text class="sec-title">本周<text class="sec-count">{{ dayRows.length }}</text></text>
+          <text class="sec-title"
+            >本周<text class="sec-count">{{ dayRows.length }}</text></text
+          >
           <view class="sec-right">
-            <text class="sec-meta">
-              待处理 {{ actionCount }} · 逾期 {{ overdueCount }}
-            </text>
+            <text class="sec-meta"> 待处理 {{ actionCount }} · 逾期 {{ overdueCount }} </text>
           </view>
         </view>
       </template>
@@ -71,7 +72,9 @@
     <wd-card custom-class="sec-card">
       <template #title>
         <view class="sec-head">
-          <text class="sec-title">在推进<text class="sec-count">{{ progressCount }}</text></text>
+          <text class="sec-title"
+            >在推进<text class="sec-count">{{ progressCount }}</text></text
+          >
         </view>
       </template>
 
@@ -114,7 +117,9 @@
             :percentage="card.percent"
             hide-text
           />
-          <text class="obj-meta" :class="{ 'is-amber': card.tone === 'soon' }">{{ card.text }}</text>
+          <text class="obj-meta" :class="{ 'is-amber': card.tone === 'soon' }">{{
+            card.text
+          }}</text>
         </view>
       </view>
 
@@ -130,7 +135,7 @@
           <text class="sec-title">最近动态</text>
           <view class="sec-right">
             <text class="sec-meta">本周完成 {{ weekDone }}</text>
-            </view>
+          </view>
         </view>
       </template>
 
@@ -154,52 +159,29 @@
 </template>
 
 <script setup lang="ts">
-/**
- * 今天：进度 + 三个数 + 本周清单 + 物件状态 + 动态。
- * 首页只读，点行去详情页；分组与筛选交给日期条，不再按类型切段。
- */
-import { useToast } from '@wot-ui/ui'
 import { onPageScroll, onShow } from '@dcloudio/uni-app'
+import { useToast } from '@wot-ui/ui'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { getSupplies, getSupplyLogs } from '@/api/supply'
+import { getTaskLogs, getTasks } from '@/api/task'
 import { useAuthGuard } from '@/composables/use-auth-guard'
-import { useTodayStore } from '@/store/modules/today'
 import type { TempoSupply } from '@/types/supply'
+import dayjs from '@/utils/date'
 import { buildBuckets, buildSupplyEntry, type HomeEntry, leadOf } from '@/utils/home-entry'
-
+import { useTodayStore } from '@/store/modules/today'
+const todayStore = useTodayStore()
 useAuthGuard()
 
-const toast = useToast('home')
-const today = useTodayStore()
-const { tasks, supplies } = storeToRefs(today)
-
-const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-
-/* ── 日期口径 ─────────────────────────────── */
-
-function dateKey(date: Date): string {
-  const month = `${date.getMonth() + 1}`.padStart(2, '0')
-  const day = `${date.getDate()}`.padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
-function dayAt(offset: number): Date {
-  const date = new Date()
-  date.setDate(date.getDate() + offset)
-  return date
-}
-
-/* ── 原生导航栏：标题是当天日期，滚动后底色抬起 ── */
-
-function syncTitle() {
-  const now = new Date()
-  uni.setNavigationBarTitle({ title: `${now.getMonth() + 1}月${now.getDate()}日` })
-}
-
+onShow(() => {
+  // 跨零点回到首页时，标题与“今天”要跟着系统日期重算
+  dayOffset.value = 0
+  uni.setNavigationBarTitle({ title: dayjs().format('M月D日') })
+  initView()
+})
 
 let navScrolled: boolean | null = null
-
 onPageScroll((event) => {
   const scrolled = event.scrollTop > 24
   if (scrolled === navScrolled) return
@@ -210,10 +192,27 @@ onPageScroll((event) => {
   })
 })
 
-/* ── 分区：与清单页同一套判定，首页不再自己算一遍 ── */
+async function initView() {
+  const now = dayjs()
+  const end = now.format('YYYY-MM-DD')
+  const start = now.subtract(6, 'day').format('YYYY-MM-DD')
 
-const buckets = computed(() => buildBuckets(tasks.value, supplies.value))
+  const [tasksResult, suppliesResult, taskLogsResult, supplyLogsResult] = await Promise.allSettled([
+    getTasks(),
+    getSupplies(),
+    getTaskLogs({ start, end }),
+    getSupplyLogs({ start, end }),
+  ])
 
+  todayStore.setTasks(tasksResult.status === 'fulfilled' ? tasksResult.value : [])
+  todayStore.setSupplies(suppliesResult.status === 'fulfilled' ? suppliesResult.value : [])
+  todayStore.setRecords(start, end, [
+    ...(taskLogsResult.status === 'fulfilled' ? taskLogsResult.value : []),
+    ...(supplyLogsResult.status === 'fulfilled' ? supplyLogsResult.value : []),
+  ])
+}
+
+/** 完成度 */
 /** 事与物分家：事走今天/本周/在推进，物只在物件状态，避免同一行出现两次 */
 function onlyTasks(rows: HomeEntry[]): HomeEntry[] {
   return rows.filter((row) => row.kind === 'task')
@@ -225,7 +224,28 @@ const taskBuckets = computed(() => ({
   upcoming: onlyTasks(buckets.value.upcoming),
 }))
 
+const todayRecords = computed(() =>
+todayStore.recordsOf(dayjs().format('YYYY-MM-DD')).filter((row) => row.status === 'done'),
+)
 const actionCount = computed(() => taskBuckets.value.action.length)
+console.log('%c [ todayRecords ]-217', 'font-size:13px; background:pink; color:#bf2c9f;', todayRecords)
+const doneToday = computed(() => todayRecords.value.length)
+const todayTotal = computed(() => doneToday.value + actionCount.value)
+const footText = computed(() => {
+  const [next] = weekEntries.value
+  return next ? `最近到期 ${next.stateText} · ${next.title}` : '接下来七天没有安排'
+})
+
+
+const toast = useToast('home')
+const { tasks, supplies } = storeToRefs(todayStore)
+
+const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+/* ── 分区：与清单页同一套判定，首页不再自己算一遍 ── */
+
+const buckets = computed(() => buildBuckets(tasks.value, supplies.value))
+
 
 const overdueCount = computed(
   () => taskBuckets.value.action.filter((row) => (row.daysLeft ?? 0) < 0).length,
@@ -240,26 +260,18 @@ const weekEntries = computed<HomeEntry[]>(() =>
 
 const weekCount = computed(() => weekEntries.value.length)
 
-/* ── 完成度 ───────────────────────────────── */
-
-const todayRecords = computed(() => today.recordsOf(dateKey(new Date())).filter((row) => row.status === 'done'))
-const doneToday = computed(() => todayRecords.value.length)
-const todayTotal = computed(() => doneToday.value + actionCount.value)
 
 /** 本周完成：今天往前数七天，记录不落库也算得出来 */
 const weekDone = computed(() => {
   let count = 0
-  for (let offset = 0; offset > -7; offset -= 1) {
-    count += today.recordsOf(dateKey(dayAt(offset))).filter((row) => row.status === 'done').length
+  for (let back = 0; back < 7; back += 1) {
+    const key = dayjs().subtract(back, 'day').format('YYYY-MM-DD')
+    count += todayStore.recordsOf(key).filter((row) => row.status === 'done').length
   }
   return count
 })
 
-/** 副行只留一条：最近该动的那件事 */
-const footText = computed(() => {
-  const [next] = weekEntries.value
-  return next ? `最近到期 ${next.stateText} · ${next.title}` : '接下来七天没有安排'
-})
+
 
 /* ── 日期条 ───────────────────────────────── */
 
@@ -267,17 +279,19 @@ const dayOffset = ref(0)
 
 const days = computed(() =>
   Array.from({ length: 7 }, (unused, index) => {
-    const date = dayAt(index)
+    const date = dayjs().add(index, 'day')
     return {
-      date: date.getDate(),
+      date: date.date(),
       offset: index,
-      week: index === 0 ? '今' : WEEK_LABELS[date.getDay()].slice(1),
+      week: index === 0 ? '今' : WEEK_LABELS[date.day()].slice(1),
     }
   }),
 )
 
 const emptyTip = computed(() =>
-  dayOffset.value === 0 ? '今天没有要处理的事' : `${dayAt(dayOffset.value).getMonth() + 1}月${dayAt(dayOffset.value).getDate()}日没有安排`,
+  dayOffset.value === 0
+    ? '今天没有要处理的事'
+    : `${dayjs().add(dayOffset.value, 'day').format('M月D日')}没有安排`,
 )
 
 /** 今天看 action 分区（与“待处理”同口径），其它日期按剩余天数取 */
@@ -385,27 +399,12 @@ function createTask() {
 function comingSoon(name: string) {
   toast.info(`${name}功能即将开放`)
 }
-
-
-
-onShow(async () => {
-  // 跨零点回到首页时，标题与“今天”要跟着系统日期重算
-  dayOffset.value = 0
-  syncTitle()
-  const end = dateKey(new Date())
-  await Promise.all([today.refreshAll(), today.loadRecords(dateKey(dayAt(-6)), end)])
-})
 </script>
 
 <style lang="scss" scoped>
-/* 首页只做三件事：给出今天的判断、露出本周的重心、把没到期的收在下面。
-   版式约束：页边距 32rpx，卡片 16rpx 圆角单层无阴影，8rpx 栅格节奏。 */
 .page {
-  box-sizing: border-box;
   width: 100%;
-  min-height: 100vh;
   padding: 12rpx 32rpx calc(56rpx + env(safe-area-inset-bottom));
-  background: $tempo-bg;
 }
 
 /* 数字一律等宽，滚动与刷新时不跳位 */
@@ -517,7 +516,6 @@ onShow(async () => {
   color: $tempo-ink3;
   font-variant-numeric: tabular-nums;
 }
-
 
 /* ── 卡片与行 ── */
 .card {
