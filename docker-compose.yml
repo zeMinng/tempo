@@ -1,14 +1,22 @@
+# 部署路径：/opt/tempo/apps/docker-compose.yml
+# 变量文件：/opt/tempo/apps/.env（同目录自动加载）
+# 启动：cd /opt/tempo/apps && docker compose up -d
+name: tempo
+
 services:
+  # ==============================
+  # MySQL
+  # ==============================
   mysql:
     image: mysql:8.0
     container_name: tempo-mysql
     restart: unless-stopped
     environment:
       TZ: Asia/Shanghai
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?MYSQL_DATABASE is required}
+      MYSQL_USER: ${MYSQL_USER:?MYSQL_USER is required}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
@@ -16,19 +24,23 @@ services:
       - --max-connections=30
     volumes:
       - /opt/tempo/data/mysql:/var/lib/mysql
-      - ./sql:/docker-entrypoint-initdb.d:ro
+      # 仅在 data/mysql 为空时执行
+      - /opt/tempo/apps/sql:/docker-entrypoint-initdb.d:ro
     networks:
       - tempo-network
     mem_limit: 384m
     healthcheck:
       test:
         - CMD-SHELL
-        - mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent
+        - mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
 
+  # ==============================
+  # Redis
+  # ==============================
   redis:
     image: redis:7-alpine
     container_name: tempo-redis
@@ -50,6 +62,53 @@ services:
       timeout: 3s
       retries: 5
 
+  # ==============================
+  # Java Backend（本地 Mac 构建镜像后 docker load，服务器不构建）
+  # ==============================
+  backend:
+    image: tempo-backend:latest
+    container_name: tempo-backend
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      TZ: Asia/Shanghai
+      JAVA_OPTS: -Xms128m -Xmx384m
+      # 部署激活 druid + prod；本地开发仍是 application.yml 里的 druid,local
+      SPRING_PROFILES_ACTIVE: druid,prod
+      # 以下变量被 application-prod.yml 里的占位符引用
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?MYSQL_DATABASE is required}
+      MYSQL_USER: ${MYSQL_USER:?MYSQL_USER is required}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
+      WECHAT_APPID: ${WECHAT_APPID:?WECHAT_APPID is required}
+      WECHAT_SECRET: ${WECHAT_SECRET:?WECHAT_SECRET is required}
+      TOKEN_SECRET: ${TOKEN_SECRET:?TOKEN_SECRET is required}
+      MAIL_HOST: ${MAIL_HOST:-smtp.qq.com}
+      MAIL_PORT: ${MAIL_PORT:-465}
+      MAIL_USERNAME: ${MAIL_USERNAME:?MAIL_USERNAME is required}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:?MAIL_PASSWORD is required}
+    volumes:
+      - /opt/tempo/apps/backend/uploads:/app/uploadPath
+      - /opt/tempo/logs/backend:/app/logs
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - tempo-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 3 bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  # ==============================
+  # Nginx
+  # ==============================
   nginx:
     image: nginx:1.28-alpine
     container_name: tempo-nginx
@@ -57,57 +116,19 @@ services:
     ports:
       - "80:80"
     volumes:
-      - /opt/tempo/admin:/usr/share/nginx/html:ro
+      - /opt/tempo/apps/admin:/usr/share/nginx/html:ro
       - /opt/tempo/nginx/conf.d:/etc/nginx/conf.d:ro
       - /opt/tempo/logs/nginx:/var/log/nginx
     networks:
       - tempo-network
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     mem_limit: 64m
 
-  backend:
-    image: ghcr.io/zeminng/tempo-backend:${IMAGE_TAG}
-    container_name: tempo-backend
-    restart: unless-stopped
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    environment:
-      TZ: Asia/Shanghai
-      SPRING_PROFILES_ACTIVE: druid
-
-      SPRING_DATASOURCE_DRUID_MASTER_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8
-      SPRING_DATASOURCE_DRUID_MASTER_USERNAME: ${MYSQL_USER}
-      SPRING_DATASOURCE_DRUID_MASTER_PASSWORD: ${MYSQL_PASSWORD}
-
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-
-      RUOYI_PROFILE: /app/uploadPath
-      WECHAT_APPID: ${WECHAT_APPID}
-      WECHAT_SECRET: ${WECHAT_SECRET}
-
-      JAVA_OPTS: "-Xms128m -Xmx384m"
-    ports:
-      - "127.0.0.1:8080:8080"
-    volumes:
-      - /opt/tempo/backend/uploads:/app/uploadPath
-      - /opt/tempo/logs/backend:/app/logs
-    networks:
-      - tempo-network
-    mem_limit: 640m
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - curl -fsS http://127.0.0.1:8080/captchaImage >/dev/null || exit 1
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 60s
-
+# ==============================
+# Network
+# ==============================
 networks:
   tempo-network:
     driver: bridge

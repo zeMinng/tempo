@@ -6,3 +6,6 @@
 .DS_Store
 .idea/
 *.iml
+
+# 本地开发配置（含明文密钥）
+application-local.yml
