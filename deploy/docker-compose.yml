@@ -1,6 +1,7 @@
-# 部署路径：/opt/tempo/docker-compose.yml
-# 变量文件：/opt/tempo/.env（同目录自动加载）
-# 启动：cd /opt/tempo && docker compose up -d
+# 仓库位置：deploy/docker-compose.yml
+# 部署路径：/opt/tempo/docker-compose.yml（变量文件 /opt/tempo/.env 同目录自动加载）
+# 本地校验：cd deploy && docker compose config
+# 服务器启动：cd /opt/tempo && docker compose up -d
 name: tempo
 
 services:
@@ -120,6 +121,7 @@ services:
       - "80:80"
     volumes:
       - /opt/tempo/apps/admin:/usr/share/nginx/html:ro
+      # 站点配置来源：仓库 nginx/conf.d/，按文档 rsync 到 /opt/tempo/nginx/conf.d
       - /opt/tempo/nginx/conf.d:/etc/nginx/conf.d:ro
       - /opt/tempo/logs/nginx:/var/log/nginx
     networks:

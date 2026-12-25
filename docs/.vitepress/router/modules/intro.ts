@@ -27,6 +27,6 @@ export default [
   },
   {
     text: '部署运维',
-    items: [{ text: '服务器首次部署', link: '/tech/服务器首次部署' }],
+    items: [{ text: '服务器部署与运维', link: '/tech/server-deploy-and-ops' }],
   },
 ]
