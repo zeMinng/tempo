@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- Tempo C 端（App）业务表
 -- 执行顺序：在若依 01_ry_20261117.sql、02_quartz.sql 之后执行
 -- 说明：C 端账号与运营后台(sys_user)完全隔离，独立建表

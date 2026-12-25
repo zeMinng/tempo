@@ -301,11 +301,26 @@ compose 里用 `${VAR:?}` 校验，缺任何一个必需键，`docker compose co
 业务镜像还没上传，先只起 mysql 和 redis。这一步把库、账号、表建好，问题早暴露，不用等整站起来再排查。
 
 ```bash
+# 执行：检查 Compose 配置
 cd /opt/tempo
-set -a; . ./.env; set +a        # 把 .env 读进当前 shell，后面命令才取得到 $MYSQL_*
+docker compose config --quiet
+docker compose config --services
+# 查看 Nginx 配置
+cat /opt/tempo/nginx/conf.d/tempo.conf
+# 查看 Compose 配置
+cat /opt/tempo/docker-compose.yml
+# 校验 Docker Compose 配置（包括变量替换）是否有效
 docker compose config > /dev/null && echo "变量校验通过"
+
+# 执行：启动 MySQL 和 Redis
 docker compose up -d mysql redis
+# 执行：查看容器
 docker compose ps
+
+# 查看 MySQL 初始化日志
+docker logs -f tempo-mysql
+# 检查 Redis
+docker exec tempo-redis redis-cli ping
 ```
 
 两个容器都 `healthy` 后核对结果，命令接着在同一个终端执行，`$MYSQL_ROOT_PASSWORD`、`$MYSQL_PASSWORD` 才是有效值；换了新终端要先重跑一次 `set -a; . ./.env; set +a`。
@@ -327,16 +342,16 @@ docker exec -i tempo-mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" ry < /opt/tempo
 
 ### 1. 本地构建
 
-服务器不编译：`mvn package` 峰值约 1.5G，2G 机器上会把 MySQL 一起拖死。构建全在本地做。
+以 linux/amd64 平台为目标，用 `./service` 目录下的 Dockerfile 构建一个镜像，并把它命名为 `tempo-backend:latest`。
 
 :::code-group
 ```bash [后端镜像]
 cd <仓库根目录>
 
-# 钉死 amd64：服务器是 x86，构建机不是 x86 时会拿到错误架构，上去报 exec format error
+# 执行：构建后端镜像
 docker build --platform linux/amd64 -t tempo-backend:latest ./service
 
-# 不压缩直接导出，约 190–200MB；用 -o 不用管道，Windows 和 macOS 都能跑
+# 执行：不压缩直接导出，约 190–200MB
 docker save -o tempo-backend.tar tempo-backend:latest
 ```
 
@@ -353,10 +368,24 @@ npm run build:prod    # 产物在 admin/dist
 
 Termius 的 SFTP 面板：
 
-| 本地                        | 服务器                   | 注意                                                            |
-| --------------------------- | ------------------------ | --------------------------------------------------------------- |
-| `tempo-backend.tar`         | `/tmp/`                  | 约 190–200MB，4Mbps 上传约 6–7 分钟                             |
-| `admin/dist` **里面的内容** | `/opt/tempo/apps/admin/` | 传 `dist` 目录本身会变成 `apps/admin/dist/index.html`，首页 403 |
+| 本地              | 服务器                   | 注意                          |
+| ----------------- | ------------------------ | ----------------------------- |
+| tempo-backend.tar | `/tmp/apps/backend/`     | 约 190–200MB，上传约 6–7 分钟 |
+| admin/dist        | `/opt/tempo/apps/admin/` | 传 `dist` 里的内容            |
+
+```bash
+# 执行：导入 Docker 镜像
+cd /opt/tempo/apps/backend
+docker load -i tempo-backend.tar
+# 检查镜像
+docker images | grep tempo-backend
+
+# 执行：启动 Backend
+docker compose up -d backend
+docker compose ps
+# 执行：启动 Nginx
+docker compose up -d nginx
+```
 
 ### 3. nginx 站点配置
 

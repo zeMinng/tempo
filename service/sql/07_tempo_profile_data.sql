@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- C端个人档案数据，直接归属 tempo_user；不依赖空间。
 -- 执行顺序：在 03_tempo_app.sql、05_tempo_tree_dict.sql 和 06_tempo_profile.sql 之后执行。
 

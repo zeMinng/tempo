@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- Admin 菜单：C端用户管理。Super Admin 默认可见；其他角色可在「系统管理 → 角色管理」授权。
 INSERT IGNORE INTO sys_menu VALUES
   (6000, 'App 管理', 0, 5, 'app', NULL, '', '', 1, 0, 'M', '0', '0', '', 'phone', 'admin', sysdate(), '', NULL, 'Tempo App 管理目录'),

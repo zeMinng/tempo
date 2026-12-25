@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- Tree dictionary tables and category tree for Tempo profile archives.
 -- Execute after 01_ry_20261117.sql and before 06_tempo_profile.sql.
 

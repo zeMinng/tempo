@@ -126,9 +126,6 @@ services:
       - /opt/tempo/logs/nginx:/var/log/nginx
     networks:
       - tempo-network
-    depends_on:
-      backend:
-        condition: service_healthy
     mem_limit: 64m
 
 # ==============================

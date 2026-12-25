@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- 事项与物件演示数据（C端用户 10000），覆盖五类事项与两类物件的全部状态。
 -- 执行顺序：08_tempo_task_supply.sql（四张表：tempo_task / tempo_task_log / tempo_supply / tempo_supply_log）之后执行。
 -- 日期全部按 CURDATE() 相对推算，任何一天导入都能得到“逾期 / 今天 / 未来”的对比状态。
