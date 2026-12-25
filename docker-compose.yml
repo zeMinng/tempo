@@ -22,6 +22,9 @@ services:
       - --collation-server=utf8mb4_unicode_ci
       - --innodb-buffer-pool-size=128M
       - --max-connections=30
+    # 仅绑本机回环，供 SSH 隧道连接，不对公网暴露
+    ports:
+      - "127.0.0.1:3306:3306"
     volumes:
       - /opt/tempo/data/mysql:/var/lib/mysql
       # 仅在 data/mysql 为空时执行
