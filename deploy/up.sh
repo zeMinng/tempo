@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 服务器侧发版：把最新上传的镜像包装上、切 IMAGE_TAG、重启 backend、等健康检查
+# 服务器侧发版：把最新上传的镜像包装上、切 IMAGE_TAG、起全部服务（含 nginx）、等健康检查
 # 用法（服务器上）：bash /opt/tempo/up.sh [日期tag]
 #   不传参数时取 apps/backend 里最新的 tempo-backend-<日期>.tar
 set -euo pipefail
@@ -31,8 +31,8 @@ else
   echo "IMAGE_TAG=${TAG}" >> .env
 fi
 
-echo "==> 重启 backend"
-docker compose up -d backend
+echo "==> 启动全部服务"
+docker compose up -d
 
 echo "==> 等健康检查（最多 90s）"
 for _ in $(seq 1 18); do
