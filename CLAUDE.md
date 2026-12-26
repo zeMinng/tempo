@@ -44,7 +44,14 @@ tempo/
 │   ├── ruoyi-generator/  # 代码生成
 │   ├── ruoyi-common/     # 通用工具、注解、常量、异常
 │   └── sql/              # 初始化脚本，01~06 按文件名序号执行（若依/Quartz 基线、C 端账号、后台菜单、树形字典、档案字典）
-├── docs/                 # 界面风格.md、微信登录方案.md、统一账号登录配置.md
+├── deploy/               # 部署（与服务器 /opt/tempo 一一对应）
+│   ├── docker-compose.yml
+│   ├── .env / .env.example   # 部署变量，.env 含密码不进仓库
+│   ├── up.sh             # 服务器侧一键发版（load → 改 IMAGE_TAG → 重启 → 健康检查）
+│   ├── scripts/          # 本地出包：build.bat（Windows）/ build.sh（bash）
+│   ├── nginx/conf.d/tempo.conf
+│   └── dist/             # 本地产物 tempo-backend-<日期>.tar，不进仓库
+├── docs/                 # VitePress 文档站（tech/ 放部署与数据库设计等专题）
 ├── 时序需求文档.md
 └── 功能清单.md
 ```

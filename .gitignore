@@ -12,3 +12,7 @@ application-local.yml
 
 # 部署变量（含密码），仓库 deploy/ 下的那份同样不提交
 /deploy/.env
+
+# 本地出包产物（镜像 tar，200MB 级），不进仓库
+/deploy/dist/
+/tempo-backend-*.tar

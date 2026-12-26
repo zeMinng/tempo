@@ -70,7 +70,8 @@ services:
   # Java Backend（本地 Mac 构建镜像后 docker load，服务器不构建）
   # ==============================
   backend:
-    image: tempo-backend:latest
+    # 镜像按日期打 tag（如 20261226），回滚就是改 .env 里这行 + load 旧包
+    image: tempo-backend:${IMAGE_TAG:?IMAGE_TAG is required}
     container_name: tempo-backend
     restart: unless-stopped
     working_dir: /app

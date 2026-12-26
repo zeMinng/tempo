@@ -217,17 +217,20 @@ docker save mysql:8.0 redis:7-alpine nginx:1.28-alpine -o tempo-base.tar
 
 ### 1. 目录树
 
-服务器上的 `/opt/tempo` 是目标态，compose 的挂载路径与它严格对应，少一层容器就起不来。树右侧只标两类来源：**传**是你要传上去的文件，**生成**是容器自己写的，不用管。标传的六个位置，下一节逐行列出。
+服务器上的 `/opt/tempo` 是目标态，compose 的挂载路径与它严格对应，少一层容器就起不来。树右侧只标两类来源：**传**是你要传上去的文件，**生成**是容器自己写的，不用管。标传的七个位置，下一节逐行列出。后端镜像包按日期命名，服务器上留最近两版，出事能退回上一版。
+
+本地仓库这一侧一一对应：`deploy/` 就是 `/opt/tempo` 的备份（compose、`.env`、`up.sh`、nginx 配置），本地出包脚本收在 `deploy/scripts/`，`deploy/dist/` 只放本地产物 `tempo-backend-<日期>.tar`，该目录不进仓库；前端产物留在构建原位的 `admin/dist`。
 
 ```
 /opt/tempo/
 ├── docker-compose.yml    ← 传    仓库 deploy/docker-compose.yml
 ├── .env                  ← 传    仓库 deploy/.env，权限 600
+├── up.sh                 ← 传    仓库 deploy/up.sh，一键发版
 ├── apps/
 │   ├── admin/            ← 传    admin/dist 里的内容，第六节传
 │   ├── backend/
-│   │   ├── tempo-backend.tar  ← 传    本地 docker save 的后端镜像包，第六节传
-│   │   └── uploads/           ← 生成  容器写入的用户上传
+│   │   ├── tempo-backend-20261226.tar  ← 传    本地 deploy/dist 里的镜像包，文件名带日期，第六节传
+│   │   └── uploads/                    ← 生成  容器写入的用户上传
 │   └── sql/              ← 传    service/sql/*.sql，仅首次初始化读一次
 ├── nginx/
 │   └── conf.d/tempo.conf ← 传    仓库 deploy/nginx/conf.d/tempo.conf
@@ -257,15 +260,16 @@ sudo chown -R deploy:deploy /opt/tempo/apps /opt/tempo/nginx /opt/tempo/logs
 
 ### 2. 上传部署文件
 
-本节传前四个，后两个（后端镜像包、前端产物）第六节才传，表里一并列出便于对照。Termius 连上主机点 **SFTP**，左边选中本地文件，拖到右边对应的服务器路径：
+本节传前五个，后两个（后端镜像包、前端产物）第六节才传，表里一并列出便于对照。Termius 连上主机点 **SFTP**，左边选中本地文件，拖到右边对应的服务器路径：
 
 | 从哪来（仓库 / 本地）          | 传到哪里（服务器）                 | 说明                       |
 | ------------------------------ | ---------------------------------- | -------------------------- |
 | deploy/docker-compose.yml      | /opt/tempo/docker-compose.yml      | 文件名不能改               |
 | deploy/.env                    | /opt/tempo/.env                    | 须与 compose 同目录        |
+| deploy/up.sh                   | /opt/tempo/up.sh                   | 发版脚本，`bash up.sh` 用  |
 | deploy/nginx/conf.d/tempo.conf | /opt/tempo/nginx/conf.d/tempo.conf | 站点配置                   |
 | service/sql/*.sql              | /opt/tempo/apps/sql/               | 首次启动前必须到位         |
-| 本地 tempo-backend.tar         | /opt/tempo/apps/backend/           | 第六节才传，docker save 产物 |
+| deploy/dist/tempo-backend-<日期>.tar | /opt/tempo/apps/backend/     | 第六节才传，文件名与 IMAGE_TAG 一致 |
 | admin/dist 里的内容            | /opt/tempo/apps/admin/             | 第六节才传，传内容不是目录 |
 
 传完在终端核对，/opt/tempo 下应看到 compose 和 .env：
@@ -284,6 +288,7 @@ compose 里用 `${VAR:?}` 校验，缺任何一个必需键，`docker compose co
 
 | 键                                | 含义                | 说明                                |
 | --------------------------------- | ------------------- | ----------------------------------- |
+| `IMAGE_TAG`                       | 后端镜像版本        | 等于 build 时打的日期 tag，缺了直接报错 |
 | `MYSQL_ROOT_PASSWORD`             | MySQL 超管密码      | 备份与排障用                        |
 | `MYSQL_DATABASE`                  | 业务库名，当前 `ry` | 仅首次初始化生效                    |
 | `MYSQL_USER` / `MYSQL_PASSWORD`   | 应用连接账号        | 仅首次初始化生效                    |
@@ -292,7 +297,9 @@ compose 里用 `${VAR:?}` 校验，缺任何一个必需键，`docker compose co
 | `MAIL_HOST` / `MAIL_PORT`         | SMTP 服务           | 默认 `smtp.qq.com:465`              |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | 发件账号 + 授权码   | 授权码不是登录密码                  |
 
-`IMAGE_TAG=latest` 已无实际作用，保留无害。这份 `.env` 不进仓库（`.gitignore` 里忽略了 `/.env` 与 `/deploy/.env`）。
+`IMAGE_TAG` 换成镜像包上的日期就是切版本，回滚只改这一行。副本模板在同目录 `deploy/.env.example`，只有键名和注释、没有值，换机时照着填。
+
+这份 `.env` 不进仓库（`.gitignore` 里忽略了 `/.env` 与 `/deploy/.env`），丢了只能重填，密码类值另外存一份到自己的运维笔记里。
 
 ## 五、起数据层与初始化
 
@@ -340,17 +347,42 @@ docker exec -i tempo-mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" ry < /opt/tempo
 
 ### 1. 本地构建
 
-以 linux/amd64 平台为目标，用 `./service` 目录下的 Dockerfile 构建一个镜像，并把它命名为 `tempo-backend:latest`。
+以 linux/amd64 平台为目标，用 `./service` 目录下的 Dockerfile 构建镜像，tag 用当天日期（如 `tempo-backend:20261226`）。同一个日期同时写进 `.env` 的 `IMAGE_TAG`，镜像包也按这个日期命名，三处一致才认得出哪版在跑。
+
+`deploy/scripts/build.sh` 把这几步串好了，在仓库根目录执行：
+
+```bash
+./deploy/scripts/build.sh            # 后端镜像 + 前端产物
+./deploy/scripts/build.sh backend    # 只出后端
+./deploy/scripts/build.sh admin      # 只出前端
+```
+
+后端它做三件事：按当天日期 build、检查架构必须是 `amd64/linux`（不是就退出，免得传到服务器 exec format error）、`docker save` 成 `deploy/dist/tempo-backend-<日期>.tar`。跑完会打印上传清单。
+
+Windows 本机装了 Docker Desktop（Linux containers 模式）就用 `deploy\scripts\build.bat`：
+
+```bat
+deploy\scripts\build.bat            rem 弹菜单：1 全部 / 2 只后端 / 3 只前端
+deploy\scripts\build.bat backend    rem 跳过菜单直接出后端
+```
+
+双击会弹菜单，选完自动跑，结束停住不闪退。它会把 Docker Desktop 的 cli 目录补进 PATH，并在 `docker save` 前校验架构；本机没装 Node 时只跳过前端，后端照出。
+
+`build.bat` 存的是 **GBK 编码**（开头 `chcp 936`）。用 VS Code 改它必须另存为 GB2312/GBK，存成 UTF-8 会让中文把命令行拆断，报一堆 `'xx' is not recognized`。
+
+手工等价命令：
 
 :::code-group
 ```bash [后端镜像]
 cd <仓库根目录>
+TAG=$(date +%Y%m%d)
 
-# 执行：构建后端镜像
-docker build --platform linux/amd64 -t tempo-backend:latest ./service
+docker build --platform linux/amd64 -t tempo-backend:$TAG ./service
+docker image inspect tempo-backend:$TAG --format '{{.Architecture}}/{{.Os}}'   # 必须是 amd64/linux
 
-# 执行：不压缩直接导出，约 190–200MB
-docker save -o tempo-backend.tar tempo-backend:latest
+# 不压缩直接导出，约 190–200MB
+mkdir -p deploy/dist
+docker save -o deploy/dist/tempo-backend-$TAG.tar tempo-backend:$TAG
 ```
 
 ```bash [前端产物]
@@ -362,28 +394,44 @@ npm run build:prod    # 产物在 admin/dist
 
 首次构建后端要下 Maven 依赖，5–10 分钟正常。镜像里已装 `fontconfig + fonts-dejavu-core`，验证码（kaptcha）靠它渲染，**不要换成裸 `eclipse-temurin:17-jre` 跑 jar**，否则 `/captchaImage` 直接 500。
 
-### 2. 上传产物
+### 2. 上传产物并启动
 
 Termius 的 SFTP 面板：
 
-| 本地              | 服务器                   | 注意                          |
-| ----------------- | ------------------------ | ----------------------------- |
-| tempo-backend.tar | `/opt/tempo/apps/backend/` | 约 190–200MB，上传约 6–7 分钟 |
-| admin/dist        | `/opt/tempo/apps/admin/` | 传 `dist` 里的内容            |
+| 本地                           | 服务器                     | 注意                               |
+| ------------------------------ | -------------------------- | ---------------------------------- |
+| deploy/dist/tempo-backend-20261226.tar | `/opt/tempo/apps/backend/` | 约 190–200MB，上传约 6–7 分钟 |
+| admin/dist                     | `/opt/tempo/apps/admin/`   | 传 `dist` 里的内容                 |
+
+传完在服务器上一条命令发版：
 
 ```bash
-# 执行：导入 Docker 镜像
-cd /opt/tempo/apps/backend
-docker load -i tempo-backend.tar
-# 检查镜像
-docker images | grep tempo-backend
-
-# 执行：启动 Backend
-docker compose up -d backend
-docker compose ps
-# 执行：启动 Nginx
-docker compose up -d nginx
+bash /opt/tempo/up.sh
 ```
+
+它干这些活：取 `apps/backend` 里最新的 `tempo-backend-<日期>.tar` → `docker load` → 把 `.env` 的 `IMAGE_TAG` 改到这个日期 → `up -d backend` → 最多等 90 秒健康检查 → 冒烟测三条 `curl`。失败会打日志末尾并给出回滚提示。指定版本就带参数：`bash /opt/tempo/up.sh 20261226`。
+
+手工等价命令（脚本里的三步）：
+
+```bash
+cd /opt/tempo/apps/backend
+docker load -i tempo-backend-20261226.tar
+
+# .env 的 IMAGE_TAG 改成同一个日期，否则 compose 找不到镜像
+nano /opt/tempo/.env
+
+cd /opt/tempo && docker compose up -d backend && docker compose ps
+```
+
+::: tip 📌 从旧版 latest 迁过来的那次
+线上如果还跑着 `tempo-backend:latest`、`.env` 里也没有 `IMAGE_TAG`，先给现有镜像补个日期 tag 再改 compose，否则 `up -d` 直接报 `IMAGE_TAG is required`：
+
+```bash
+docker tag tempo-backend:latest tempo-backend:$(date +%Y%m%d)
+echo "IMAGE_TAG=$(date +%Y%m%d)" >> /opt/tempo/.env
+docker compose up -d backend
+```
+:::
 
 ### 3. nginx 站点配置
 
@@ -463,8 +511,11 @@ docker compose ps
 ### 6. 收尾
 
 ```bash
-# 删掉上传的镜像包，省 200MB
-rm -f /opt/tempo/apps/backend/tempo-backend.tar
+# 镜像包只留最近两版，更早的删掉，省空间也留回滚余地
+ls -1t /opt/tempo/apps/backend/tempo-backend-*.tar | tail -n +3 | xargs -r rm -f
+
+# 旧镜像也要清，否则 docker images 越堆越长：留当前加上一版，其余按需删
+docker images | grep tempo-backend
 
 # 立刻做一次基线备份
 docker exec tempo-mysql mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --databases ry \
@@ -481,14 +532,15 @@ docker exec tempo-mysql mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --databases ry
 
 ```bash
 cd <仓库根目录>
+TAG=20261226              # 填服务器 .env 里 IMAGE_TAG 的值，也就是线上正在跑的版本
 git log -1 --format='%cd'
-docker image inspect tempo-backend:latest --format '{{.Created}}'
+docker image inspect tempo-backend:$TAG --format '{{.Created}}'
 ```
 
 镜像创建时间早于最后一次提交，就必须重新构建。或者直接查源码有没有比镜像新：
 
 ```bash
-docker image inspect tempo-backend:latest --format '{{.Created}}'
+docker image inspect tempo-backend:$TAG --format '{{.Created}}'
 find service -type f \( -name '*.java' -o -name '*.xml' -o -name '*.yml' \) \
   -newermt '<上面的时间>' ! -path '*/target/*'
 ```
@@ -498,21 +550,20 @@ find service -type f \( -name '*.java' -o -name '*.xml' -o -name '*.yml' \) \
 ### 2. 后端发版
 
 :::code-group
-```bash [本地构建 + 导出]
+```bash [本地]
 cd <仓库根目录>
-docker build --platform linux/amd64 -t tempo-backend:latest ./service
-
-docker image inspect tempo-backend:latest --format '{{.Architecture}}/{{.Os}}'
-# 必须输出 amd64/linux
-
-docker save -o tempo-backend.tar tempo-backend:latest
+./deploy/scripts/build.sh backend     # 当天日期 build + 架构检查 + save 成 deploy/dist/tempo-backend-<日期>.tar
 ```
 
-```bash [上传 + 重启]
-# Termius 的 SFTP 把 tempo-backend.tar 拖到服务器 /tmp/，再在终端执行：
-docker load -i /tmp/tempo-backend.tar && cd /opt/tempo && docker compose up -d backend
+```bash [服务器]
+# Termius 的 SFTP 把 deploy/dist/tempo-backend-<日期>.tar 拖到 /opt/tempo/apps/backend/，然后：
+bash /opt/tempo/up.sh
 ```
 :::
+
+`up.sh` 里已经包含 load、改 `IMAGE_TAG`、重启、健康检查、冒烟和失败回滚提示，不用再手敲那串命令。
+
+镜像名和 `IMAGE_TAG` 对不上时，`docker compose up -d backend` 会报 `image tempo-backend:xxx not found`，改 `.env` 或重新 load 即可。
 
 验收看三样，缺一样都不算发完：
 
@@ -524,15 +575,35 @@ docker logs --tail 50 tempo-backend
 
 期望 `Up (healthy)`，日志看到 8080 起监听。`Restarting` 或 `unhealthy` 先看日志，不要继续发前端。
 
-### 3. 前端发版
+### 3. 回滚
+
+新版本确认修不动才回滚，只动后端，前端产物不用碰：
+
+```bash
+cd /opt/tempo/apps/backend
+ls -1t tempo-backend-*.tar          # 找上一版的日期
+
+# 上一版镜像可能还在（没删过就不用 load），不在就 load 回来
+docker load -i tempo-backend-<上一版日期>.tar
+
+# .env 的 IMAGE_TAG 改回上一版日期
+nano /opt/tempo/.env
+cd /opt/tempo && docker compose up -d backend
+
+docker inspect tempo-backend --format '{{.State.Health.Status}}'   # 回到 healthy 即回滚完成
+```
+
+数据库不跟着回滚：如果新版本跑过改表脚本，退回旧代码可能对不上字段，回滚后立刻验一次登录和列表页。
+
+### 4. 前端发版
 
 admin 是纯静态产物，不进镜像，直接替换 nginx 挂载目录里的文件。
 
 本地先出包：
 
 ```bash
-cd <仓库根目录>/admin
-npm run build:prod        # 产物在 admin/dist
+cd <仓库根目录>
+./deploy/scripts/build.sh admin     # 等价于 cd admin && npm run build:prod
 ```
 
 然后用 Termius 的 SFTP，把本地 `admin/dist` **里面的内容**拖到服务器 `/opt/tempo/apps/admin/` 覆盖，再回终端重载：
@@ -556,7 +627,7 @@ curl -s -o /dev/null -w 'api=%{http_code}\n' http://127.0.0.1/prod-api/captchaIm
 
 浏览器看页面记得硬刷新（Mac `Cmd+Shift+R`），`index.html` 有缓存。
 
-### 4. 改站点配置
+### 5. 改站点配置
 
 容器只是壳，改的是仓库 `deploy/nginx/conf.d/` 里的文件，Termius 的 SFTP 面板拖上去，再回终端重载，不用重建（挂载关系见第六节 nginx 站点配置）：
 
@@ -595,7 +666,7 @@ sudo certbot certonly --webroot -w /opt/tempo/apps/admin \
 ```
 
 ::: tip 📌 改完记得同步回仓库
-服务器上的 compose 是仓库文件的副本，下次 `scp` 会整个覆盖。这行挂载要同步加进仓库 `deploy/docker-compose.yml`，否则重传后 nginx 立刻起不来（`cannot load certificate`）。
+服务器上的 compose 是仓库文件的副本，下次用 SFTP 传新的就会整个覆盖。这行挂载要同步加进仓库 `deploy/docker-compose.yml`，否则重传后 nginx 立刻起不来（`cannot load certificate`）。
 :::
 
 然后整份替换 `deploy/nginx/conf.d/tempo.conf`，80 只留跳转与续期验证，业务全走 443：
@@ -723,7 +794,9 @@ grep -E '^MYSQL_' .env
 | 现象                                                        | 原因                                            | 处理                                                     |
 | ----------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------- |
 | `exec format error`                                         | 构建漏了 `--platform linux/amd64`               | 重新构建、重新 load                                      |
-| 改代码后线上行为没变                                        | 镜像是旧的                                      | 按第七节确认版本，重新 build / load                      |
+| 改代码后线上行为没变                                        | 镜像是旧的，或 `IMAGE_TAG` 没切                 | 按第七节确认版本，重新 build / load / 改 tag             |
+| `IMAGE_TAG is required`                                     | `.env` 缺这个键                                 | 补一行 `IMAGE_TAG=<日期>`                                |
+| `image tempo-backend:xxx not found`                         | `IMAGE_TAG` 与已 load 的镜像名不一致            | 改 `IMAGE_TAG` 到已有 tag，或按该 tag 重新 load          |
 | backend 反复 `Restarting`                                   | 配置或依赖问题                                  | `docker compose logs --tail=80 backend`                  |
 | 日志 `Could not resolve placeholder 'TOKEN_SECRET'`         | `.env` 缺键                                     | 补键后 `docker compose up -d backend`                    |
 | 日志 `Access denied for user 'tempo'`                       | 数据目录已存在但账号没建                        | 手动 `CREATE USER` + `GRANT`                             |
