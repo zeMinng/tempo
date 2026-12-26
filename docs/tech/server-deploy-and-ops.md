@@ -15,10 +15,13 @@
 | 系统盘 | SSD 云硬盘 50GB  | 镜像 1.5G + 数据日志 3–5G，余量充足             |
 | 带宽   | 4Mbps            | 200MB 镜像上传约 7 分钟，慢属正常               |
 | 流量包 | 300GB/月         | 静态站 + 上传图片够用，超量按量计费             |
-| 系统   | Debian 12 x86_64 | 与本地构建产物架构一致                          |
-| 地域   | 内地（腾讯云）   | 域名指向必须 ICP 备案                           |
+| 系统   | Debian 13 x86_64 | 与本地构建产物架构一致                          |
+| 域名   | 内地（腾讯云）   | 域名指向必须 ICP 备案                           |
 
-两条硬约束：**服务器保持 x86**，本地构建一律钉 `--platform linux/amd64`；**2GB 必须配 swap**（第二节）。容器日志在第三节锁死在 150MB，50GB 盘头一年用不完。
+两条硬约束：
+
+- **服务器保持 x86**，本地构建一律钉 `--platform linux/amd64`。
+- **2GB 必须配 swap**。容器日志在第三节锁死在 150MB，50GB 盘头一年用不完。
 
 **端口**：安全组入站只开三条，其他一律不开。
 
@@ -86,28 +89,18 @@ df -h
 ```
 :::
 
-Termius 里再新建一台主机，Username 改 `deploy`、先用密码登录，把同一把公钥写进去：
+Termius 里再新建一台主机，将 Username 设置为 `deploy`，使用创建账号时设置的密码登录。
 
 ```bash
-mkdir -p ~/.ssh && chmod 700 ~/.ssh
-echo 'ssh-ed25519 AAAA...你的公钥... tempo-deploy' >> ~/.ssh/authorized_keys
-chmod 600 ~/.ssh/authorized_keys
+# 连接成功后，执行：
+whoami # 预期：deploy
+sudo whoami # 预期：root
 ```
 
-把 deploy 主机切到 Key 认证，能免密进、`sudo -v` 能提权，再关 root 密码登录（`sshd_config` 顶部已启用 `sshd_config.d`，规则单独成文件）：
+确认 `deploy` 可以正常登录并通过 sudo 提权后，日常服务器操作统一使用 `deploy` 账户，root 账户仅用于必要的系统救援操作。
 
-```bash
-sudo tee /etc/ssh/sshd_config.d/00-hardening.conf <<'EOF'
-PermitRootLogin no
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-EOF
-
-sudo sshd -t && sudo systemctl reload ssh
-```
-
-::: warning ⚠️ 别把自己锁在门外
-reload 之后**先用 Termius 的 deploy 主机再连一次**，确认能进再关当前会话。改坏了用云控制台的 VNC 登录救。
+:::tip 安全建议
+为 root 设置强密码，不使用 root 进行日常 SSH 登录。暂时保留 SSH 密码认证，避免因密钥配置错误导致无法远程登录。
 :::
 
 ### 2. 时区与 swap
@@ -202,7 +195,7 @@ sudo systemctl enable --now docker
 sudo usermod -aG docker deploy
 ```
 
-三个基础镜像版本都写在 compose 里，`docker compose up` 时自动拉，不用提前 pull：
+三个基础镜像版本都写在 docker-compose.yml 里，`docker compose up` 时自动拉，不用提前 pull：
 
 | 镜像              | 用途          | 为什么选它                                                 |
 | ----------------- | ------------- | ---------------------------------------------------------- |
@@ -212,17 +205,19 @@ sudo usermod -aG docker deploy
 
 服务器直拉慢就先在本地拉好、导出、用 Termius 的 SFTP 传到 `/tmp/`，再在终端 load：
 
-```bash
+:::code-group
+```bash [服务器直拉慢的情况使用-可省略]
 docker pull --platform linux/amd64 mysql:8.0 redis:7-alpine nginx:1.28-alpine
 docker save mysql:8.0 redis:7-alpine nginx:1.28-alpine -o tempo-base.tar
 # 传到 /tmp 后执行：docker load -i /tmp/tempo-base.tar
 ```
+:::
 
 ## 四、目录树与部署文件
 
 ### 1. 目录树
 
-服务器上的 `/opt/tempo` 是目标态，compose 的挂载路径与它严格对应，少一层容器就起不来。树右侧只标两类来源：**传**是你要传上去的文件，**生成**是容器自己写的，不用管。标传的五个文件，下一节逐行列出。
+服务器上的 `/opt/tempo` 是目标态，compose 的挂载路径与它严格对应，少一层容器就起不来。树右侧只标两类来源：**传**是你要传上去的文件，**生成**是容器自己写的，不用管。标传的六个位置，下一节逐行列出。
 
 ```
 /opt/tempo/
@@ -230,7 +225,9 @@ docker save mysql:8.0 redis:7-alpine nginx:1.28-alpine -o tempo-base.tar
 ├── .env                  ← 传    仓库 deploy/.env，权限 600
 ├── apps/
 │   ├── admin/            ← 传    admin/dist 里的内容，第六节传
-│   ├── backend/uploads/  ← 生成  容器写入的用户上传
+│   ├── backend/
+│   │   ├── tempo-backend.tar  ← 传    本地 docker save 的后端镜像包，第六节传
+│   │   └── uploads/           ← 生成  容器写入的用户上传
 │   └── sql/              ← 传    service/sql/*.sql，仅首次初始化读一次
 ├── nginx/
 │   └── conf.d/tempo.conf ← 传    仓库 deploy/nginx/conf.d/tempo.conf
@@ -260,7 +257,7 @@ sudo chown -R deploy:deploy /opt/tempo/apps /opt/tempo/nginx /opt/tempo/logs
 
 ### 2. 上传部署文件
 
-本节传前四个，最后一个（前端产物）第六节才传，表里一并列出便于对照。Termius 连上主机点 **SFTP**，左边选中本地文件，拖到右边对应的服务器路径：
+本节传前四个，后两个（后端镜像包、前端产物）第六节才传，表里一并列出便于对照。Termius 连上主机点 **SFTP**，左边选中本地文件，拖到右边对应的服务器路径：
 
 | 从哪来（仓库 / 本地）          | 传到哪里（服务器）                 | 说明                       |
 | ------------------------------ | ---------------------------------- | -------------------------- |
@@ -268,6 +265,7 @@ sudo chown -R deploy:deploy /opt/tempo/apps /opt/tempo/nginx /opt/tempo/logs
 | deploy/.env                    | /opt/tempo/.env                    | 须与 compose 同目录        |
 | deploy/nginx/conf.d/tempo.conf | /opt/tempo/nginx/conf.d/tempo.conf | 站点配置                   |
 | service/sql/*.sql              | /opt/tempo/apps/sql/               | 首次启动前必须到位         |
+| 本地 tempo-backend.tar         | /opt/tempo/apps/backend/           | 第六节才传，docker save 产物 |
 | admin/dist 里的内容            | /opt/tempo/apps/admin/             | 第六节才传，传内容不是目录 |
 
 传完在终端核对，/opt/tempo 下应看到 compose 和 .env：
@@ -370,7 +368,7 @@ Termius 的 SFTP 面板：
 
 | 本地              | 服务器                   | 注意                          |
 | ----------------- | ------------------------ | ----------------------------- |
-| tempo-backend.tar | `/tmp/apps/backend/`     | 约 190–200MB，上传约 6–7 分钟 |
+| tempo-backend.tar | `/opt/tempo/apps/backend/` | 约 190–200MB，上传约 6–7 分钟 |
 | admin/dist        | `/opt/tempo/apps/admin/` | 传 `dist` 里的内容            |
 
 ```bash
@@ -439,12 +437,11 @@ server {
 
 `/prod-api/` 对应 `admin/.env.production` 的 `VITE_APP_BASE_API`。
 
-### 4. 导入镜像并启动
+### 4. 启动全部服务
+
+镜像上一节已 load、backend 已起来，这里按依赖顺序把四个容器拉齐：
 
 ```bash
-docker load -i /tmp/tempo-backend.tar
-docker images | grep tempo-backend        # 应为 tempo-backend:latest
-
 cd /opt/tempo
 docker compose up -d
 docker compose ps
@@ -467,7 +464,7 @@ docker compose ps
 
 ```bash
 # 删掉上传的镜像包，省 200MB
-rm -f /tmp/tempo-backend.tar
+rm -f /opt/tempo/apps/backend/tempo-backend.tar
 
 # 立刻做一次基线备份
 docker exec tempo-mysql mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --databases ry \
