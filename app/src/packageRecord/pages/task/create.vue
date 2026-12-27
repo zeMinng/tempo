@@ -23,6 +23,21 @@
           />
         </wd-form-item>
 
+        <wd-form-item title="图片">
+          <view class="cover">
+            <view v-if="form.cover" class="cover-box">
+              <image class="cover-img" :src="form.cover" mode="aspectFill" @click="previewCover" />
+              <view class="cover-del" @click.stop="clearCover">
+                <wd-icon name="close" size="22rpx" />
+              </view>
+            </view>
+            <view v-else class="cover-box cover-add" @click="pickCover">
+              <wd-icon name="camera" size="40rpx" />
+              <text class="cover-tip">{{ uploading ? '上传中' : '选图' }}</text>
+            </view>
+          </view>
+        </wd-form-item>
+
         <wd-form-item
           title="类别"
           is-link
@@ -330,6 +345,7 @@ import { computed, reactive, ref } from 'vue'
 import { createProfileArchive, getProfileArchive, updateProfileArchive } from '@/api/profile'
 import { createSupply } from '@/api/supply'
 import { createTask, getTask, updateTask } from '@/api/task'
+import { uploadImage } from '@/api/upload'
 import { joinCategory } from '@/config/dict'
 import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
 import { useTodayStore } from '@/store/modules/today'
@@ -444,6 +460,7 @@ onLoad(async (query) => {
     taskType.value = task.type
     form.title = task.title
     form.note = task.note ?? ''
+    form.cover = task.cover ?? ''
     form.fields = (task.fields ?? []).map((field) => ({ ...field }))
     form.cycleDays = String(task.cycleDays ?? 7)
     form.quotaPeriod = task.quotaPeriod ?? '本周'
@@ -472,6 +489,7 @@ onLoad(async (query) => {
     form.placeCode = archive.placeCode ?? ''
     form.place = archive.place ?? ''
     form.note = archive.note ?? ''
+    form.cover = archive.cover ?? ''
     form.attrs = archive.attrs.map((attr) => ({ ...attr }))
     const root = profileDictionary.categories.find((node) => node.code === form.categoryCode)
     const leafParent = profileDictionary.categories.find((node) =>
@@ -512,6 +530,8 @@ const form = reactive({
   categoryLeaf: '',
   categoryRoot: '',
   channel: '',
+  /* 封面图地址：上传后拿到的服务端地址，留空表示不放图 */
+  cover: '',
   /* 数字一律存字符串，wd-input 只认字符串；落库前在 save 里转 Number */
   cycleDays: '7',
   daysPerUnit: '30',
@@ -768,6 +788,50 @@ const attrHint = computed(() => {
   return isArchive.value ? '至少填一项，如 尺寸、型号' : '可选，如 品牌、型号'
 })
 
+/* ── 封面图：选图即上传，地址随表单一起提交 ───────── */
+
+const uploading = ref(false)
+
+async function pickCover() {
+  if (uploading.value) {
+    return
+  }
+  const chosen = await new Promise<string>((resolve) => {
+    uni.chooseImage({
+      count: 1,
+      sizeType: ['compressed'],
+      success: (result) => {
+        const [path] = result.tempFilePaths ?? []
+        resolve(path ? String(path) : '')
+      },
+      fail: () => resolve(''),
+    })
+  })
+  if (!chosen) {
+    return
+  }
+
+  uploading.value = true
+  try {
+    form.cover = await uploadImage(chosen)
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '图片上传失败，请重试')
+  } finally {
+    uploading.value = false
+  }
+}
+
+function clearCover() {
+  form.cover = ''
+}
+
+function previewCover() {
+  if (!form.cover) {
+    return
+  }
+  uni.previewImage({ urls: [form.cover] })
+}
+
 /* ── 保存 ─────────────────────────────────────── */
 
 const saving = ref(false)
@@ -797,6 +861,7 @@ async function save() {
           .filter((attr) => attr.label.trim() || attr.value.trim())
           .map((attr) => ({ label: attr.label.trim(), value: attr.value.trim() })),
         categoryCode: form.categoryCode || undefined,
+        cover: form.cover || undefined,
         note: form.note.trim() || undefined,
         placeCode: form.placeCode || undefined,
         title: form.title.trim(),
@@ -822,6 +887,7 @@ async function save() {
         category,
         categoryCode: form.categoryCode || undefined,
         channel: form.channel.trim() || undefined,
+        cover: form.cover || undefined,
         daysPerUnit: Number(form.daysPerUnit) || 1,
         form: supplyForm.value,
         lastAt: form.lastAt || undefined,
@@ -846,6 +912,7 @@ async function save() {
     const draft = {
       category,
       categoryCode: form.categoryCode || undefined,
+      cover: form.cover || undefined,
       cycleDays: Number(form.cycleDays) || 1,
       deadline: form.deadline || undefined,
       fields: form.fields
@@ -886,6 +953,53 @@ async function save() {
 :deep(.form-card) {
   border-radius: 8px;
   overflow: hidden;
+}
+
+/* 封面图：一个方块解决上传、预览、删除，不额外占一行说明；跟其它行一样贴右 */
+.cover {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cover-box {
+  position: relative;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 8rpx;
+  overflow: hidden;
+}
+
+.cover-img {
+  width: 100%;
+  height: 100%;
+}
+
+.cover-add {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx dashed $tempo-line;
+  color: $tempo-ink3;
+}
+
+.cover-tip {
+  font-size: 20rpx;
+}
+
+.cover-del {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32rpx;
+  height: 32rpx;
+  border-bottom-left-radius: 8rpx;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
 }
 
 /* 参数行是唯一要自己排的行：两格输入 + 一个删除，外加数字后面的单位 */

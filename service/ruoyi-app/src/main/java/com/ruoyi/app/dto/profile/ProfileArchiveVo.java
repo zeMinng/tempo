@@ -13,6 +13,7 @@ public class ProfileArchiveVo
     private String placeCode;
     private String place;
     private List<ProfileArchiveAttrVo> attrs;
+    private String cover;
     private String note;
     private Date createTime;
     private Date updateTime;
@@ -31,6 +32,8 @@ public class ProfileArchiveVo
     public void setPlace(String place) { this.place = place; }
     public List<ProfileArchiveAttrVo> getAttrs() { return attrs; }
     public void setAttrs(List<ProfileArchiveAttrVo> attrs) { this.attrs = attrs; }
+    public String getCover() { return cover; }
+    public void setCover(String cover) { this.cover = cover; }
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
     public Date getCreateTime() { return createTime; }

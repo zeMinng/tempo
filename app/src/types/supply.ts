@@ -43,6 +43,8 @@ export interface TempoSupply {
   channel?: string
   /** 备注：收在哪、注意什么 */
   note?: string
+  /** 封面图地址，未上传时为空 */
+  cover?: string
   /** 消耗品是否有正在使用的一件 */
   active?: boolean
   /** 已退役：不再参与首页与提醒，历史记录仍保留 */
@@ -61,6 +63,8 @@ export interface SupplyDraft {
   place?: string
   placeCode?: string
   note?: string
+  /** 封面图地址，先上传拿到地址再随草稿提交 */
+  cover?: string
   attrs?: Field[]
   /** 更换型：多久换一次 */
   replaceDays?: number

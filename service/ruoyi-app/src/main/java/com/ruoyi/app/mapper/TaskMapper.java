@@ -8,7 +8,7 @@ import com.ruoyi.app.dto.task.TaskRow;
 import com.ruoyi.app.dto.task.TaskLogRow;
 
 public interface TaskMapper {
-    String COLS = "id,user_id AS userId,title,type,category_code AS categoryCode,category_label AS categoryLabel,rule_json AS ruleJson,fields_json AS fieldsJson,note,paused_at AS pausedAt,create_time AS createTime";
+    String COLS = "id,user_id AS userId,title,type,category_code AS categoryCode,category_label AS categoryLabel,rule_json AS ruleJson,fields_json AS fieldsJson,note,cover,paused_at AS pausedAt,create_time AS createTime";
 
     @Select("SELECT " + COLS + " FROM tempo_task WHERE user_id=#{userId} AND deleted=0 ORDER BY id DESC")
     List<TaskRow> list(@Param("userId") Long userId);
@@ -19,11 +19,11 @@ public interface TaskMapper {
     @Select("SELECT " + COLS + " FROM tempo_task WHERE user_id=#{userId} AND id=#{id} AND deleted=0 FOR UPDATE")
     TaskRow lock(@Param("userId") Long userId, @Param("id") Long id);
 
-    @Insert("INSERT INTO tempo_task(user_id, title, type, category_code, category_label, rule_json, fields_json, note) VALUES (#{userId}, #{title}, #{type}, #{categoryCode}, #{categoryLabel}, #{ruleJson}, #{fieldsJson}, #{note})")
+    @Insert("INSERT INTO tempo_task(user_id, title, type, category_code, category_label, rule_json, fields_json, note, cover) VALUES (#{userId}, #{title}, #{type}, #{categoryCode}, #{categoryLabel}, #{ruleJson}, #{fieldsJson}, #{note}, #{cover})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(TaskRow row);
 
-    @Update("UPDATE tempo_task SET title = #{title}, type = #{type}, category_code = #{categoryCode}, category_label = #{categoryLabel}, rule_json = #{ruleJson}, fields_json = #{fieldsJson}, note = #{note} WHERE id = #{id} AND user_id = #{userId} AND deleted = 0")
+    @Update("UPDATE tempo_task SET title = #{title}, type = #{type}, category_code = #{categoryCode}, category_label = #{categoryLabel}, rule_json = #{ruleJson}, fields_json = #{fieldsJson}, note = #{note}, cover = #{cover} WHERE id = #{id} AND user_id = #{userId} AND deleted = 0")
     int update(TaskRow row);
 
     @Update("UPDATE tempo_task SET paused_at = #{at} WHERE id = #{id} AND user_id = #{userId} AND deleted = 0")

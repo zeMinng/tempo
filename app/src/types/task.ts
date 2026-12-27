@@ -54,6 +54,8 @@ export interface TempoTask {
   /** 载体：这辆电动车、这盆绿萝 */
   carrier?: string
   note?: string
+  /** 封面图地址，未上传时为空 */
+  cover?: string
   /** 本轮起点与终点，对应进度环的区间 */
   periodStart?: string
   periodEnd?: string
@@ -86,6 +88,8 @@ export interface TaskDraft {
   category?: string
   categoryCode?: string
   note?: string
+  /** 封面图地址，先上传拿到地址再随草稿提交 */
+  cover?: string
   /** 周期：每隔多少天 */
   cycleDays?: number
   /** 频次：本轮周期口径与目标次数 */

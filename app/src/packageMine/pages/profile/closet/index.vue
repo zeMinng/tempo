@@ -33,7 +33,8 @@
           @click="openThing(tile.id)"
         >
           <view class="cover">
-            <text class="cover-letter">{{ tile.letter }}</text>
+            <image v-if="tile.cover" class="cover-img" :src="tile.cover" mode="aspectFill" />
+            <text v-else class="cover-letter">{{ tile.letter }}</text>
           </view>
           <view class="tile-body">
             <text class="tile-name">{{ tile.title }}</text>
@@ -147,6 +148,8 @@ interface ClothTile {
   letter: string
   title: string
   spec: string
+  /** 封面图地址，没传就是空串，格子退回首字母 */
+  cover: string
 }
 const tiles = computed<ClothTile[]>(() =>
   archives.value.map((thing) => ({
@@ -154,6 +157,7 @@ const tiles = computed<ClothTile[]>(() =>
     letter: letterOf(thing.title),
     spec: specOf(thing),
     title: thing.title,
+    cover: thing.cover ?? '',
   })),
 )
 function letterOf(title: string): string {
@@ -244,20 +248,29 @@ function addCloth() {
   background: $tempo-fill;
 }
 
-/* 封面先占位：等物件支持封面图，这里直接换成 wd-img */
+/* 封面：有图直接铺满，没图退回首字母占位 */
 .cover {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  overflow: hidden;
   height: 220rpx;
   background: $tempo-fill;
 }
 
+.cover-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .cover-letter {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   color: $tempo-ink2;
   font-size: 60rpx;
   font-weight: 600;
   line-height: 1;
+  transform: translate(-50%, -50%);
 }
 
 .tile-body {

@@ -183,6 +183,7 @@ public class TaskServiceImpl implements TaskService {
         row.categoryCode = limit(body.get("categoryCode"), 100);
         row.categoryLabel = categoryLabel(row.categoryCode);
         row.note = limit(body.get("note"), 1000);
+        row.cover = limit(body.get("cover"), 255);
         row.ruleJson = encode(rule);
         row.fieldsJson = encode(cleanFields(body.get("fields")));
         if (id == null) mapper.insert(row);
@@ -215,6 +216,7 @@ public class TaskServiceImpl implements TaskService {
         v.put("categoryCode", row.categoryCode);
         v.put("category", row.categoryLabel);
         v.put("note", row.note);
+        v.put("cover", row.cover);
         v.put("fields", fields(row.fieldsJson));
         v.put("paused", row.pausedAt != null);
         v.put("createdAt", row.createTime.toLocalDate().toString());

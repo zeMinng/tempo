@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS tempo_profile_archive (
   place_code VARCHAR(64) DEFAULT NULL COMMENT '位置稳定编码',
   place_label VARCHAR(120) DEFAULT NULL COMMENT '填写时位置名称快照',
   attrs JSON NOT NULL COMMENT '有序参数快照 [{label,value}]',
+  cover VARCHAR(255) DEFAULT NULL COMMENT '封面图地址，空表示没传',
   note VARCHAR(1000) DEFAULT NULL COMMENT '备注',
   del_flag CHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记（0存在 2已删除）',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',

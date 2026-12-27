@@ -162,6 +162,7 @@ const rows = computed<ListCellItem[]>(() =>
     title: thing.title,
     label: subOf(thing),
     value: keyOf(thing),
+    thumb: thing.cover ?? '',
     to: `/packageMine/pages/profile/thing/detail?id=${thing.id}`,
   })),
 )

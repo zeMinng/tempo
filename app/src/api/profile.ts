@@ -21,12 +21,14 @@ export interface ProfileArchive {
   place?: string
   attrs: Field[]
   note?: string
+  cover?: string
 }
 
 export interface ProfileArchivePayload {
   title: string
   categoryCode?: string
   placeCode?: string
+  cover?: string
   note?: string
   attrs: Field[]
 }

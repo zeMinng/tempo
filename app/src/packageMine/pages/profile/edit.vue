@@ -108,6 +108,12 @@ async function save() {
     patch[field.key] = raw === '' || !Number.isFinite(value) ? null : value
   }
 
+  // 一项都没填时不发请求，避免用一屏空值覆盖已有记录也没有意义
+  if (Object.values(patch).every((value) => value === null)) {
+    uni.showToast({ title: '至少填一项后再保存', icon: 'none' })
+    return
+  }
+
   saving.value = true
   try {
     await updateProfileMeasures(patch)

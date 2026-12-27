@@ -13,6 +13,7 @@ public class ProfileArchive
     private String placeCode;
     private String placeLabel;
     private String attrsJson;
+    private String cover;
     private String note;
     private Date createTime;
     private Date updateTime;
@@ -33,6 +34,8 @@ public class ProfileArchive
     public void setPlaceLabel(String placeLabel) { this.placeLabel = placeLabel; }
     public String getAttrsJson() { return attrsJson; }
     public void setAttrsJson(String attrsJson) { this.attrsJson = attrsJson; }
+    public String getCover() { return cover; }
+    public void setCover(String cover) { this.cover = cover; }
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
     public Date getCreateTime() { return createTime; }

@@ -8,6 +8,10 @@
 
     <template v-else>
       <view class="hero">
+        <view v-if="task.cover" class="cover">
+          <image class="cover-img" :src="task.cover" mode="aspectFill" @click="previewCover" />
+        </view>
+
         <view class="hero-top">
           <text class="kicker">{{ kicker }}</text>
           <text class="edit" @click="edit">编辑</text>
@@ -487,7 +491,9 @@ async function complete() {
   }
   busy.value = true
   try {
-    task.value = today.upsertTask(await logTask({ id: current.id, kind: 'done', fields, valueDelta: amount }))
+    task.value = today.upsertTask(
+      await logTask({ id: current.id, kind: 'done', fields, valueDelta: amount }),
+    )
     toast.success(`已完成「${current.title}」`)
     setTimeout(() => uni.navigateBack(), 500)
   } finally {
@@ -524,6 +530,12 @@ function edit() {
   uni.navigateTo({
     url: `/packageRecord/pages/task/create?kind=task&type=${task.value.type}&id=${task.value.id}`,
   })
+}
+
+function previewCover() {
+  const cover = task.value?.cover
+  if (!cover) return
+  uni.previewImage({ urls: [cover] })
 }
 
 function remove() {
@@ -572,6 +584,19 @@ function remove() {
   justify-content: space-between;
   width: 100%;
   padding: 0 8rpx;
+}
+
+/* 封面：有图才占位，点一下全屏看 */
+.cover {
+  overflow: hidden;
+  width: 100%;
+  margin-bottom: 24rpx;
+  border-radius: 8px;
+}
+.cover-img {
+  display: block;
+  width: 100%;
+  height: 360rpx;
 }
 .kicker {
   color: $tempo-ink3;

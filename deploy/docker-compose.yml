@@ -122,6 +122,8 @@ services:
       - "80:80"
     volumes:
       - /opt/tempo/apps/admin:/usr/share/nginx/html:ro
+      # 后端上传目录只读给 nginx，对应站点配置里的 /profile/** 静态映射
+      - /opt/tempo/apps/backend/uploads:/usr/share/nginx/uploads:ro
       # 站点配置来源：仓库 nginx/conf.d/，按文档 rsync 到 /opt/tempo/nginx/conf.d
       - /opt/tempo/nginx/conf.d:/etc/nginx/conf.d:ro
       - /opt/tempo/logs/nginx:/var/log/nginx

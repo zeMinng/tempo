@@ -12,6 +12,7 @@ public class TaskRow {
     public String ruleJson;
     public String fieldsJson;
     public String note;
+    public String cover;
     public LocalDateTime pausedAt;
     public LocalDateTime createTime;
 }

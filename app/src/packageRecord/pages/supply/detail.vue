@@ -6,6 +6,10 @@
 
     <template v-else>
       <view class="hero">
+        <view v-if="supply.cover" class="cover">
+          <image class="cover-img" :src="supply.cover" mode="aspectFill" @click="previewCover" />
+        </view>
+
         <text class="kicker">{{ kicker }}</text>
 
         <view v-if="!isArchive" class="ring-wrap">
@@ -242,6 +246,12 @@ function openItem() {
   }
 }
 
+function previewCover() {
+  const cover = supply.value?.cover
+  if (!cover) return
+  uni.previewImage({ urls: [cover] })
+}
+
 /** 换新是一次完整闭环，回首页看结果；消耗品的用完与补货留在本页连着做 */
 function backToHome() {
   setTimeout(() => {
@@ -328,6 +338,19 @@ async function togglePause() {
   color: $tempo-ink3;
   font-size: 24rpx;
   line-height: 1.4;
+}
+
+/* 封面：有图才占位，点一下全屏看 */
+.cover {
+  overflow: hidden;
+  width: 100%;
+  margin-bottom: 24rpx;
+  border-radius: 8px;
+}
+.cover-img {
+  display: block;
+  width: 100%;
+  height: 360rpx;
 }
 
 .ring-wrap {

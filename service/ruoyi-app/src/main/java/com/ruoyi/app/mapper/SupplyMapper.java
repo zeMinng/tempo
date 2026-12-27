@@ -7,7 +7,7 @@ import com.ruoyi.app.dto.supply.SupplyRow;
 import com.ruoyi.app.dto.supply.SupplyLogRow;
 
 public interface SupplyMapper {
-    String COLS = "id,user_id AS userId,task_id AS taskId,title,form,category_code AS categoryCode,category_label AS categoryLabel,place_code AS placeCode,place_label AS placeLabel,config_json AS configJson,attrs_json AS attrsJson,note,paused";
+    String COLS = "id,user_id AS userId,task_id AS taskId,title,form,category_code AS categoryCode,category_label AS categoryLabel,place_code AS placeCode,place_label AS placeLabel,config_json AS configJson,attrs_json AS attrsJson,note,cover,paused";
     String LOGS = "id,user_id AS userId,supply_id AS supplyId,kind,local_date AS localDate,happen_at AS happenAt,qty,amount,channel,snapshot_json AS snapshotJson";
 
     @Select("SELECT " + COLS + " FROM tempo_supply WHERE user_id=#{user} AND deleted=0 ORDER BY id DESC")
@@ -22,7 +22,7 @@ public interface SupplyMapper {
     @Select("SELECT " + COLS + " FROM tempo_supply WHERE user_id=#{user} AND id=#{id} AND deleted=0 FOR UPDATE")
     SupplyRow lock(@Param("user") Long user, @Param("id") Long id);
 
-    @Insert("INSERT INTO tempo_supply(user_id, task_id, title, form, category_code, category_label, place_code, place_label, config_json, attrs_json, note) VALUES (#{userId}, #{taskId}, #{title}, #{form}, #{categoryCode}, #{categoryLabel}, #{placeCode}, #{placeLabel}, #{configJson}, #{attrsJson}, #{note})")
+    @Insert("INSERT INTO tempo_supply(user_id, task_id, title, form, category_code, category_label, place_code, place_label, config_json, attrs_json, note, cover) VALUES (#{userId}, #{taskId}, #{title}, #{form}, #{categoryCode}, #{categoryLabel}, #{placeCode}, #{placeLabel}, #{configJson}, #{attrsJson}, #{note}, #{cover})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(SupplyRow row);
 

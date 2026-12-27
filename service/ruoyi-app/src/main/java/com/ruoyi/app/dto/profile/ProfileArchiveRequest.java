@@ -9,6 +9,7 @@ public class ProfileArchiveRequest
     private String categoryCode;
     private String placeCode;
     private String note;
+    private String cover;
     private List<ProfileArchiveAttrVo> attrs;
 
     public String getTitle() { return title; }
@@ -19,6 +20,8 @@ public class ProfileArchiveRequest
     public void setPlaceCode(String placeCode) { this.placeCode = placeCode; }
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
+    public String getCover() { return cover; }
+    public void setCover(String cover) { this.cover = cover; }
     public List<ProfileArchiveAttrVo> getAttrs() { return attrs; }
     public void setAttrs(List<ProfileArchiveAttrVo> attrs) { this.attrs = attrs; }
 }

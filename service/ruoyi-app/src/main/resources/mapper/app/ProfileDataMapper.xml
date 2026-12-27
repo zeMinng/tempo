@@ -12,6 +12,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="placeCode" column="place_code"/>
         <result property="placeLabel" column="place_label"/>
         <result property="attrsJson" column="attrs_json"/>
+        <result property="cover" column="cover"/>
         <result property="note" column="note"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
@@ -36,7 +37,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <sql id="archiveColumns">
         archive_id, user_id, title, category_code, category_label, place_code, place_label,
-        cast(attrs as char) as attrs_json, note, create_time, update_time
+        cast(attrs as char) as attrs_json, cover, note, create_time, update_time
     </sql>
 
     <sql id="archiveQueryFilters">
@@ -95,17 +96,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <insert id="insertArchive" parameterType="ProfileArchive" useGeneratedKeys="true" keyProperty="archiveId">
         insert into tempo_profile_archive
-            (user_id, title, category_code, category_label, place_code, place_label, attrs, note)
+            (user_id, title, category_code, category_label, place_code, place_label, attrs, cover, note)
         values
             (#{userId}, #{title}, #{categoryCode}, #{categoryLabel}, #{placeCode}, #{placeLabel},
-             cast(#{attrsJson} as json), #{note})
+             cast(#{attrsJson} as json), #{cover}, #{note})
     </insert>
 
     <update id="updateArchive" parameterType="ProfileArchive">
         update tempo_profile_archive set
             title = #{title}, category_code = #{categoryCode}, category_label = #{categoryLabel},
             place_code = #{placeCode}, place_label = #{placeLabel}, attrs = cast(#{attrsJson} as json),
-            note = #{note}, update_time = sysdate()
+            cover = #{cover}, note = #{note}, update_time = sysdate()
         where archive_id = #{archiveId} and user_id = #{userId} and del_flag = '0'
     </update>
 

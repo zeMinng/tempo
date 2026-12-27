@@ -153,6 +153,7 @@ public class SupplyService {
         row.placeCode = text(body.get("placeCode"), 100);
         row.placeLabel = place(row.placeCode);
         row.note = text(body.get("note"), 1000);
+        row.cover = text(body.get("cover"), 255);
         Object attrs = body.getOrDefault("attrs", List.of());
         if (!(attrs instanceof List<?> list) || list.size() > 50) throw new ServiceException("参数格式错误");
         row.attrsJson = encode(attrs);
@@ -226,6 +227,7 @@ public class SupplyService {
         v.put("placeCode", row.placeCode);
         v.put("place", row.placeLabel);
         v.put("note", row.note);
+        v.put("cover", row.cover);
         v.put("paused", row.paused);
         v.put("spanDays", span);
         v.put("usedDays", used);

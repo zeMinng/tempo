@@ -7,6 +7,9 @@
     <template v-else>
       <!-- 名字交给原生导航栏，这里只留一层归属说明 -->
       <view class="hero">
+        <view v-if="thing.cover" class="cover">
+          <image class="cover-img" :src="thing.cover" mode="aspectFill" @click="previewCover" />
+        </view>
         <text class="kicker">{{ kicker }} · {{ thing.place || '未标注位置' }}</text>
       </view>
 
@@ -58,10 +61,10 @@
 
       <text class="footnote">档案只存参数，不进首页也不催提醒</text>
       <view class="actions">
-        <wd-button block size="large" @click="editArchive">编辑档案</wd-button>
         <wd-button block size="large" type="danger" variant="plain" @click="deleteArchive"
           >删除</wd-button
         >
+        <wd-button block size="large" @click="editArchive">编辑档案</wd-button>
       </view>
     </template>
   </view>
@@ -104,6 +107,12 @@ function editArchive() {
     uni.navigateTo({
       url: `/packageRecord/pages/task/create?kind=supply&form=archive&id=${thing.value.id}`,
     })
+}
+
+function previewCover() {
+  const cover = thing.value?.cover
+  if (!cover) return
+  uni.previewImage({ urls: [cover] })
 }
 
 function deleteArchive() {
@@ -175,7 +184,7 @@ const bodyRows = computed(() =>
 <style lang="scss" scoped>
 .page {
   width: 100%;
-  padding: 16rpx 32rpx calc(300rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 32rpx calc(200rpx + env(safe-area-inset-bottom));
 }
 
 .actions {
@@ -185,8 +194,7 @@ const bodyRows = computed(() =>
   left: 0;
   z-index: 9;
   display: flex;
-  flex-direction: column;
-  gap: 12rpx;
+  gap: 16rpx;
   padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
   border-top: 1px solid $tempo-line;
   background: $tempo-panel;
@@ -203,6 +211,18 @@ const bodyRows = computed(() =>
   color: $tempo-ink3;
   font-size: 24rpx;
   line-height: 1.5;
+}
+
+/* 封面：有图才占位，点一下全屏看 */
+.cover {
+  overflow: hidden;
+  margin-bottom: 16rpx;
+  border-radius: 8px;
+}
+.cover-img {
+  display: block;
+  width: 100%;
+  height: 320rpx;
 }
 
 .stack {

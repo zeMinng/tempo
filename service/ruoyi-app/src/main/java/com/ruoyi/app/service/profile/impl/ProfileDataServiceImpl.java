@@ -187,6 +187,7 @@ public class ProfileDataServiceImpl implements IProfileDataService {
         archive.setUserId(userId);
         archive.setTitle(title);
         archive.setNote(limit(trim(request.getNote()), 1000, "备注不能超过1000个字符"));
+        archive.setCover(emptyToNull(limit(trim(request.getCover()), 255, "图片地址过长")));
         archive.setAttrsJson(writeJson(attrs));
         archive.setCategoryCode(emptyToNull(request.getCategoryCode()));
         archive.setCategoryLabel(existing != null && archive.getCategoryCode() != null
@@ -215,6 +216,7 @@ public class ProfileDataServiceImpl implements IProfileDataService {
         vo.setPlaceCode(archive.getPlaceCode());
         vo.setPlace(archive.getPlaceLabel());
         vo.setAttrs(readAttrs(archive.getAttrsJson()));
+        vo.setCover(archive.getCover());
         vo.setNote(archive.getNote());
         vo.setCreateTime(archive.getCreateTime());
         vo.setUpdateTime(archive.getUpdateTime());
