@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { onHide, onLaunch, onShow } from '@dcloudio/uni-app'
+import { onLaunch, onShow } from '@dcloudio/uni-app'
 
 import { getProfile } from '@/api/auth'
 import { useUserStore } from '@/store/modules/user'
-import { setUnauthorizedHandler } from '@/utils/request'
+import { resetLoginPromptDismissal } from '@/utils/request'
 
 onLaunch(() => {
-  // 本地有 token 时，启动即校验；仅 401 会清登录态并跳转，网络或服务端故障保留登录态。
   const userStore = useUserStore()
-  setUnauthorizedHandler(() => userStore.clear())
   if (userStore.token) {
     getProfile()
       .then((profile) => userStore.setProfile(profile))
@@ -19,11 +17,8 @@ onLaunch(() => {
 })
 
 onShow(() => {
-  console.log('App Show')
-})
-
-onHide(() => {
-  console.log('App Hide')
+  // 从后台重新进入小程序时，允许再次询问登录。
+  resetLoginPromptDismissal()
 })
 </script>
 
