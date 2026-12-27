@@ -5,7 +5,7 @@
         ref="formRef"
         :model="form"
         :schema="formSchema"
-        value-align="right"
+        value-align="left"
         error-type="message"
         size="large"
         border
@@ -19,7 +19,6 @@
             clearable
             :maxlength="40"
             :placeholder="titlePlaceholder"
-            align-right
           />
         </wd-form-item>
 
@@ -64,7 +63,6 @@
               custom-class="form-input"
               type="digit"
               :maxlength="5"
-              align-right
             >
               <template #suffix>
                 <text class="unit">天</text>
@@ -96,7 +94,6 @@
               custom-class="form-input"
               type="digit"
               :maxlength="4"
-              align-right
             >
               <template #suffix>
                 <text class="unit">天</text>
@@ -109,7 +106,6 @@
               custom-class="form-input"
               type="digit"
               :maxlength="2"
-              align-right
             >
               <template #suffix>
                 <text class="unit">件</text>
@@ -149,7 +145,6 @@
             custom-class="form-input"
             type="digit"
             :maxlength="5"
-            align-right
           >
             <template #suffix>
               <text class="unit">天</text>
@@ -170,7 +165,6 @@
               custom-class="form-input"
               type="digit"
               :maxlength="3"
-              align-right
             >
               <template #suffix>
                 <text class="unit">次</text>
@@ -233,35 +227,43 @@
           @click="templateShow = true"
         />
 
-        <wd-form-item :title="attrTitle" :value="attrHint" />
+        <!-- 参数区自成一块：组头交代是什么，行是小块，添加同宽的虚线块 -->
+        <wd-form-item :title-width="0" value-align="left">
+          <view class="attrs">
+            <view class="attrs-head">
+              <view class="attrs-head-left">
+                <text class="attrs-title">{{ attrTitle }}</text>
+                <view class="attrs-tip">
+                  <wd-popover
+                    v-model="hintOpen"
+                    :content="attrHint"
+                    placement="bottom-start"
+                    show-close
+                  >
+                    <wd-icon name="question-circle" size="30rpx" />
+                  </wd-popover>
+                </view>
+              </view>
+              <text class="attrs-count">{{ attrList.length }} 项</text>
+            </view>
 
-        <wd-form-item
-          v-for="(row, index) in isSupply ? form.attrs : form.fields"
-          :key="index"
-          :title-width="0"
-        >
-          <view class="attr">
-            <wd-input
-              v-model="row.label"
-              custom-class="attr-key"
-              :placeholder="isSupply ? '如 尺寸' : '如 距离'"
-            />
-            <wd-input v-model="row.value" custom-class="attr-value" placeholder="填值" />
-            <view class="attr-del" @click="removeAttr(isSupply ? 'attrs' : 'fields', index)">
-              <wd-icon name="delete" size="32rpx" />
+            <view v-for="(row, index) in attrList" :key="index" class="attr-box">
+              <wd-input
+                v-model="row.label"
+                custom-class="attr-key"
+                :placeholder="isSupply ? '如 尺寸' : '如 距离'"
+              />
+              <view class="attr-split" />
+              <wd-input v-model="row.value" custom-class="attr-value" placeholder="填值" />
+              <view class="attr-del" @click="removeAttr(index)">
+                <wd-icon name="close" size="26rpx" />
+              </view>
+            </view>
+
+            <view class="attr-add" @click="addAttr">
+              <text class="attr-add-text">＋ 添加参数</text>
             </view>
           </view>
-        </wd-form-item>
-
-        <wd-form-item :title-width="0">
-          <wd-button
-            size="small"
-            variant="text"
-            custom-class="attr-add"
-            @click="addAttr(isSupply ? 'attrs' : 'fields')"
-          >
-            + 加一条
-          </wd-button>
         </wd-form-item>
 
         <wd-form-item :title-width="0" value-align="left">
@@ -355,6 +357,7 @@ import type { SupplyForm } from '@/types/supply'
 import type { TaskType } from '@/types/task'
 
 const toast = useToast('item-create')
+
 const today = useTodayStore()
 const archives = useArchiveStore()
 const profileDictionary = useProfileDictionaryStore()
@@ -557,6 +560,9 @@ const form = reactive({
 
 const templateLabel = ref('未选')
 const templateCode = ref('')
+
+/** 参数区说明默认收着，点问号才展开 */
+const hintOpen = ref(false)
 
 /**
  * 校验照登录表单的写法：wd-form 收 schema、form-item 收 prop，
@@ -765,13 +771,16 @@ function onTimeConfirm(payload: { value: string | number | (string | number)[] }
   form.remindTime = String(payload.value)
 }
 
-/** 加一行自定义项：物件写 attrs，事项写 fields，同一套增删 */
-function addAttr(key: 'attrs' | 'fields') {
-  form[key].push({ label: '', value: '' })
+/** 参数区当前在编的那组：物件写 attrs，事项写 fields，增删都跟着它走 */
+const attrList = computed(() => (isSupply.value ? form.attrs : form.fields))
+
+/** 加一行自定义项 */
+function addAttr() {
+  attrList.value.push({ label: '', value: '' })
 }
 
-function removeAttr(key: 'attrs' | 'fields', index: number) {
-  form[key].splice(index, 1)
+function removeAttr(index: number) {
+  attrList.value.splice(index, 1)
 }
 
 const attrTitle = computed(() => {
@@ -955,10 +964,10 @@ async function save() {
   overflow: hidden;
 }
 
-/* 封面图：一个方块解决上传、预览、删除，不额外占一行说明；跟其它行一样贴右 */
+/* 封面图：一个方块解决上传、预览、删除，不额外占一行说明；跟随左对齐 */
 .cover {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .cover-box {
@@ -980,7 +989,7 @@ async function save() {
   gap: 4rpx;
   align-items: center;
   justify-content: center;
-  border: 1rpx dashed $tempo-line;
+  border: 1px dashed $tempo-line;
   color: $tempo-ink3;
 }
 
@@ -1002,24 +1011,120 @@ async function save() {
   color: #fff;
 }
 
-/* 参数行是唯一要自己排的行：两格输入 + 一个删除，外加数字后面的单位 */
-.attr {
+/* 参数区：组头 + 浅底小块行 + 同宽虚线添加块，和上面的表格行分开 */
+.attrs {
+  position: relative;
   display: flex;
   flex: 1;
+  flex-direction: column;
   gap: 16rpx;
-  align-items: center;
+  width: 100%;
   min-width: 0;
+  text-align: left;
+}
+
+.attrs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.attrs-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+}
+
+/* 说明用 wd-popover 气泡：点问号弹出，点别处自己收 */
+.attrs-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  color: $tempo-ink3;
+}
+
+.attrs-title {
+  color: $tempo-ink;
+  font-size: 32rpx;
+  line-height: 1.4;
+}
+
+.attrs-count {
+  flex-shrink: 0;
+  color: $tempo-ink3;
+  font-size: 22rpx;
+}
+
+/* 两格输入默认自带 12px 内边距和白底，会把浅底块切成两截；改成透明、零内边距才是一整块 */
+.attr-box {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 88rpx;
+  padding: 0 8rpx 0 24rpx;
+  border-radius: 12rpx;
+  background: $tempo-fill;
+
+  --wot-input-bg: transparent;
+  --wot-input-padding: 0;
+
+  :deep(.wd-input) {
+    padding: 0;
+    background: transparent;
+  }
+}
+
+.attr-split {
+  flex: none;
+  width: 1px;
+  height: 32rpx;
+  margin: 0 20rpx;
+  background: $tempo-line2;
 }
 
 .attr-key,
 .attr-value {
-  flex: 1;
   min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.attr-key {
+  flex: 4;
+}
+
+.attr-value {
+  flex: 5;
 }
 
 .attr-del {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 60rpx;
+  height: 60rpx;
+  margin-left: 4rpx;
   color: $tempo-ink3;
+}
+
+/* 手机 2x/3x 屏上 1rpx 近乎消失，虚线按钮按 px 给 */
+.attr-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84rpx;
+  border: 1px dashed $tempo-line2;
+  border-radius: 12rpx;
+}
+
+.attr-add-text {
+  color: $tempo-ink3;
+  font-size: 26rpx;
 }
 
 .unit {

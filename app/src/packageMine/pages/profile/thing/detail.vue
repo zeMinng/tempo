@@ -30,12 +30,12 @@
           <view class="panel-foot">录档案时按标签逐项填，空着的写「未填」</view>
         </wd-card>
 
-        <!-- 身围只对衣物有意义：家电、证件的档案不摆身体数据 -->
-        <wd-card v-if="showsBody" custom-class="panel">
+        <!-- 身围只摆这件标过的部位：比不上的不占行，一列「—」等于没信息 -->
+        <wd-card v-if="bodyRows.length" custom-class="panel">
           <template #title>
             <view class="panel-head">
               <text class="panel-title">我的身围</text>
-              <text class="panel-hint">差值 = 本件 − 我的</text>
+              <text class="panel-hint">{{ bodyRows.length }} 项可比</text>
             </view>
           </template>
 
@@ -45,7 +45,7 @@
             <wd-table-column prop="diff" align="right" label="差值" width="36%" />
           </wd-table>
 
-          <view class="panel-foot">正数是这件比身上宽出的量，负数说明这件比身上还窄</view>
+          <view class="panel-foot">只列这件标过的部位，正数是宽出的量，负数说明比身上还窄</view>
         </wd-card>
 
         <wd-card v-if="thing.note" custom-class="panel">
@@ -83,7 +83,7 @@ import {
 import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
 import { useArchiveStore } from '@/store/modules/user/archive'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
-import { categoryRoot, displayCategory } from '@/utils/home-entry'
+import { displayCategory } from '@/utils/home-entry'
 
 const archives = useArchiveStore()
 const measurements = useMeasurementsStore()
@@ -143,9 +143,6 @@ const attrRows = computed(() =>
     })),
 )
 
-/** 衣物才和身围有关系，其余档案不摆这张表 */
-const showsBody = computed(() => categoryRoot(thing.value?.category) === '衣物')
-
 /** 值可能写成「96cm」「约 78」，取第一段数字参与比较 */
 function numberOf(text?: string): number | null {
   const matched = (text ?? '').match(/-?\d+(?<decimal>\.\d+)?/)
@@ -153,15 +150,7 @@ function numberOf(text?: string): number | null {
 }
 
 /** 差值 = 本件 − 我的：正数是这件比身上宽出的量（松量），负数说明这件比身上还窄 */
-function diffText(label: string, mine: number | null): string {
-  if (mine === null) {
-    return '—'
-  }
-  const row = (thing.value?.attrs ?? []).find((attr) => attr.label.trim() === label)
-  const garment = numberOf(row?.value)
-  if (garment === null) {
-    return '—'
-  }
+function diffText(garment: number, mine: number): string {
   const diff = Math.round((garment - mine) * 10) / 10
   if (diff === 0) {
     return '0'
@@ -169,16 +158,25 @@ function diffText(label: string, mine: number | null): string {
   return `${diff > 0 ? '+' : ''}${diff}`
 }
 
-const bodyRows = computed(() =>
-  BODY_FIELDS.map((field) => {
-    const mine = measurements.values[field.key] ?? null
-    return {
-      diff: diffText(field.label, mine),
-      label: field.label,
-      value: mine === null ? '未填' : `${mine} ${field.unit}`,
+/** 只比这件自己标过的部位：羽绒服只有胸围就只出一行，缺的项不铺满整列表 */
+const bodyRows = computed(() => {
+  const attrs = thing.value?.attrs ?? []
+  return BODY_FIELDS.flatMap((field) => {
+    const row = attrs.find((attr) => attr.label.trim() === field.label)
+    const garment = numberOf(row?.value)
+    if (garment === null) {
+      return []
     }
-  }),
-)
+    const mine = measurements.values[field.key] ?? null
+    return [
+      {
+        diff: mine === null ? '待填' : diffText(garment, mine),
+        label: field.label,
+        value: mine === null ? '未填' : `${mine} ${field.unit}`,
+      },
+    ]
+  })
+})
 </script>
 
 <style lang="scss" scoped>

@@ -51,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { onLoad } from '@dcloudio/uni-app'
+import { onShow } from '@dcloudio/uni-app'
 import { computed, ref, unref, watch } from 'vue'
 
 import {
@@ -65,7 +65,7 @@ import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 const PAGE_SIZE = 20
 const ALL_CAT = 'all'
 
-onLoad(() => {
+onShow(() => {
   initView()
 })
 

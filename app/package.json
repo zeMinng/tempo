@@ -4,6 +4,7 @@
   "description": "Tempo · 时序 — 让生活有序，让提醒恰时",
   "scripts": {
     "dev:h5": "uni",
+    "dev:h5-pro": "uni --mode production",
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:h5": "uni build",
     "build:mp-weixin": "uni build -p mp-weixin",
