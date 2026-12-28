@@ -89,6 +89,14 @@
       "root": "packageMine",
       "pages": [
         {
+          "path": "pages/me/index",
+          "style": { "navigationBarTitleText": "个人中心" }
+        },
+        {
+          "path": "pages/me/edit",
+          "style": { "navigationBarTitleText": "编辑资料" }
+        },
+        {
           "path": "pages/account-security/index",
           "style": { "navigationBarTitleText": "账号安全" }
         },

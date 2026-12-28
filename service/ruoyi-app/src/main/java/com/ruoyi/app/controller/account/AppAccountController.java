@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,6 +13,7 @@ import com.ruoyi.app.domain.entity.AppUser;
 import com.ruoyi.app.dto.auth.AppAuthRequest;
 import com.ruoyi.app.dto.auth.WechatLoginRequest;
 import com.ruoyi.app.dto.account.AppIdentityVo;
+import com.ruoyi.app.dto.account.AppProfileUpdateRequest;
 import com.ruoyi.app.dto.account.ProfileVo;
 import com.ruoyi.app.service.auth.IAppAuthService;
 import com.ruoyi.app.service.account.IAppUserService;
@@ -82,5 +84,35 @@ public class AppAccountController {
             return AjaxResult.error("用户不存在");
         }
         return AjaxResult.success(new ProfileVo(user.getUserId(), user.getNickname(), user.getAvatar()));
+    }
+
+    /**
+     * 修改当前用户的昵称与头像，改完返回最新资料，前端直接回写登录态
+     */
+    @PutMapping("/profile")
+    public AjaxResult updateProfile(@RequestBody AppProfileUpdateRequest body) {
+        Long userId = SecurityUtils.getUserId();
+        String nickname = body.getNickname() == null ? null : body.getNickname().trim();
+        // 空串视为「不改」，避免把昵称清空
+        if (nickname != null && nickname.isEmpty()) {
+            nickname = null;
+        }
+        if (nickname != null && nickname.length() > 20) {
+            return AjaxResult.error("昵称最多 20 个字");
+        }
+        String avatar = body.getAvatar() == null ? null : body.getAvatar().trim();
+        if (avatar != null && avatar.length() > 500) {
+            return AjaxResult.error("头像地址过长");
+        }
+        AppUser user = new AppUser();
+        user.setUserId(userId);
+        user.setNickname(nickname);
+        user.setAvatar(avatar);
+        appUserService.updateUser(user);
+        AppUser saved = appUserService.selectUserById(userId);
+        if (saved == null) {
+            return AjaxResult.error("用户不存在");
+        }
+        return AjaxResult.success(new ProfileVo(saved.getUserId(), saved.getNickname(), saved.getAvatar()));
     }
 }

@@ -59,6 +59,13 @@ export const getProfile = () => {
 }
 
 /**
+ * 修改昵称/头像；只传要改的字段，返回最新资料。
+ */
+export const updateProfile = (data: { nickname?: string; avatar?: string }) => {
+  return request.put<AuthProfileResp>('/auth/profile', data)
+}
+
+/**
  * 登出。
  */
 export const logout = () => {
