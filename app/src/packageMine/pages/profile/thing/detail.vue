@@ -10,7 +10,10 @@
         <view v-if="thing.cover" class="cover">
           <image class="cover-img" :src="thing.cover" mode="aspectFill" @click="previewCover" />
         </view>
-        <text class="kicker">{{ kicker }} · {{ thing.place || '未标注位置' }}</text>
+        <view class="kicker">
+          <text v-if="categoryText" class="kicker-cat">{{ categoryText }}</text>
+          <text v-if="placeText" class="kicker-place">{{ placeText }}</text>
+        </view>
       </view>
 
       <view class="stack">
@@ -83,38 +86,35 @@ import {
 import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
 import { useArchiveStore } from '@/store/modules/user/archive'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
-import { displayCategory } from '@/utils/home-entry'
-
 const archives = useArchiveStore()
 const measurements = useMeasurementsStore()
-const thing = ref<ProfileArchive | null>(null)
 
-onLoad(async (query) => {
+onLoad((query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
-  if (id) {
-    const [archive, measures] = await Promise.all([getProfileArchive(id), getProfileMeasures()])
-    measurements.set(measures)
-    archives.upsert(archive)
-    thing.value = archive
-  }
-  if (thing.value) {
-    uni.setNavigationBarTitle({ title: thing.value.title })
-  }
+  initView(id)
 })
 
+/** 物件详情接口 */
+const thing = ref<ProfileArchive | null>(null)
+async function initView(id: string) {
+  if (!id) return
+
+  const [archive, measures] = await Promise.all([getProfileArchive(id), getProfileMeasures()])
+  archives.upsert(archive)
+  measurements.set(measures)
+  thing.value = archive
+
+  uni.setNavigationBarTitle({ title: thing.value.title })
+}
+
+/** 编辑与删除档案 */
 function editArchive() {
-  if (thing.value)
-    uni.navigateTo({
-      url: `/packageRecord/pages/task/create?kind=supply&form=archive&id=${thing.value.id}`,
-    })
-}
+  if (!thing.value) return
 
-function previewCover() {
-  const cover = thing.value?.cover
-  if (!cover) return
-  uni.previewImage({ urls: [cover] })
+  uni.navigateTo({
+    url: `/packageRecord/pages/task/create?kind=supply&form=archive&id=${thing.value.id}`,
+  })
 }
-
 function deleteArchive() {
   if (!thing.value) return
   uni.showModal({
@@ -131,25 +131,41 @@ function deleteArchive() {
   })
 }
 
-const kicker = computed(() => displayCategory(thing.value?.category))
+/** 预览图片 */
+function previewCover() {
+  const cover = thing.value?.cover
+  if (!cover) return
+  uni.previewImage({ urls: [cover] })
+}
 
-/** 参数表：表头由列组件给，这里只给「名称 + 值」，空值写「未填」不空行 */
-const attrRows = computed(() =>
-  (thing.value?.attrs ?? [])
+/** 归属行：分类走面包屑、位置单独一枚胶囊，哪项没填就不占位 */
+const categoryText = computed(() =>
+  (thing.value?.category ?? '')
+    .split('›')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' › '),
+)
+const placeText = computed(() => thing.value?.place?.trim() ?? '')
+
+/** 规格参数表：空值写「未填」不空行 */
+const attrRows = computed(() => {
+  return (thing.value?.attrs ?? [])
     .filter((attr) => attr.label.trim() || attr.value.trim())
     .map((attr) => ({
       label: attr.label.trim() || '参数',
       value: attr.value.trim() || '未填',
-    })),
+    }))
+  }
 )
 
-/** 值可能写成「96cm」「约 78」，取第一段数字参与比较 */
+/** 我的身围表 */
+// 值可能写成「96cm」「约 78」，取第一段数字参与比较
 function numberOf(text?: string): number | null {
   const matched = (text ?? '').match(/-?\d+(?<decimal>\.\d+)?/)
   return matched ? Number(matched[0]) : null
 }
-
-/** 差值 = 本件 − 我的：正数是这件比身上宽出的量（松量），负数说明这件比身上还窄 */
+// 差值 = 本件 − 我的：正数是这件比身上宽出的量（松量），负数说明这件比身上还窄
 function diffText(garment: number, mine: number): string {
   const diff = Math.round((garment - mine) * 10) / 10
   if (diff === 0) {
@@ -157,8 +173,7 @@ function diffText(garment: number, mine: number): string {
   }
   return `${diff > 0 ? '+' : ''}${diff}`
 }
-
-/** 只比这件自己标过的部位：羽绒服只有胸围就只出一行，缺的项不铺满整列表 */
+// 只比这件自己标过的部位：羽绒服只有胸围就只出一行，缺的项不铺满整列表
 const bodyRows = computed(() => {
   const attrs = thing.value?.attrs ?? []
   return BODY_FIELDS.flatMap((field) => {
@@ -198,29 +213,51 @@ const bodyRows = computed(() => {
   background: $tempo-panel;
 }
 
-/* 名字在导航栏，这里只留一行归属，别和大标题抢层级 */
 .hero {
   display: flex;
   flex-direction: column;
   padding: 4rpx 4rpx 24rpx;
-}
 
-.kicker {
-  color: $tempo-ink3;
-  font-size: 24rpx;
-  line-height: 1.5;
-}
+  .cover {
+    overflow: hidden;
+    margin-bottom: 16rpx;
+    border-radius: 8px;
 
-/* 封面：有图才占位，点一下全屏看 */
-.cover {
-  overflow: hidden;
-  margin-bottom: 16rpx;
-  border-radius: 8px;
-}
-.cover-img {
-  display: block;
-  width: 100%;
-  height: 320rpx;
+    .cover-img {
+      display: block;
+      width: 100%;
+      height: 320rpx;
+    }
+  }
+
+  .kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12rpx;
+
+    .kicker-cat {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      color: $tempo-ink3;
+      font-size: 24rpx;
+      line-height: 1.5;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 位置单独一枚胶囊，和分类拉开层级 */
+    .kicker-place {
+      flex: none;
+      padding: 2rpx 16rpx;
+      border-radius: 999rpx;
+      background: $tempo-fill;
+      color: $tempo-ink2;
+      font-size: 22rpx;
+      line-height: 1.5;
+    }
+  }
 }
 
 .stack {
@@ -286,11 +323,11 @@ const bodyRows = computed(() => {
   min-height: 240rpx;
   border-radius: 8px;
   background: $tempo-panel;
-}
 
-.empty-text {
-  color: $tempo-ink3;
-  font-size: 26rpx;
-  line-height: 1.6;
+  .empty-text {
+    color: $tempo-ink3;
+    font-size: 26rpx;
+    line-height: 1.6;
+  }
 }
 </style>

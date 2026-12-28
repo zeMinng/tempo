@@ -62,14 +62,11 @@ import {
 } from '@/api/profile'
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
 
-const PAGE_SIZE = 20
-const ALL_CAT = 'all'
-
 onShow(() => {
   initView()
 })
 
-/** 列表自己 scroll，触底也是 initView：页码往后挪一页，再拉同一套条件 */
+/** 触底加载 */
 function loadMore() {
   if (loading.value || !hasMore.value) return
   params.value.pageNum += 1
@@ -83,32 +80,36 @@ const hasMore = ref(false)
 
 /** 交给 wd-loadmore：undefined＝还有下一页但没在加载，组件什么都不渲染 */
 const moreState = computed<'loading' | 'finished' | undefined>(() =>
-  loading.value ? 'loading' : hasMore.value ? undefined : 'finished',
+  loading.value ? 'loading' : (hasMore.value ? undefined : 'finished'),
 )
 
-/** Tabs 来自服务端给的一级分类分布：全部 + 有数据的分类 */
-const categoryCounts = ref<ProfileArchiveCategoryCount[]>([])
-const activeCat = ref(ALL_CAT)
+/** Tabs */
+const activeCat = ref('all')
 const CATS = computed(() => [
-  { key: ALL_CAT, label: '全部' },
+  { key: 'all', label: '全部' },
   ...categoryCounts.value.map((cat) => ({ key: cat.categoryCode, label: cat.label })),
 ])
-/**
- * wd-tabs 的指示线只在 mounted 时量一次，tab 数量变了不会重算。
- * 这页的 tab 是接口回来后才补上的，所以 tab 集合一变就让它重挂，指示线才会量到最终位置。
- */
 const tabKey = computed(() => CATS.value.map((cat) => cat.key).join('|'))
+// 切换事件
+watch(activeCat, resetQuery)
 
-/** 查询条件：全页一份，翻页只动 pageNum */
+/** 搜索 */
+async function resetQuery() {
+  params.value.categoryCode = activeCat.value === 'all' ? '' : activeCat.value
+  params.value.pageNum = 1
+  await initView()
+}
+
+/** 查询列表接口 */
 const params = ref<ProfileArchiveQuery>({
   scope: 'other',
   keyword: '',
   categoryCode: '',
   pageNum: 1,
-  pageSize: PAGE_SIZE,
+  pageSize: 20,
 })
-const archives = ref<ProfileArchive[]>([])
-/** 通用入口：按 params 拉一页，页码是 1 就整页换，往后就是续页追加 */
+const archives = ref<ProfileArchive[]>([]) // 列表数据
+const categoryCounts = ref<ProfileArchiveCategoryCount[]>([]) // Tabs的类型
 async function initView() {
   if (loading.value) return
 
@@ -120,42 +121,12 @@ async function initView() {
   loading.value = false
 }
 
-/** 换条件（搜索、切 tab）：分类跟 tab 走，分页回默认 */
-async function resetQuery() {
-  params.value.categoryCode = activeCat.value === ALL_CAT ? '' : activeCat.value
-  params.value.pageNum = 1
-  await initView()
-}
-
-/** 切 tab 就是把条件恢复默认再拉 */
-watch(activeCat, resetQuery)
-
-/** 行尾只放一个最有辨识度的参数，按优先级取，都没有就退回第一个参数 */
-const KEY_FIELDS = ['型号', '有效期', '额定', '规格', '尺寸']
-
 function leafOf(thing: Pick<ProfileArchive, 'category'>): string {
   return thing.category?.split('›').pop()?.trim() ?? ''
 }
 
-/** 副标题：子类兜位置，两样都没有就写「未填位置」，不留空行 */
-function subOf(thing: ProfileArchive): string {
-  const parts = [leafOf(thing), thing.place?.trim()].filter((part) => part && part.length > 0)
-  if (parts.length === 0) {
-    return '未填位置'
-  }
-  return parts.join(' · ')
-}
-
-function keyOf(thing: ProfileArchive): string {
-  const filled = (thing.attrs ?? []).filter((attr) => attr.value.trim())
-  const picked =
-    KEY_FIELDS.map((label) => filled.find((attr) => attr.label.trim() === label)).find(
-      (attr) => attr !== undefined,
-    ) ?? filled[0]
-  return picked ? picked.value.trim() : ''
-}
-
-/** 列表行直接交给 ListCell：标题、副行、行尾值三件事它都管 */
+/** 列表行交给 ListCell */
+const KEY_FIELDS = ['型号', '有效期', '额定', '规格', '尺寸'] // 行尾只放一个最有辨识度的参数，按优先级取
 const rows = computed<ListCellItem[]>(() =>
   archives.value.map((thing) => ({
     key: String(thing.id),
@@ -166,12 +137,27 @@ const rows = computed<ListCellItem[]>(() =>
     to: `/packageMine/pages/profile/thing/detail?id=${thing.id}`,
   })),
 )
+function subOf(thing: ProfileArchive): string {
+  const parts = [leafOf(thing), thing.place?.trim()].filter((part) => part && part.length > 0)
+  if (parts.length === 0) {
+    return '未填位置'
+  }
+  return parts.join(' · ')
+}
+function keyOf(thing: ProfileArchive): string {
+  const filled = (thing.attrs ?? []).filter((attr) => attr.value.trim())
+  const picked =
+    KEY_FIELDS.map((label) => filled.find((attr) => attr.label.trim() === label)).find(
+      (attr) => attr !== undefined,
+    ) ?? filled[0]
+  return picked ? picked.value.trim() : ''
+}
 
 const emptyText = computed(() => {
   if ((params.value.keyword ?? '').trim()) {
     return '没搜到，换个名称或型号试试'
   }
-  if (activeCat.value !== ALL_CAT) {
+  if (activeCat.value !== 'all') {
     const cat = CATS.value.find((item) => item.key === activeCat.value)
     return `还没有${cat?.label ?? ''}的档案`
   }

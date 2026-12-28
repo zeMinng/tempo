@@ -74,13 +74,12 @@ import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
 const profileDictionary = useProfileDictionaryStore()
 
 const CLOTHING_ROOT = 'clothing'
-const ALL_CAT = 'all'
 
 onShow(() => {
   initView()
 })
 
-/** 列表自己 scroll，触底也是 initView：页码往后挪一页，再拉同一套条件 */
+/** 触底加载 */
 function loadMore() {
   if (loading.value || !hasMore.value) return
   params.value.pageNum += 1
@@ -94,7 +93,7 @@ const hasMore = ref(false)
 
 /** 交给 wd-loadmore：undefined＝还有下一页但没在加载，组件什么都不渲染 */
 const moreState = computed<'loading' | 'finished' | undefined>(() =>
-  loading.value ? 'loading' : hasMore.value ? undefined : 'finished',
+  loading.value ? 'loading' : (hasMore.value ? undefined : 'finished'),
 )
 
 /** 字典里的「衣物」节点，叶子取它下面的 children */
@@ -103,25 +102,24 @@ const clothing = computed(() =>
 )
 
 /** Tabs */
-const activeCat = ref(ALL_CAT)
+const activeCat = ref('all')
 const LEAVES = computed(() => clothing.value?.children ?? [])
 const CATS = computed(() => [
-  { key: ALL_CAT, label: '全部' },
+  { key: 'all', label: '全部' },
   ...LEAVES.value.map((leaf) => ({ key: leaf.code, label: leaf.label })),
 ])
-/** wd-tabs 指示线只在 mounted 量一次，tab 集合一变就重挂，避免字典晚到时线停在旧位置 */
 const tabKey = computed(() => CATS.value.map((cat) => cat.key).join('|'))
-// 切 tab 就是把条件恢复默认再拉
+// 切换事件
 watch(activeCat, resetQuery)
 
 /** 搜索 */
 async function resetQuery() {
-  params.value.categoryCode = activeCat.value === ALL_CAT ? '' : activeCat.value
+  params.value.categoryCode = activeCat.value === 'all' ? '' : activeCat.value
   params.value.pageNum = 1
   await initView()
 }
 
-/** 查询条件：全页一份，翻页只动 pageNum */
+/** 查询列表接口 */
 const params = ref<ProfileArchiveQuery>({
   scope: 'closet',
   keyword: '',
@@ -130,7 +128,6 @@ const params = ref<ProfileArchiveQuery>({
   pageSize: 10,
 })
 const archives = ref<ProfileArchive[]>([])
-/** 通用入口：按 params 拉一页，页码是 1 就整页换，往后就是续页追加 */
 async function initView() {
   if (loading.value) return
 
@@ -141,7 +138,7 @@ async function initView() {
   loading.value = false
 }
 
-/** 网格一格只放两条摘要，多了挤不进两列 */
+/** 列表网格：一格只放两条摘要，多了挤不进两列 */
 const SPEC_FIELDS = 2
 interface ClothTile {
   id: string
@@ -176,7 +173,7 @@ const emptyText = computed(() => {
   if ((params.value.keyword ?? '').trim()) {
     return '没搜到，换个名称或尺码试试'
   }
-  if (activeCat.value !== ALL_CAT) {
+  if (activeCat.value !== 'all') {
     const cat = CATS.value.find((item) => item.key === activeCat.value)
     return `还没有${cat?.label ?? ''}的衣物`
   }
