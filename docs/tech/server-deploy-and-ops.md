@@ -230,7 +230,8 @@ docker save mysql:8.0 redis:7-alpine nginx:1.28-alpine -o tempo-base.tar
 
 :::code-group
 ```bash [Linux / macOS]
-./deploy/scripts/build.sh            # 后端 + 前端
+./deploy/scripts/build.sh            # 不带参数：弹菜单选 1/2/3
+./deploy/scripts/build.sh all        # 后端 + 前端
 ./deploy/scripts/build.sh backend    # 只出后端
 ./deploy/scripts/build.sh admin      # 只出前端
 ```
@@ -249,6 +250,8 @@ Windows 上两个已知点：
 - `build.bat` 是 **GBK 编码**（开头 `chcp 936`），改它必须另存为 GB2312/GBK；存成 UTF-8 会让中文把命令行拆断，报一堆 `'xx' is not recognized`
 
 ### 2. 手工等价命令
+
+只跑 `docker build` 只是把镜像存进本地 Docker，`deploy/dist` 仍然是空的；必须接着执行 `docker save` 那句，才会生成上传用的 tar 包。
 
 :::code-group
 ```bash [后端镜像]
