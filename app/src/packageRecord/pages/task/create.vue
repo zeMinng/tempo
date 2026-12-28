@@ -45,188 +45,33 @@
           @click="categoryShow = true"
         />
 
-        <wd-form-item
-          v-if="isSupply"
-          title="位置"
-          is-link
-          :value="form.place"
-          placeholder="请选择 不填也行"
-          @click="placeShow = true"
-        />
-
-        <!-- 二、怎么记：形态由入口页定死，这里只问这一种要的字段 -->
-        <!-- 更换：多久换一次 -->
-        <template v-if="isReplace">
-          <wd-form-item prop="replaceDays" title="更换周期">
-            <wd-input
-              v-model="form.replaceDays"
-              custom-class="form-input"
-              type="digit"
-              :maxlength="5"
-            >
-              <template #suffix>
-                <text class="unit">天</text>
-              </template>
-            </wd-input>
-          </wd-form-item>
+        <!-- 二、怎么记：形态由入口页定死，这里按形状表只渲染这一种要的字段 -->
+        <template v-for="row in shapeRows" :key="row.title">
           <wd-form-item
-            title="上次更换"
+            v-if="row.kind === 'pick'"
+            :title="row.title"
+            :prop="row.prop ?? row.model"
             is-link
-            :value="humanDate(form.lastAt, '')"
-            placeholder="今天"
-            @click="openDate('lastAt')"
+            :value="pickText(row)"
+            :placeholder="row.placeholder"
+            @click="openPick(row)"
           />
-        </template>
-
-        <!-- 消耗：一屏记完规格、节奏与首笔购买 -->
-        <template v-if="isConsume">
-          <wd-form-item title="规格">
+          <wd-form-item v-else :title="row.title" :prop="row.prop ?? row.model">
             <wd-input
-              v-model="form.spec"
+              v-model="form[row.model!]"
               custom-class="form-input"
-              :maxlength="20"
-              placeholder="如 120g / 500ml"
-            />
-          </wd-form-item>
-          <wd-form-item prop="daysPerUnit" title="单件可用">
-            <wd-input
-              v-model="form.daysPerUnit"
-              custom-class="form-input"
-              type="digit"
-              :maxlength="4"
+              :type="row.kind === 'digit' ? 'digit' : 'text'"
+              :maxlength="row.maxlength"
+              :placeholder="row.placeholder"
             >
-              <template #suffix>
-                <text class="unit">天</text>
-              </template>
-            </wd-input>
-          </wd-form-item>
-          <wd-form-item title="另外囤货">
-            <wd-input
-              v-model="form.stock"
-              custom-class="form-input"
-              type="digit"
-              :maxlength="2"
-            >
-              <template #suffix>
-                <text class="unit">件</text>
-              </template>
-            </wd-input>
-          </wd-form-item>
-          <wd-form-item title="购买金额">
-            <wd-input
-              v-model="form.price"
-              custom-class="form-input"
-              type="digit"
-              :maxlength="8"
-              placeholder="赠品填 0，不参与均价"
-            />
-          </wd-form-item>
-          <wd-form-item title="购买渠道">
-            <wd-input
-              v-model="form.channel"
-              custom-class="form-input"
-              :maxlength="20"
-              placeholder="如 京东 / 超市"
-            />
-          </wd-form-item>
-          <wd-form-item
-            title="购买日期"
-            is-link
-            :value="humanDate(form.lastAt, '')"
-            placeholder="今天"
-            @click="openDate('lastAt')"
-          />
-        </template>
-
-        <!-- 事项五类，只有选中的那类展开 -->
-        <wd-form-item v-if="isCycle" prop="cycleDays" title="每隔">
-          <wd-input
-            v-model="form.cycleDays"
-            custom-class="form-input"
-            type="digit"
-            :maxlength="5"
-          >
-            <template #suffix>
-              <text class="unit">天</text>
-            </template>
-          </wd-input>
-        </wd-form-item>
-
-        <template v-if="isFrequency">
-          <wd-form-item
-            title="本轮周期"
-            is-link
-            :value="form.quotaPeriod"
-            @click="periodShow = true"
-          />
-          <wd-form-item prop="quotaTarget" title="目标次数">
-            <wd-input
-              v-model="form.quotaTarget"
-              custom-class="form-input"
-              type="digit"
-              :maxlength="3"
-            >
-              <template #suffix>
-                <text class="unit">次</text>
+              <template v-if="row.suffix" #suffix>
+                <text class="unit">{{ row.suffix }}</text>
               </template>
             </wd-input>
           </wd-form-item>
         </template>
-
-        <template v-if="isTotal">
-          <wd-form-item prop="totalTarget" title="目标值">
-            <wd-input
-              v-model="form.totalTarget"
-              custom-class="form-input"
-              type="digit"
-              :maxlength="6"
-            />
-          </wd-form-item>
-          <wd-form-item title="单位">
-            <wd-input
-              v-model="form.totalUnit"
-              custom-class="form-input"
-              :maxlength="6"
-              placeholder="次 / 本 / km"
-            />
-          </wd-form-item>
-        </template>
-
-        <template v-if="isRemind">
-          <wd-form-item
-            title="提醒日期"
-            is-link
-            :value="humanDate(form.remindDate, '')"
-            placeholder="今天"
-            @click="openDate('remindDate')"
-          />
-          <wd-form-item
-            title="提醒时刻"
-            is-link
-            :value="form.remindTime"
-            @click="timeShow = true"
-          />
-        </template>
-
-        <wd-form-item
-          v-if="isOnce"
-          title="截止日期"
-          is-link
-          :value="humanDate(form.deadline, '')"
-          placeholder="不设期限"
-          @click="openDate('deadline')"
-        />
 
         <!-- 三、附加：不折叠，字段就排下去，省掉一层「点开才看得见」 -->
-        <wd-form-item
-          v-if="isArchive"
-          title="参数模板"
-          is-link
-          :value="templateLabel === '未选' ? '' : templateLabel"
-          placeholder="点这里按模板填"
-          @click="templateShow = true"
-        />
-
         <!-- 参数区自成一块：组头交代是什么，行是小块，添加同宽的虚线块 -->
         <wd-form-item prop="attrs" :title-width="0" value-align="left">
           <view class="attrs">
@@ -380,13 +225,25 @@ import { createSupply } from '@/api/supply'
 import { createTask, getTask, updateTask } from '@/api/task'
 import { uploadImage } from '@/api/upload'
 import { joinCategory } from '@/config/dict'
+import {
+  type AttrRow,
+  type FormState,
+  LABEL_BY_FORM,
+  LABEL_BY_TYPE,
+  NOTE_HINTS,
+  PERIODS,
+  SHAPE_ROWS,
+  type ShapeRow,
+  TITLE_SAMPLES,
+} from '@/packageRecord/constants/task-form'
 import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
 import { useTodayStore } from '@/store/modules/today'
 import { useArchiveStore } from '@/store/modules/user/archive'
 import type { Field } from '@/types/field'
-import { mergeAttrs, parseAttrs } from '@/utils/parse/attr-paste'
 import type { SupplyForm } from '@/types/supply'
 import type { TaskType } from '@/types/task'
+import dayjs from '@/utils/date'
+import { mergeAttrs, parseAttrs } from '@/utils/parse/attr-paste'
 
 const toast = useToast('item-create')
 
@@ -394,41 +251,106 @@ const today = useTodayStore()
 const archives = useArchiveStore()
 const profileDictionary = useProfileDictionaryStore()
 
-const PERIODS = ['今天', '本周', '本月']
+/** 入口页把 kind / form / type 带在 query 上，这里只落形态，其余交给 initView */
+onLoad((query) => {
+  kind.value = query?.kind === 'task' ? 'task' : 'supply'
 
-/** 名称占位给例子：八个形态各举两样，比一句说明更省地方 */
-const TITLE_SAMPLES: Record<string, string> = {
-  archive: '主卫毛巾、牛仔裤',
-  consume: '洗面奶、洗衣液',
-  cycle: '换床单、浇花',
-  frequency: '跑步、练琴',
-  once: '交材料、续签合同',
-  remind: '体检、缴电费',
-  replace: '净水器滤芯、牙刷头',
-  total: '读完这本书',
+  if (isSupply.value) {
+    const nextForm = query?.form as SupplyForm | undefined
+    if (nextForm && LABEL_BY_FORM[nextForm]) {
+      supplyForm.value = nextForm
+    }
+  } else {
+    const type = query?.type as TaskType | undefined
+    if (type && LABEL_BY_TYPE[type]) {
+      taskType.value = type
+    }
+  }
+
+  initView(typeof query?.id === 'string' ? query.id : '')
+})
+
+/** 页面唯一入口：字典、回填、默认参数行、标题都在这收口 */
+async function initView(id: string) {
+  await loadDictionary()
+
+  if (id) {
+    await fillExisting(id)
+  }
+
+  // 新建档案先垫一行：参数项是必填，只放一个虚线按钮没人知道要点它
+  if (formKey.value === 'archive' && !form.attrs.length) {
+    addAttr()
+  }
+
+  // 状态落定后再报标题：setup 阶段报的那次会被 onLoad 覆盖，白闪一下
+  uni.setNavigationBarTitle({ title: navTitle.value })
 }
 
-const NOTE_HINTS: Record<string, string> = {
-  archive: '收在哪、有什么讲究，写一句就够',
-  consume: '收在哪、一次用多少，写一句就够',
-  replace: '收在哪、多久换一次，写一句就够',
+/** 类别、位置、模板缺任一组才去拉；拉不到只提示，不拦着填表 */
+async function loadDictionary() {
+  const { categories, places, templates } = profileDictionary
+  if (categories.length && places.length && templates.length) {
+    return
+  }
+  try {
+    await profileDictionary.init()
+  } catch {
+    toast.error('类别加载失败，请稍后重试')
+  }
 }
 
-const LABEL_BY_FORM: Record<SupplyForm, string> = {
-  archive: '档案',
-  consume: '消耗',
-  replace: '更换',
-}
-const LABEL_BY_TYPE: Record<TaskType, string> = {
-  cycle: '周期',
-  frequency: '频次',
-  once: '单次',
-  remind: '提醒',
-  total: '累计',
+/** 带 id 进来：事项和档案各填各的，形态以服务端回来的为准 */
+async function fillExisting(id: string) {
+  if (isSupply.value) {
+    // 只有档案在编辑态复用这页，更换和消耗不在本页改
+    if (formKey.value !== 'archive') {
+      return
+    }
+    const archive = await getProfileArchive(id)
+    archives.upsert(archive)
+    editingArchiveId.value = String(archive.id)
+    form.title = archive.title
+    form.placeCode = archive.placeCode ?? ''
+    form.place = archive.place ?? ''
+    form.note = archive.note ?? ''
+    form.cover = archive.cover ?? ''
+    form.attrs = toRows(archive.attrs)
+    applyCategory(archive.categoryCode, archive.category)
+    return
+  }
+
+  const task = today.upsertTask(await getTask(id))
+  editingTaskId.value = id
+  taskType.value = task.type
+  form.title = task.title
+  form.note = task.note ?? ''
+  form.cover = task.cover ?? ''
+  form.fields = toRows(task.fields)
+  form.cycleDays = String(task.cycleDays ?? 7)
+  form.quotaPeriod = task.quotaPeriod ?? '本周'
+  form.quotaTarget = String(task.quotaTarget ?? 3)
+  form.totalTarget = String(task.totalTarget ?? 100)
+  form.totalUnit = task.totalUnit ?? '次'
+  form.deadline = task.deadline ?? ''
+  form.remindDate = task.remindDate ?? ''
+  form.remindTime = task.remindTime?.slice(0, 5) ?? '09:00'
+  applyCategory(task.categoryCode, task.category)
 }
 
-/** 参数行在 Field 上多带一个本地 id：删中间一行时列表才按行对齐，不用下标当 key */
-type AttrRow = Field & { id: string }
+/** 编码翻回一级/二级名：字典里找不到就退回服务端存的展示路径 */
+function applyCategory(code?: string, path?: string) {
+  form.categoryCode = code ?? ''
+  const root = profileDictionary.categories.find((node) => node.code === form.categoryCode)
+  const parent = profileDictionary.categories.find((node) =>
+    node.children.some((leaf) => leaf.code === form.categoryCode),
+  )
+  const saved = path?.split('›').map((part) => part.trim()) ?? []
+  form.categoryRoot = root?.label ?? parent?.label ?? saved[0] ?? ''
+  form.categoryLeaf =
+    parent?.children.find((leaf) => leaf.code === form.categoryCode)?.label ?? saved[1] ?? ''
+  categoryValue.value = form.categoryCode
+}
 
 let attrSeed = 0
 
@@ -466,118 +388,24 @@ const editingTaskId = ref<string | null>(null)
 
 const isSupply = computed(() => kind.value === 'supply')
 
-const isArchive = computed(() => isSupply.value && supplyForm.value === 'archive')
-const isReplace = computed(() => isSupply.value && supplyForm.value === 'replace')
-const isConsume = computed(() => isSupply.value && supplyForm.value === 'consume')
+/** 8 形态共用这一个键：行配置、标题、校验、保存分支都拿它判断 */
+const formKey = computed(() => (isSupply.value ? supplyForm.value : taskType.value))
 
-const isCycle = computed(() => !isSupply.value && taskType.value === 'cycle')
-const isFrequency = computed(() => !isSupply.value && taskType.value === 'frequency')
-const isTotal = computed(() => !isSupply.value && taskType.value === 'total')
-const isRemind = computed(() => !isSupply.value && taskType.value === 'remind')
-const isOnce = computed(() => !isSupply.value && taskType.value === 'once')
+/** 本形态要渲染的那几行，直接查形状表 */
+const shapeRows = computed(() => SHAPE_ROWS[formKey.value])
 
 /**
  * 标题只由这一处派生：档案单独叫「新增档案」——它不进首页、也不催提醒，
  * 其余带上是物件还是事项，回退时一眼知道刚才在填什么。
  */
 const navTitle = computed(() => {
-  if (isArchive.value) {
+  if (formKey.value === 'archive') {
     return editingArchiveId.value ? '编辑档案' : '新增登记'
   }
   return isSupply.value
     ? `新增物件 · ${LABEL_BY_FORM[supplyForm.value]}`
     : `${editingTaskId.value ? '编辑' : '新增'}事项 · ${LABEL_BY_TYPE[taskType.value]}`
 })
-
-/** 入口页把形态 / 类型带在 query 上，这里只负责落到本地状态 */
-onLoad(async (query) => {
-  const nextKind = query?.kind === 'task' ? 'task' : 'supply'
-  kind.value = nextKind
-
-  if (nextKind === 'supply') {
-    const form = query?.form as SupplyForm | undefined
-    if (form && LABEL_BY_FORM[form]) {
-      supplyForm.value = form
-    }
-  } else {
-    const type = query?.type as TaskType | undefined
-    if (type && LABEL_BY_TYPE[type]) {
-      taskType.value = type
-    }
-  }
-
-  if (
-    !profileDictionary.categories.length ||
-    !profileDictionary.places.length ||
-    !profileDictionary.templates.length
-  ) {
-    try {
-      await profileDictionary.init()
-    } catch {
-      toast.error('类别加载失败，请稍后重试')
-    }
-  }
-
-  const id = typeof query?.id === 'string' ? query.id : ''
-  if (id && nextKind === 'task') {
-    const task = today.upsertTask(await getTask(id))
-    editingTaskId.value = id
-    taskType.value = task.type
-    form.title = task.title
-    form.note = task.note ?? ''
-    form.cover = task.cover ?? ''
-    form.fields = toRows(task.fields)
-    form.cycleDays = String(task.cycleDays ?? 7)
-    form.quotaPeriod = task.quotaPeriod ?? '本周'
-    form.quotaTarget = String(task.quotaTarget ?? 3)
-    form.totalTarget = String(task.totalTarget ?? 100)
-    form.totalUnit = task.totalUnit ?? '次'
-    form.deadline = task.deadline ?? ''
-    form.remindDate = task.remindDate ?? ''
-    form.remindTime = task.remindTime?.slice(0, 5) ?? '09:00'
-    form.categoryCode = task.categoryCode ?? ''
-    const root = profileDictionary.categories.find((node) => node.code === form.categoryCode)
-    const parent = profileDictionary.categories.find((node) =>
-      node.children.some((leaf) => leaf.code === form.categoryCode),
-    )
-    form.categoryRoot = root?.label ?? parent?.label ?? ''
-    form.categoryLeaf =
-      parent?.children.find((leaf) => leaf.code === form.categoryCode)?.label ?? ''
-    categoryValue.value = form.categoryCode
-  }
-  if (id && nextKind === 'supply' && supplyForm.value === 'archive') {
-    const archive = await getProfileArchive(id)
-    archives.upsert(archive)
-    editingArchiveId.value = String(archive.id)
-    form.title = archive.title
-    form.categoryCode = archive.categoryCode ?? ''
-    form.placeCode = archive.placeCode ?? ''
-    form.place = archive.place ?? ''
-    form.note = archive.note ?? ''
-    form.cover = archive.cover ?? ''
-    form.attrs = toRows(archive.attrs)
-    const root = profileDictionary.categories.find((node) => node.code === form.categoryCode)
-    const leafParent = profileDictionary.categories.find((node) =>
-      node.children.some((leaf) => leaf.code === form.categoryCode),
-    )
-    const savedPath = archive.category?.split('›').map((part) => part.trim()) ?? []
-    form.categoryRoot = root?.label ?? leafParent?.label ?? savedPath[0] ?? ''
-    const leaf = leafParent?.children.find((node) => node.code === form.categoryCode)
-    form.categoryLeaf = leaf?.label ?? savedPath[1] ?? ''
-    categoryValue.value = form.categoryCode
-  }
-
-  // 新建档案先垫一行：参数项是必填，只放一个虚线按钮没人知道要点它
-  if (isArchive.value && !form.attrs.length) {
-    addAttr()
-  }
-
-  // 状态落定后再报标题：setup 阶段报的那次会被 onLoad 覆盖，白闪一下
-  uni.setNavigationBarTitle({ title: navTitle.value })
-})
-
-/** 当前形态或类型，作为查表键：物件看形态，事项看类型 */
-const formKey = computed(() => (isSupply.value ? supplyForm.value : taskType.value))
 
 const titlePlaceholder = computed(() => `例如 ${TITLE_SAMPLES[formKey.value] ?? ''}`)
 const notePlaceholder = computed(() =>
@@ -597,8 +425,8 @@ const categoryText = computed(() => {
   return form.categoryLeaf ? `${form.categoryRoot} › ${form.categoryLeaf}` : form.categoryRoot
 })
 
-const form = reactive({
-  attrs: [] as AttrRow[],
+const form = reactive<FormState>({
+  attrs: [],
   categoryCode: '',
   categoryLeaf: '',
   categoryRoot: '',
@@ -610,7 +438,7 @@ const form = reactive({
   daysPerUnit: '30',
   deadline: '',
   /** 事项的自定义字段，与物件的 attrs 分开存，切的形态不同互不干扰 */
-  fields: [] as AttrRow[],
+  fields: [],
   lastAt: '',
   note: '',
   place: '',
@@ -628,7 +456,7 @@ const form = reactive({
   totalUnit: '次',
 })
 
-const templateLabel = ref('未选')
+const templateLabel = ref('')
 const templateCode = ref('')
 
 /** 参数区说明默认收着，点问号才展开 */
@@ -647,33 +475,34 @@ const formSchema: FormSchema = {
     if (!String(model.title ?? '').trim()) {
       issues.push({ message: '起个名字', path: ['title'] })
     }
-    if (isReplace.value && Number(model.replaceDays) < 1) {
+    /* 只校验当前形态真正显示的那几行 */
+    if (formKey.value === 'replace' && Number(model.replaceDays) < 1) {
       issues.push({ message: '至少 1 天', path: ['replaceDays'] })
     }
-    if (isConsume.value && Number(model.daysPerUnit) < 1) {
+    if (formKey.value === 'consume' && Number(model.daysPerUnit) < 1) {
       issues.push({ message: '至少 1 天', path: ['daysPerUnit'] })
     }
-    if (isCycle.value && Number(model.cycleDays) < 1) {
+    if (formKey.value === 'cycle' && Number(model.cycleDays) < 1) {
       issues.push({ message: '至少 1 天', path: ['cycleDays'] })
     }
-    if (isFrequency.value && Number(model.quotaTarget) < 1) {
+    if (formKey.value === 'frequency' && Number(model.quotaTarget) < 1) {
       issues.push({ message: '至少 1 次', path: ['quotaTarget'] })
     }
-    if (isOnce.value && !model.deadline) {
-      issues.push({ message: '请选择截止日期', path: ['deadline'] })
-    }
-    if (isFrequency.value && Number(model.quotaTarget) > 100) {
+    if (formKey.value === 'frequency' && Number(model.quotaTarget) > 100) {
       issues.push({ message: '每轮最多 100 次', path: ['quotaTarget'] })
     }
-    if (isTotal.value && Number(model.totalTarget) < 1) {
+    if (formKey.value === 'total' && Number(model.totalTarget) < 1) {
       issues.push({ message: '至少 1', path: ['totalTarget'] })
+    }
+    if (formKey.value === 'once' && !model.deadline) {
+      issues.push({ message: '请选择截止日期', path: ['deadline'] })
     }
     /* 参数块是自绘多行输入，红字统一挂在这一项上；写了一半的行先报，档案再报缺项 */
     const rows: AttrRow[] = (isSupply.value ? model.attrs : model.fields) ?? []
     const filled = rows.filter((row) => row.label.trim() || row.value.trim())
     if (halfFilled(filled).length) {
       issues.push({ message: '参数名和值都要填', path: ['attrs'] })
-    } else if (isArchive.value && !filled.length) {
+    } else if (formKey.value === 'archive' && !filled.length) {
       issues.push({ message: '至少填一项参数', path: ['attrs'] })
     }
     return issues
@@ -692,7 +521,7 @@ const dateTitle = computed(() => {
   if (picker.target === 'deadline') {
     return '截止日期'
   }
-  return isConsume.value ? '购买日期' : '上次更换'
+  return formKey.value === 'consume' ? '购买日期' : '上次更换'
 })
 
 const TEN_YEARS_AGO = new Date(new Date().getFullYear() - 10, 0, 1).getTime()
@@ -714,33 +543,26 @@ function endOfToday(): number {
 const dateMin = computed(() => (picker.target === 'lastAt' ? TEN_YEARS_AGO : startOfToday()))
 const dateMax = computed(() => (picker.target === 'lastAt' ? endOfToday() : TEN_YEARS_LATER))
 
-function isoOf(timestamp: number): string {
-  const date = new Date(timestamp)
-  const month = `${date.getMonth() + 1}`.padStart(2, '0')
-  const day = `${date.getDate()}`.padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
+/** 只写日期不写时间，跨年才带年份：今年的「12月13日」最短也最好认 */
 function humanDate(iso: string, fallback: string): string {
   if (!iso) {
     return fallback
   }
-  const [year, month, day] = iso.split('-').map(Number)
-  /* 跨年才写年份，今年的日期写「12月13日」最短也最好认 */
-  return year === new Date().getFullYear() ? `${month}月${day}日` : `${year}年${month}月${day}日`
+  const date = dayjs(iso)
+  return date.year() === dayjs().year() ? date.format('M月D日') : date.format('YYYY年M月D日')
 }
 
 function openDate(target: 'deadline' | 'lastAt' | 'remindDate') {
   const current = form[target]
   picker.target = target
-  picker.value = current ? new Date(current).getTime() : Date.now()
+  picker.value = current ? dayjs(current).valueOf() : Date.now()
   picker.show = true
 }
 
 function onDateConfirm() {
   const { target } = picker
   if (target === 'deadline' || target === 'lastAt' || target === 'remindDate') {
-    form[target] = isoOf(picker.value)
+    form[target] = dayjs(picker.value).format('YYYY-MM-DD')
   }
   picker.show = false
 }
@@ -816,7 +638,7 @@ function onTemplateConfirm(payload: { value: (string | number)[] }) {
   if (!template) {
     return
   }
-  const label = template.label
+  const { label } = template
 
   /* 换模板等于重填参数，已经写过的先问一句，别手一滑把尺寸全清了；点回同一个模板不算换 */
   const filled =
@@ -849,6 +671,71 @@ function onTimeConfirm(payload: { value: string | number | (string | number)[] }
   form.remindTime = String(payload.value)
 }
 
+/* ── 行的取值与开面板：形状表只说“这一行是什么”，落值还在这里 ── */
+
+/** 右侧显示的文本：日期统一走 humanDate，没填就交回 placeholder 画灰字 */
+function pickText(row: ShapeRow): string {
+  switch (row.open) {
+    case 'place': {
+      return form.place
+    }
+    case 'lastAt': {
+      return humanDate(form.lastAt, '')
+    }
+    case 'remindDate': {
+      return humanDate(form.remindDate, '')
+    }
+    case 'deadline': {
+      return humanDate(form.deadline, '')
+    }
+    case 'remindTime': {
+      return form.remindTime
+    }
+    case 'period': {
+      return form.quotaPeriod
+    }
+    case 'template': {
+      return templateLabel.value
+    }
+    default: {
+      return ''
+    }
+  }
+}
+
+/** 点开后弹哪个面板：日期复用同一个日期面板，其余各开各的 */
+function openPick(row: ShapeRow) {
+  switch (row.open) {
+    case 'lastAt': {
+      openDate('lastAt')
+      return
+    }
+    case 'remindDate': {
+      openDate('remindDate')
+      return
+    }
+    case 'deadline': {
+      openDate('deadline')
+      return
+    }
+    case 'remindTime': {
+      timeShow.value = true
+      return
+    }
+    case 'period': {
+      periodShow.value = true
+      return
+    }
+    case 'template': {
+      templateShow.value = true
+      return
+    }
+    default: {
+      placeShow.value = true
+    }
+  }
+}
+
 /** 参数区当前在编的那组：物件写 attrs，事项写 fields，增删都跟着它走 */
 const attrList = computed(() => (isSupply.value ? form.attrs : form.fields))
 
@@ -865,14 +752,14 @@ const attrTitle = computed(() => {
   if (!isSupply.value) {
     return '自定义字段'
   }
-  return isArchive.value ? '参数项' : '补充参数'
+  return formKey.value === 'archive' ? '参数项' : '补充参数'
 })
 
 const attrHint = computed(() => {
   if (!isSupply.value) {
     return '不够用就自己加，如 距离 5'
   }
-  return isArchive.value ? '至少填一项，如 尺寸、型号' : '可选，如 品牌、型号'
+  return formKey.value === 'archive' ? '至少填一项，如 尺寸、型号' : '可选，如 品牌、型号'
 })
 
 /* ── 粘贴填充：解析规则在 utils/parse/attr-paste.ts，这里只管弹面板和把结果塞进表单 ── */
@@ -989,9 +876,19 @@ function previewCover() {
   uni.previewImage({ urls: [form.cover] })
 }
 
-/* ── 保存 ─────────────────────────────────────── */
+/* ── 保存：校验一次，再按三种去向分头写 ───────── */
 
 const saving = ref(false)
+
+/** 三种去向共用的那几项：空串统一当没填，别把空值发给后端 */
+function commonPayload() {
+  return {
+    categoryCode: form.categoryCode || undefined,
+    cover: form.cover || undefined,
+    note: form.note.trim() || undefined,
+    title: form.title.trim(),
+  }
+}
 
 async function save() {
   if (saving.value) {
@@ -1003,89 +900,95 @@ async function save() {
   }
 
   saving.value = true
-  const category = joinCategory(form.categoryRoot, form.categoryLeaf) || undefined
-  const price = Number.parseFloat(form.price)
-
   try {
-    if (isArchive.value) {
-      const payload = {
-        attrs: rowsToPayload(form.attrs),
-        categoryCode: form.categoryCode || undefined,
-        cover: form.cover || undefined,
-        note: form.note.trim() || undefined,
-        placeCode: form.placeCode || undefined,
-        title: form.title.trim(),
-      }
-      const archive = editingArchiveId.value
-        ? await updateProfileArchive(editingArchiveId.value, payload)
-        : await createProfileArchive(payload)
-      archives.upsert(archive)
-      toast.success(editingArchiveId.value ? '已保存' : '已添加')
-      setTimeout(() => {
-        uni.redirectTo({ url: `/packageMine/pages/profile/thing/detail?id=${archive.id}` })
-      }, 320)
+    if (formKey.value === 'archive') {
+      await saveArchive()
       return
     }
-
     if (isSupply.value) {
-      const attrs = rowsToPayload(form.attrs)
-
-      const supply = await createSupply({
-        attrs,
-        category,
-        categoryCode: form.categoryCode || undefined,
-        channel: form.channel.trim() || undefined,
-        cover: form.cover || undefined,
-        daysPerUnit: Number(form.daysPerUnit) || 1,
-        form: supplyForm.value,
-        lastAt: form.lastAt || undefined,
-        note: form.note.trim() || undefined,
-        place: form.place || undefined,
-        placeCode: form.placeCode || undefined,
-        price: Number.isFinite(price) && price >= 0 ? price : undefined,
-        replaceDays: Number(form.replaceDays) || 1,
-        spec: form.spec.trim() || undefined,
-        stock: Number(form.stock) || 0,
-        title: form.title.trim(),
-      })
-
-      today.upsertSupply(supply)
-      toast.success('已添加')
-      setTimeout(() => {
-        uni.redirectTo({ url: `/packageRecord/pages/supply/detail?id=${supply.id}` })
-      }, 320)
+      await saveSupply()
       return
     }
-
-    const draft = {
-      category,
-      categoryCode: form.categoryCode || undefined,
-      cover: form.cover || undefined,
-      cycleDays: Number(form.cycleDays) || 1,
-      deadline: form.deadline || undefined,
-      fields: rowsToPayload(form.fields),
-      note: form.note.trim() || undefined,
-      quotaPeriod: form.quotaPeriod,
-      quotaTarget: Number(form.quotaTarget) || 1,
-      remindDate: form.remindDate || undefined,
-      remindTime: form.remindTime.trim() || undefined,
-      title: form.title.trim(),
-      totalTarget: Number(form.totalTarget) || 1,
-      totalUnit: form.totalUnit.trim() || undefined,
-      type: taskType.value,
-    }
-    const task = editingTaskId.value
-      ? await updateTask({ id: editingTaskId.value, draft })
-      : await createTask(draft)
-
-    today.upsertTask(task)
-    toast.success(editingTaskId.value ? '已保存' : '已添加')
-    setTimeout(() => {
-      uni.redirectTo({ url: `/packageRecord/pages/task/detail?id=${task.id}` })
-    }, 320)
+    await saveTask()
   } finally {
     saving.value = false
   }
+}
+
+/** 档案只存参数，存完去物件详情 */
+async function saveArchive() {
+  const payload = {
+    ...commonPayload(),
+    attrs: rowsToPayload(form.attrs),
+    placeCode: form.placeCode || undefined,
+  }
+  const archive = editingArchiveId.value
+    ? await updateProfileArchive(editingArchiveId.value, payload)
+    : await createProfileArchive(payload)
+
+  archives.upsert(archive)
+  toast.success(editingArchiveId.value ? '已保存' : '已添加')
+  setTimeout(() => {
+    uni.redirectTo({ url: `/packageMine/pages/profile/thing/detail?id=${archive.id}` })
+  }, 320)
+}
+
+/** 更换与消耗：同一张物件接口，靠 form 区分 */
+async function saveSupply() {
+  const supply = await createSupply({
+    ...commonPayload(),
+    attrs: rowsToPayload(form.attrs),
+    category: joinCategory(form.categoryRoot, form.categoryLeaf) || undefined,
+    channel: form.channel.trim() || undefined,
+    daysPerUnit: Number(form.daysPerUnit) || 1,
+    form: supplyForm.value,
+    lastAt: form.lastAt || undefined,
+    place: form.place || undefined,
+    placeCode: form.placeCode || undefined,
+    price: priceOf(form.price),
+    replaceDays: Number(form.replaceDays) || 1,
+    spec: form.spec.trim() || undefined,
+    stock: Number(form.stock) || 0,
+  })
+
+  today.upsertSupply(supply)
+  toast.success('已添加')
+  setTimeout(() => {
+    uni.redirectTo({ url: `/packageRecord/pages/supply/detail?id=${supply.id}` })
+  }, 320)
+}
+
+/** 事项五类：同一份 draft，只有 type 和各自那一两个字段在变 */
+async function saveTask() {
+  const draft = {
+    ...commonPayload(),
+    category: joinCategory(form.categoryRoot, form.categoryLeaf) || undefined,
+    cycleDays: Number(form.cycleDays) || 1,
+    deadline: form.deadline || undefined,
+    fields: rowsToPayload(form.fields),
+    quotaPeriod: form.quotaPeriod,
+    quotaTarget: Number(form.quotaTarget) || 1,
+    remindDate: form.remindDate || undefined,
+    remindTime: form.remindTime.trim() || undefined,
+    totalTarget: Number(form.totalTarget) || 1,
+    totalUnit: form.totalUnit.trim() || undefined,
+    type: taskType.value,
+  }
+  const task = editingTaskId.value
+    ? await updateTask({ id: editingTaskId.value, draft })
+    : await createTask(draft)
+
+  today.upsertTask(task)
+  toast.success(editingTaskId.value ? '已保存' : '已添加')
+  setTimeout(() => {
+    uni.redirectTo({ url: `/packageRecord/pages/task/detail?id=${task.id}` })
+  }, 320)
+}
+
+/** 金额：填了才提交，赠品写 0 也算填过 */
+function priceOf(raw: string): number | undefined {
+  const price = Number.parseFloat(raw)
+  return Number.isFinite(price) && price >= 0 ? price : undefined
 }
 </script>
 
