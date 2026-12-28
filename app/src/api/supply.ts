@@ -1,6 +1,6 @@
 import type { TempoRecord } from '@/types/record'
 import type { SupplyDraft, TempoSupply } from '@/types/supply'
-import { request } from '@/utils/request'
+import { request } from '@/utils/http'
 
 export type SupplyAction = 'replace' | 'purchase' | 'open' | 'finish' | 'discard' | 'note'
 

@@ -228,7 +228,7 @@
         />
 
         <!-- 参数区自成一块：组头交代是什么，行是小块，添加同宽的虚线块 -->
-        <wd-form-item :title-width="0" value-align="left">
+        <wd-form-item prop="attrs" :title-width="0" value-align="left">
           <view class="attrs">
             <view class="attrs-head">
               <view class="attrs-head-left">
@@ -247,7 +247,7 @@
               <text class="attrs-count">{{ attrList.length }} 项</text>
             </view>
 
-            <view v-for="(row, index) in attrList" :key="index" class="attr-box">
+            <view v-for="(row, index) in attrList" :key="row.id" class="attr-box">
               <wd-input
                 v-model="row.label"
                 custom-class="attr-key"
@@ -260,8 +260,13 @@
               </view>
             </view>
 
-            <view class="attr-add" @click="addAttr">
-              <text class="attr-add-text">＋ 添加参数</text>
+            <view class="attr-actions">
+              <view class="attr-add" @click="addAttr">
+                <text class="attr-add-text">＋ 添加参数</text>
+              </view>
+              <view class="attr-add attr-paste" @click="openPaste">
+                <text class="attr-add-text">粘贴参数</text>
+              </view>
             </view>
           </view>
         </wd-form-item>
@@ -316,6 +321,32 @@
       @confirm="onTemplateConfirm"
     />
 
+    <!--
+      粘贴面板：剪贴板能直接拆成「名称：值」就不弹它，拆不出来才让用户在这里手动改
+    -->
+    <wd-popup v-model="pasteShow" position="bottom" round :z-index="1200">
+      <view class="paste">
+        <text class="paste-title">粘贴参数</text>
+        <text class="paste-tip">有图？复制这句发给 AI</text>
+        <view class="paste-prompt">
+          <text class="paste-prompt-text">{{ PASTE_PROMPT }}</text>
+          <text class="paste-copy" @click="copyPrompt">{{ pasted ? '已复制' : '复制' }}</text>
+        </view>
+        <view class="paste-box">
+          <wd-textarea
+            v-model="pasteText"
+            :maxlength="1000"
+            :placeholder="PASTE_SAMPLE"
+            show-word-limit
+          />
+        </view>
+        <view class="paste-actions">
+          <text v-if="pastePreview" class="paste-preview">将填入 {{ pastePreview }} 项</text>
+          <wd-button type="primary" size="large" block @click="confirmPaste">填入参数</wd-button>
+        </view>
+      </view>
+    </wd-popup>
+
     <wd-datetime-picker
       v-model="picker.value"
       v-model:visible="picker.show"
@@ -353,6 +384,7 @@ import { useProfileDictionaryStore } from '@/store/modules/dict/profile'
 import { useTodayStore } from '@/store/modules/today'
 import { useArchiveStore } from '@/store/modules/user/archive'
 import type { Field } from '@/types/field'
+import { mergeAttrs, parseAttrs } from '@/utils/parse/attr-paste'
 import type { SupplyForm } from '@/types/supply'
 import type { TaskType } from '@/types/task'
 
@@ -395,7 +427,37 @@ const LABEL_BY_TYPE: Record<TaskType, string> = {
   total: '累计',
 }
 
-/** 入口页把类型选好再进来，本页只负责填表单；状态一律存原始值，展示名再查表 */
+/** 参数行在 Field 上多带一个本地 id：删中间一行时列表才按行对齐，不用下标当 key */
+type AttrRow = Field & { id: string }
+
+let attrSeed = 0
+
+/** 服务端来的字段换成带 id 的行；unit 等附加属性原样带着，编辑时不会丢 */
+function toRows(fields?: Field[]): AttrRow[] {
+  return (fields ?? []).map((field) => ({ ...field, id: `attr-${attrSeed++}` }))
+}
+
+/** 回服务端时摘掉 id：只留名称和值（以及原有的单位），空行丢弃 */
+function rowsToPayload(rows: AttrRow[]): Field[] {
+  return rows
+    .filter((row) => row.label.trim() && row.value.trim())
+    .map((row) => {
+      const field: Field = { label: row.label.trim(), value: row.value.trim() }
+      if (row.unit) {
+        field.unit = row.unit
+      }
+      return field
+    })
+}
+
+/** 只写了一半的行：有名称没值、或有值没名称，都算没填完 */
+function halfFilled(rows: AttrRow[]): AttrRow[] {
+  return rows.filter((row) => Boolean(row.label.trim()) !== Boolean(row.value.trim()))
+}
+
+/**
+ * 入口页把类型选好再进来，本页只负责填表单；状态一律存原始值，展示名再查表
+ */
 const kind = ref<'task' | 'supply'>('supply')
 const supplyForm = ref<SupplyForm>('replace')
 const taskType = ref<TaskType>('cycle')
@@ -464,7 +526,7 @@ onLoad(async (query) => {
     form.title = task.title
     form.note = task.note ?? ''
     form.cover = task.cover ?? ''
-    form.fields = (task.fields ?? []).map((field) => ({ ...field }))
+    form.fields = toRows(task.fields)
     form.cycleDays = String(task.cycleDays ?? 7)
     form.quotaPeriod = task.quotaPeriod ?? '本周'
     form.quotaTarget = String(task.quotaTarget ?? 3)
@@ -493,7 +555,7 @@ onLoad(async (query) => {
     form.place = archive.place ?? ''
     form.note = archive.note ?? ''
     form.cover = archive.cover ?? ''
-    form.attrs = archive.attrs.map((attr) => ({ ...attr }))
+    form.attrs = toRows(archive.attrs)
     const root = profileDictionary.categories.find((node) => node.code === form.categoryCode)
     const leafParent = profileDictionary.categories.find((node) =>
       node.children.some((leaf) => leaf.code === form.categoryCode),
@@ -503,6 +565,11 @@ onLoad(async (query) => {
     const leaf = leafParent?.children.find((node) => node.code === form.categoryCode)
     form.categoryLeaf = leaf?.label ?? savedPath[1] ?? ''
     categoryValue.value = form.categoryCode
+  }
+
+  // 新建档案先垫一行：参数项是必填，只放一个虚线按钮没人知道要点它
+  if (isArchive.value && !form.attrs.length) {
+    addAttr()
   }
 
   // 状态落定后再报标题：setup 阶段报的那次会被 onLoad 覆盖，白闪一下
@@ -528,7 +595,7 @@ const categoryText = computed(() => {
 })
 
 const form = reactive({
-  attrs: [] as Field[],
+  attrs: [] as AttrRow[],
   categoryCode: '',
   categoryLeaf: '',
   categoryRoot: '',
@@ -540,7 +607,7 @@ const form = reactive({
   daysPerUnit: '30',
   deadline: '',
   /** 事项的自定义字段，与物件的 attrs 分开存，切的形态不同互不干扰 */
-  fields: [] as Field[],
+  fields: [] as AttrRow[],
   lastAt: '',
   note: '',
   place: '',
@@ -597,6 +664,14 @@ const formSchema: FormSchema = {
     }
     if (isTotal.value && Number(model.totalTarget) < 1) {
       issues.push({ message: '至少 1', path: ['totalTarget'] })
+    }
+    /* 参数块是自绘多行输入，红字统一挂在这一项上；写了一半的行先报，档案再报缺项 */
+    const rows: AttrRow[] = (isSupply.value ? model.attrs : model.fields) ?? []
+    const filled = rows.filter((row) => row.label.trim() || row.value.trim())
+    if (halfFilled(filled).length) {
+      issues.push({ message: '参数名和值都要填', path: ['attrs'] })
+    } else if (isArchive.value && !filled.length) {
+      issues.push({ message: '至少填一项参数', path: ['attrs'] })
     }
     return issues
   },
@@ -747,7 +822,7 @@ function onTemplateConfirm(payload: { value: (string | number)[] }) {
   const apply = () => {
     templateCode.value = code
     templateLabel.value = label
-    form.attrs = template.fields.map((field) => ({ label: field.label, value: '' }))
+    form.attrs = toRows(template.fields.map((field) => ({ ...field, value: '' })))
   }
 
   if (!filled) {
@@ -776,7 +851,7 @@ const attrList = computed(() => (isSupply.value ? form.attrs : form.fields))
 
 /** 加一行自定义项 */
 function addAttr() {
-  attrList.value.push({ label: '', value: '' })
+  attrList.value.push({ id: `attr-${attrSeed++}`, label: '', value: '' })
 }
 
 function removeAttr(index: number) {
@@ -796,6 +871,76 @@ const attrHint = computed(() => {
   }
   return isArchive.value ? '至少填一项，如 尺寸、型号' : '可选，如 品牌、型号'
 })
+
+/* ── 粘贴填充：解析规则在 utils/parse/attr-paste.ts，这里只管弹面板和把结果塞进表单 ── */
+
+/* 这两个是这页的文案，不是通用能力，别塞进 utils */
+const PASTE_SAMPLE = '尺码：M\n颜色：黑色'
+const PASTE_PROMPT =
+  '这是商品尺码表/参数图，只取【填你的尺码】那一行，按「名称：值」每行一项输出，不要表头、不要其它行、不要解释。'
+
+const pasted = ref(false)
+const pasteShow = ref(false)
+const pasteText = ref('')
+
+/** 面板里实时报数：贴进来就能看到会拆出几项，不必先填再排查 */
+const pastePreview = computed(() => parseAttrs(pasteText.value).rows.length)
+
+/** 点「粘贴参数」只弹面板，不读剪贴板：读来的多半是用户上次复制的别的东西 */
+function openPaste() {
+  pasteShow.value = true
+}
+
+/** 复制提示词：不弹自己的 toast，系统复制提示已经够了，只把按钮文字换一下 */
+function copyPrompt() {
+  uni.setClipboardData({
+    data: PASTE_PROMPT,
+    success: () => {
+      pasted.value = true
+      setTimeout(() => {
+        pasted.value = false
+      }, 1600)
+    },
+    fail: () => {
+      toast.error('复制失败，长按上面文字手动复制')
+    },
+  })
+}
+
+/** 把粘贴文本填进参数行：没认出任何一行就返回 false，让面板留着内容给用户改 */
+function fillFromPasted(text: string): boolean {
+  const parsed = parseAttrs(text)
+  if (!parsed.rows.length) {
+    return false
+  }
+  const { added, updated } = mergeAttrs(attrList.value, parsed, (pair) => ({
+    ...pair,
+    id: `attr-${attrSeed++}`,
+  }))
+  /* 填完把没动过的空行收掉，别留一串空框 */
+  const kept = attrList.value.filter((row) => row.label.trim() || row.value.trim())
+  attrList.value.splice(0, attrList.value.length, ...kept)
+
+  const parts = [`已填 ${added} 项`]
+  if (updated) {
+    parts.push(`更新 ${updated} 项`)
+  }
+  if (parsed.missed.length) {
+    parts.push(`${parsed.missed.length} 行没看出值，请手动补`)
+  }
+  toast.success(parts.join('，'))
+  return true
+}
+
+function confirmPaste() {
+  if (fillFromPasted(pasteText.value)) {
+    /* 填完清空，下次打开不会又看到一堆已经用过的文本 */
+    pasteText.value = ''
+    pasteShow.value = false
+    return
+  }
+  toast.warning('没看出「名称：值」，每行写成 名称：值 再试')
+}
 
 /* ── 封面图：选图即上传，地址随表单一起提交 ───────── */
 
@@ -853,11 +998,6 @@ async function save() {
   if (!validation?.valid) {
     return
   }
-  /* 参数块是自绘的多行输入，没有 form-item 承接，红字没处画，这一项只能提示 */
-  if (isArchive.value && !form.attrs.some((attr) => attr.value.trim())) {
-    toast.error('档案至少填一项参数')
-    return
-  }
 
   saving.value = true
   const category = joinCategory(form.categoryRoot, form.categoryLeaf) || undefined
@@ -866,9 +1006,7 @@ async function save() {
   try {
     if (isArchive.value) {
       const payload = {
-        attrs: form.attrs
-          .filter((attr) => attr.label.trim() || attr.value.trim())
-          .map((attr) => ({ label: attr.label.trim(), value: attr.value.trim() })),
+        attrs: rowsToPayload(form.attrs),
         categoryCode: form.categoryCode || undefined,
         cover: form.cover || undefined,
         note: form.note.trim() || undefined,
@@ -887,9 +1025,7 @@ async function save() {
     }
 
     if (isSupply.value) {
-      const attrs = form.attrs
-        .filter((attr) => attr.label.trim() || attr.value.trim())
-        .map((attr) => ({ label: attr.label.trim(), value: attr.value.trim() }))
+      const attrs = rowsToPayload(form.attrs)
 
       const supply = await createSupply({
         attrs,
@@ -924,9 +1060,7 @@ async function save() {
       cover: form.cover || undefined,
       cycleDays: Number(form.cycleDays) || 1,
       deadline: form.deadline || undefined,
-      fields: form.fields
-        .filter((field) => field.label.trim() || field.value.trim())
-        .map((field) => ({ label: field.label.trim(), value: field.value.trim() })),
+      fields: rowsToPayload(form.fields),
       note: form.note.trim() || undefined,
       quotaPeriod: form.quotaPeriod,
       quotaTarget: Number(form.quotaTarget) || 1,
@@ -1113,13 +1247,26 @@ async function save() {
 }
 
 /* 手机 2x/3x 屏上 1rpx 近乎消失，虚线按钮按 px 给 */
+.attr-actions {
+  display: flex;
+  gap: 16rpx;
+  width: 100%;
+}
+
 .attr-add {
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
   height: 84rpx;
   border: 1px dashed $tempo-line2;
   border-radius: 12rpx;
+}
+
+/* 粘贴入口和添加同款，只是窄一点，让主次一眼分开 */
+.attr-paste {
+  flex: none;
+  width: 200rpx;
 }
 
 .attr-add-text {
@@ -1131,6 +1278,74 @@ async function save() {
   margin-left: 4rpx;
   color: $tempo-ink3;
   font-size: 26rpx;
+}
+
+/* 粘贴面板：和切换空间同一种底部弹层，说明在上、输入在下、按钮收尾 */
+.paste {
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  background: $tempo-bg;
+}
+
+.paste-title {
+  display: block;
+  color: $tempo-ink;
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.paste-tip {
+  display: block;
+  margin-top: 8rpx;
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+/* 给 AI 的那句话：浅底小卡，右侧复制，长按也能选 */
+.paste-prompt {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 16rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 12rpx;
+  background: $tempo-fill;
+}
+
+.paste-prompt-text {
+  flex: 1;
+  min-width: 0;
+  color: $tempo-ink2;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.paste-copy {
+  flex: none;
+  margin-left: 16rpx;
+  color: $tempo-blue;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.paste-box {
+  margin-top: 20rpx;
+  overflow: hidden;
+  border-radius: 8px;
+  background: $tempo-panel;
+}
+
+.paste-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  margin-top: 28rpx;
+}
+
+.paste-preview {
+  color: $tempo-ink3;
+  font-size: 24rpx;
+  line-height: 1.6;
 }
 
 .note {

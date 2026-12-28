@@ -1,5 +1,5 @@
 import type { AuthLoginResp, AuthProfileResp } from '@/types/api'
-import { request } from '@/utils/request'
+import { request } from '@/utils/http'
 
 /**
  * 微信小程序登录：code 换 token。

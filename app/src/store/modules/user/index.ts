@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 
 import type { AuthLoginResp, AuthProfileResp, UserInfo } from '@/types/api'
-import { resetUnauthorizedState } from '@/utils/request'
+import { resetUnauthorizedState } from '@/utils/http'
 
 import { initializeUserSession, resetUserSession } from '../../session'
 interface UserState {
@@ -10,7 +10,7 @@ interface UserState {
 }
 
 /**
- * 登录态 store：token 与当前用户信息，utils/request.ts 直接从这里取 token。
+ * 登录态 store：token 与当前用户信息，utils/http 直接从这里取 token。
  * persist 整份 state；登录、登出会连带清理字典、档案、身材缓存，避免串账号。
  */
 export const useUserStore = defineStore('user', {

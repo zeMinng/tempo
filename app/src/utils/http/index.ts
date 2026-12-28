@@ -9,7 +9,7 @@ import axios, {
 import { config as appConfig } from '@/config'
 import { useUserStore } from '@/store/modules/user'
 import type { CommonResult } from '@/types/api'
-import { uniAdapter } from '@/utils/http/uni-adapter'
+import { uniAdapter } from './uni-adapter'
 
 export type RequestData = object | string | ArrayBuffer
 

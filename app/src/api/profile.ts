@@ -1,5 +1,5 @@
 import type { Field } from '@/types/field'
-import { request } from '@/utils/request'
+import { request } from '@/utils/http'
 
 export interface ProfileMeasuresPayload {
   shoulder: number | null

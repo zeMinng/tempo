@@ -1,7 +1,7 @@
 import type { Field } from '@/types/field'
 import type { TempoRecord } from '@/types/record'
 import type { TaskDraft, TempoTask } from '@/types/task'
-import { request } from '@/utils/request'
+import { request } from '@/utils/http'
 
 export const getTasks = () => {
   return request.get<TempoTask[]>('/app/tasks')

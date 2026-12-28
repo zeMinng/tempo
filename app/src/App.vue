@@ -3,7 +3,7 @@ import { onLaunch, onShow } from '@dcloudio/uni-app'
 
 import { getProfile } from '@/api/auth'
 import { useUserStore } from '@/store/modules/user'
-import { resetLoginPromptDismissal } from '@/utils/request'
+import { resetLoginPromptDismissal } from '@/utils/http'
 
 onLaunch(() => {
   const userStore = useUserStore()
