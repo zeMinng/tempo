@@ -39,15 +39,15 @@ INSERT IGNORE INTO sys_tree_dict_type (dict_name, dict_type, status, create_by, 
 VALUES ('档案类别', 'tempo_profile_category', '0', 'admin', sysdate(), '个人档案类别树');
 
 INSERT IGNORE INTO sys_tree_dict_data (parent_id, dict_sort, dict_label, dict_value, dict_type, status, create_by, create_time, remark) VALUES
-  (0, 1, '生活', 'life', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
-  (0, 2, '健康', 'health', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
-  (0, 3, '交通', 'transport', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
-  (0, 4, '饮食', 'food', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
-  (0, 5, '植物', 'plants', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
-  (0, 6, '学习', 'learning', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
-  (0, 7, '证件', 'documents', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
-  (0, 8, '数码', 'digital', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
-  (0, 9, '衣物', 'clothing', 'tempo_profile_category', '0', 'admin', sysdate(), '');
+  (0, 1, '衣物', 'clothing', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
+  (0, 2, '生活', 'life', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
+  (0, 3, '健康', 'health', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
+  (0, 4, '交通', 'transport', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
+  (0, 5, '饮食', 'food', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
+  (0, 6, '植物', 'plants', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
+  (0, 7, '学习', 'learning', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
+  (0, 8, '证件', 'documents', 'tempo_profile_category', '0', 'admin', sysdate(), ''),
+  (0, 9, '数码', 'digital', 'tempo_profile_category', '0', 'admin', sysdate(), '');
 
 INSERT IGNORE INTO sys_tree_dict_data (parent_id, dict_sort, dict_label, dict_value, dict_type, status, create_by, create_time, remark)
 SELECT p.tree_dict_code, c.dict_sort, c.dict_label, c.dict_value, 'tempo_profile_category', '0', 'admin', sysdate(), ''

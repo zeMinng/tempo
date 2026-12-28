@@ -41,7 +41,7 @@
           title="类别"
           is-link
           :value="categoryText"
-          placeholder="选择"
+          placeholder="请选择"
           @click="categoryShow = true"
         />
 
@@ -50,7 +50,7 @@
           title="位置"
           is-link
           :value="form.place"
-          placeholder="不填也行"
+          placeholder="请选择 不填也行"
           @click="placeShow = true"
         />
 
@@ -586,10 +586,13 @@ const notePlaceholder = computed(() =>
     : '为什么要做、做到什么算完，写一句就够',
 )
 
-/** 一级 + 二级合成一行显示，点开是级联两列 */
+/**
+ * 一级 + 二级合成一行显示，点开是级联两列。
+ * 没选时返回空串，让 placeholder 去画灰字——返回「选择」会被当成真值，颜色比别的占位深。
+ */
 const categoryText = computed(() => {
   if (!form.categoryRoot) {
-    return '选择'
+    return ''
   }
   return form.categoryLeaf ? `${form.categoryRoot} › ${form.categoryLeaf}` : form.categoryRoot
 })
@@ -1090,7 +1093,6 @@ async function save() {
 .page {
   width: 100%;
   padding: 20rpx 32rpx calc(200rpx + env(safe-area-inset-bottom));
-  background: $tempo-bg;
 }
 
 :deep(.form-card) {
