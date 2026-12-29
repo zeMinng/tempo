@@ -26,6 +26,16 @@ public interface IAppUserService {
     int updateUser(AppUser user);
 
     /**
+     * 刷新最后登录时间（登录成功后调用）
+     */
+    int updateLastLoginTime(Long userId);
+
+    /**
+     * 刷新最近活跃时间（打开小程序恢复登录态时调用）
+     */
+    int updateLastActiveTime(Long userId);
+
+    /**
      * 删除用户（级联清理统一身份绑定）
      */
     int deleteUserById(Long userId);

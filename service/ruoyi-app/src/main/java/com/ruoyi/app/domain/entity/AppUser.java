@@ -1,5 +1,8 @@
 package com.ruoyi.app.domain.entity;
 
+import java.util.Date;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ruoyi.common.core.domain.BaseEntity;
 
 /**
@@ -34,6 +37,14 @@ public class AppUser extends BaseEntity
 
     /** 状态（0正常 1停用） */
     private String status;
+
+    /** 最后登录时间（每次登录时覆盖） */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date lastLoginTime;
+
+    /** 最近活跃时间（打开小程序时刷新，一分钟内不重复写） */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date lastActiveTime;
 
     public Long getUserId()
     {
@@ -106,5 +117,25 @@ public class AppUser extends BaseEntity
     public void setStatus(String status)
     {
         this.status = status;
+    }
+
+    public Date getLastLoginTime()
+    {
+        return lastLoginTime;
+    }
+
+    public void setLastLoginTime(Date lastLoginTime)
+    {
+        this.lastLoginTime = lastLoginTime;
+    }
+
+    public Date getLastActiveTime()
+    {
+        return lastActiveTime;
+    }
+
+    public void setLastActiveTime(Date lastActiveTime)
+    {
+        this.lastActiveTime = lastActiveTime;
     }
 }

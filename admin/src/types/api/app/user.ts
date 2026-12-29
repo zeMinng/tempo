@@ -15,4 +15,6 @@ export interface AppUser extends BaseEntity {
   email?: string
   loginMethods?: string
   status: '0' | '1'
+  lastLoginTime?: string
+  lastActiveTime?: string
 }

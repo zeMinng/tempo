@@ -306,6 +306,8 @@ public class AppAuthServiceImpl implements IAppAuthService {
         loginUser.setUserId(user.getUserId());
         loginUser.setLoginType(LoginUser.LOGIN_TYPE_APP);
         String accessToken = tokenService.createToken(loginUser);
+        // 微信、手机号/邮箱密码登录与注册都走这里，登录时间只在这一处落库
+        appUserService.updateLastLoginTime(user.getUserId());
         LoginResultVo result = new LoginResultVo();
         result.setUserId(user.getUserId());
         result.setAccessToken(accessToken);

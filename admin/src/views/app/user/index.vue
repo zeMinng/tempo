@@ -48,6 +48,12 @@
           <el-tag :type="scope.row.status === '0' ? 'success' : 'info'">{{ scope.row.status === '0' ? '正常' : '停用' }}</el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="最后登录时间" prop="lastLoginTime" width="180" align="center">
+        <template #default="scope">{{ scope.row.lastLoginTime ? parseTime(scope.row.lastLoginTime) : '—' }}</template>
+      </el-table-column>
+      <el-table-column label="最近活跃" prop="lastActiveTime" width="180" align="center">
+        <template #default="scope">{{ scope.row.lastActiveTime ? parseTime(scope.row.lastActiveTime) : '—' }}</template>
+      </el-table-column>
       <el-table-column label="注册时间" prop="createTime" width="180" align="center">
         <template #default="scope">{{ parseTime(scope.row.createTime) }}</template>
       </el-table-column>

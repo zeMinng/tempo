@@ -15,11 +15,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="status"     column="status"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
+        <result property="lastLoginTime" column="last_login_time"/>
+        <result property="lastActiveTime" column="last_active_time"/>
         <result property="remark"     column="remark"/>
     </resultMap>
 
     <sql id="selectAppUserVo">
-        select user_id, nickname, avatar, password_hash, status, create_time, update_time, remark from tempo_user
+        select user_id, nickname, avatar, password_hash, status, create_time, update_time,
+               last_login_time, last_active_time, remark
+        from tempo_user
     </sql>
 
     <select id="selectUserById" parameterType="Long" resultMap="AppUserResult">
@@ -29,7 +33,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="selectUserList" parameterType="AppUser" resultMap="AppUserResult">
         select u.user_id, u.nickname, u.avatar, i.phone, i.email,
-               u.status, u.create_time, u.update_time, u.remark,
+               u.status, u.create_time, u.update_time, u.last_login_time, u.last_active_time, u.remark,
                concat_ws('、',
                    if(w.user_id is null, null, '微信'),
                    if(find_in_set('PHONE', i.identity_types) &gt; 0, '手机号', null),
@@ -68,6 +72,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             update_time = sysdate()
         </set>
         where user_id = #{userId}
+    </update>
+
+    <update id="updateLastLoginTime">
+        update tempo_user set last_login_time = sysdate() where user_id = #{userId}
+    </update>
+
+    <!-- 活跃时间按分钟去重，冷启动时 profile 会被调用多次也不会重复写 -->
+    <update id="updateLastActiveTime">
+        update tempo_user set last_active_time = sysdate()
+        where user_id = #{userId}
+          and (last_active_time is null or last_active_time &lt; date_sub(sysdate(), interval 60 second))
     </update>
 
     <delete id="deleteUserById" parameterType="Long">

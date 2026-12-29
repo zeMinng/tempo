@@ -42,6 +42,16 @@ public class AppUserServiceImpl implements IAppUserService {
     }
 
     @Override
+    public int updateLastLoginTime(Long userId) {
+        return appUserMapper.updateLastLoginTime(userId);
+    }
+
+    @Override
+    public int updateLastActiveTime(Long userId) {
+        return appUserMapper.updateLastActiveTime(userId);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public int deleteUserById(Long userId) {
         identityMapper.deleteByUserId(userId);

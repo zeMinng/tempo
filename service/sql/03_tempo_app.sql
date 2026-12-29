@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS tempo_user (
   status        CHAR(1)      NOT NULL DEFAULT '0'    COMMENT '状态（0正常 1停用）',
   create_time   DATETIME              DEFAULT NULL   COMMENT '创建时间',
   update_time   DATETIME              DEFAULT NULL   COMMENT '更新时间',
+  last_login_time DATETIME            DEFAULT NULL   COMMENT '最后登录时间',
+  last_active_time DATETIME           DEFAULT NULL   COMMENT '最近活跃时间',
   remark        VARCHAR(500)          DEFAULT NULL   COMMENT '备注',
   PRIMARY KEY (user_id),
   KEY idx_status (status)
