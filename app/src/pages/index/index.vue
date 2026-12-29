@@ -167,10 +167,10 @@ import { computed, ref } from 'vue'
 import { getSupplies, getSupplyLogs } from '@/api/supply'
 import { getTaskLogs, getTasks } from '@/api/task'
 import { useAuthGuard } from '@/composables/use-auth-guard'
+import { useTodayStore } from '@/store/modules/today'
 import type { TempoSupply } from '@/types/supply'
 import dayjs from '@/utils/date'
 import { buildBuckets, buildSupplyEntry, type HomeEntry, leadOf } from '@/utils/home-entry'
-import { useTodayStore } from '@/store/modules/today'
 const todayStore = useTodayStore()
 useAuthGuard()
 
@@ -225,17 +225,16 @@ const taskBuckets = computed(() => ({
 }))
 
 const todayRecords = computed(() =>
-todayStore.recordsOf(dayjs().format('YYYY-MM-DD')).filter((row) => row.status === 'done'),
+  todayStore.recordsOf(dayjs().format('YYYY-MM-DD')).filter((row) => row.status === 'done'),
 )
 const actionCount = computed(() => taskBuckets.value.action.length)
-console.log('%c [ todayRecords ]-217', 'font-size:13px; background:pink; color:#bf2c9f;', todayRecords)
+
 const doneToday = computed(() => todayRecords.value.length)
 const todayTotal = computed(() => doneToday.value + actionCount.value)
 const footText = computed(() => {
   const [next] = weekEntries.value
   return next ? `最近到期 ${next.stateText} · ${next.title}` : '接下来七天没有安排'
 })
-
 
 const toast = useToast('home')
 const { tasks, supplies } = storeToRefs(todayStore)
@@ -245,7 +244,6 @@ const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五',
 /* ── 分区：与清单页同一套判定，首页不再自己算一遍 ── */
 
 const buckets = computed(() => buildBuckets(tasks.value, supplies.value))
-
 
 const overdueCount = computed(
   () => taskBuckets.value.action.filter((row) => (row.daysLeft ?? 0) < 0).length,
@@ -260,7 +258,6 @@ const weekEntries = computed<HomeEntry[]>(() =>
 
 const weekCount = computed(() => weekEntries.value.length)
 
-
 /** 本周完成：今天往前数七天，记录不落库也算得出来 */
 const weekDone = computed(() => {
   let count = 0
@@ -270,8 +267,6 @@ const weekDone = computed(() => {
   }
   return count
 })
-
-
 
 /* ── 日期条 ───────────────────────────────── */
 

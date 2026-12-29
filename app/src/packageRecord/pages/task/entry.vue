@@ -87,7 +87,7 @@ const ITEM_ITEMS: ListCellItem[] = [
   max-width: 900rpx;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
 
@@ -97,6 +97,10 @@ const ITEM_ITEMS: ListCellItem[] = [
   color: $tempo-ink3;
   font-size: 24rpx;
   line-height: 1.4;
+}
+
+.section:first-child {
+  margin-top: 0;
 }
 
 .foot {

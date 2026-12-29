@@ -528,7 +528,7 @@ async function togglePause() {
   box-sizing: border-box;
   width: 100%;
   min-height: 100vh;
-  padding: 8rpx 32rpx 40rpx;
+  padding: 12rpx 32rpx 40rpx;
   background: $tempo-bg;
 
   /* 有底栏时把内容顶起来；骨架屏与空态没有底栏，不留那截空白 */

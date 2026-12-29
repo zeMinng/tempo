@@ -54,10 +54,12 @@ export const useTodayStore = defineStore('today', {
     },
 
     recordsOf(date: string) {
-      return this.records
-        .filter((row) => row.date === date)
-        // oxlint-disable-next-line unicorn/no-array-sort -- filter 已产生新数组，不会改动 state
-        .sort((left, right) => right.time.localeCompare(left.time))
+      return (
+        this.records
+          .filter((row) => row.date === date)
+          // oxlint-disable-next-line unicorn/no-array-sort -- filter 已产生新数组，不会改动 state
+          .sort((left, right) => right.time.localeCompare(left.time))
+      )
     },
 
     findTaskById(id: string) {

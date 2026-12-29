@@ -28,8 +28,8 @@
 </template>
 
 <script setup lang="ts">
-import { useToast } from '@wot-ui/ui'
 import { onShow } from '@dcloudio/uni-app'
+import { useToast } from '@wot-ui/ui'
 import { computed, ref } from 'vue'
 
 import { type AppIdentity, getIdentities, getProfile, updateProfile } from '@/api/auth'
@@ -123,7 +123,7 @@ onShow(() => {
 .page {
   width: 100%;
   height: 100%;
-  padding: 32rpx;
+  padding: 12rpx 32rpx 32rpx;
 
   .gap {
     height: 24rpx;

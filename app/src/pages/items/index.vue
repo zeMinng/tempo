@@ -252,14 +252,14 @@ onShow(async () => {
   box-sizing: border-box;
   width: 100%;
   min-height: 100vh;
-  padding: 8rpx 32rpx calc(200rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(200rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
 
 /* 顶部一条通栏白 head：搜索（浅灰填充）+ 类型 tabs。写法照抄
  * packageMine/pages/profile/closet/index；负边距顶到屏幕两侧，把页面那条 8rpx 灰边也让给它 */
 .head {
-  margin: -8rpx -32rpx 0;
+  margin: -12rpx -32rpx 0;
   padding: 16rpx 32rpx 0;
   overflow: hidden;
   background: $tempo-panel;

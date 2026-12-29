@@ -76,7 +76,7 @@ const entryItems = computed<ListCellItem[]>(() => [
 <style lang="scss" scoped>
 .page {
   width: 100%;
-  padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
 }
 
 /* 卡头右侧的可点动作，跟 PanelCard 的 hint 同一档大小 */

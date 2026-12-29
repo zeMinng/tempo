@@ -56,7 +56,7 @@ function showComingSoon(action: string) {
   max-width: 900rpx;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 }
 
@@ -68,7 +68,7 @@ function showComingSoon(action: string) {
   line-height: 1.4;
 }
 .section.first {
-  margin-top: 16rpx;
+  margin-top: 0;
 }
 
 .card {

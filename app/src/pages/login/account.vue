@@ -100,7 +100,7 @@ function openRegister() {
 <style lang="scss" scoped>
 .page {
   height: 100%;
-  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
 }
 :deep(.form-card) {
   border-radius: 8px;

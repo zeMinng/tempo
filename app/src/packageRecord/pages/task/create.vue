@@ -995,7 +995,7 @@ function priceOf(raw: string): number | undefined {
 <style lang="scss" scoped>
 .page {
   width: 100%;
-  padding: 20rpx 32rpx calc(200rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(200rpx + env(safe-area-inset-bottom));
 }
 
 :deep(.form-card) {

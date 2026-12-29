@@ -740,7 +740,7 @@ function remove() {
 <style lang="scss" scoped>
 .page {
   width: 100%;
-  padding: 8rpx 32rpx 40rpx;
+  padding: 12rpx 32rpx 40rpx;
 
   /* 有底栏时把内容顶起来；骨架屏与空态没有底栏，不留那截空白 */
   &.is-bar {

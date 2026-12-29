@@ -356,7 +356,7 @@ onMounted(() => {
   max-width: 900rpx;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 24rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   background: $tempo-bg;
 
   .section {

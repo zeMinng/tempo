@@ -133,7 +133,7 @@ async function save() {
 .page {
   width: 100%;
   height: 100%;
-  padding: 32rpx 32rpx calc(160rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(160rpx + env(safe-area-inset-bottom));
 }
 
 .bar {

@@ -80,7 +80,7 @@ const hasMore = ref(false)
 
 /** 交给 wd-loadmore：undefined＝还有下一页但没在加载，组件什么都不渲染 */
 const moreState = computed<'loading' | 'finished' | undefined>(() =>
-  loading.value ? 'loading' : (hasMore.value ? undefined : 'finished'),
+  loading.value ? 'loading' : hasMore.value ? undefined : 'finished',
 )
 
 /** Tabs */

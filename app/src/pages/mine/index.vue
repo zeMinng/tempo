@@ -107,7 +107,7 @@ function handleLogout() {
 .page {
   width: 100%;
   height: 100%;
-  padding: 32rpx;
+  padding: 12rpx 32rpx 32rpx;
 
   .profile {
     display: flex;
