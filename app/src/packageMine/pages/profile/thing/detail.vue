@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <view v-if="!thing" class="panel empty">
+    <view v-if="!thing" class="empty">
       <text class="empty-text">物件不存在或已被删除</text>
     </view>
 
@@ -17,49 +17,29 @@
       </view>
 
       <view class="stack">
-        <wd-card custom-class="panel">
-          <template #title>
-            <view class="panel-head">
-              <text class="panel-title">规格参数</text>
-              <text class="panel-hint">{{ attrRows.length }} 项</text>
-            </view>
-          </template>
-
+        <PanelCard title="规格参数" :hint="`${attrRows.length} 项`">
           <wd-table :data="attrRows" :border="false" :ellipsis="false">
             <wd-table-column prop="label" label="参数" width="40%" />
             <wd-table-column prop="value" label="数值" width="60%" />
           </wd-table>
 
-          <view class="panel-foot">录档案时按标签逐项填，空着的写「未填」</view>
-        </wd-card>
+          <template #foot>录档案时按标签逐项填，空着的写「未填」</template>
+        </PanelCard>
 
         <!-- 身围只摆这件标过的部位：比不上的不占行，一列「—」等于没信息 -->
-        <wd-card v-if="bodyRows.length" custom-class="panel">
-          <template #title>
-            <view class="panel-head">
-              <text class="panel-title">我的身围</text>
-              <text class="panel-hint">{{ bodyRows.length }} 项可比</text>
-            </view>
-          </template>
-
+        <PanelCard v-if="bodyRows.length" title="我的身围" :hint="`${bodyRows.length} 项可比`">
           <wd-table :data="bodyRows" :border="false" :ellipsis="false">
             <wd-table-column prop="label" label="部位" width="30%" />
             <wd-table-column prop="value" label="我的" width="34%" />
             <wd-table-column prop="diff" align="right" label="差值" width="36%" />
           </wd-table>
 
-          <view class="panel-foot">只列这件标过的部位，正数是宽出的量，负数说明比身上还窄</view>
-        </wd-card>
+          <template #foot>只列这件标过的部位，正数是宽出的量，负数说明比身上还窄</template>
+        </PanelCard>
 
-        <wd-card v-if="thing.note" custom-class="panel">
-          <template #title>
-            <view class="panel-head">
-              <text class="panel-title">备注</text>
-            </view>
-          </template>
-
+        <PanelCard v-if="thing.note" title="备注">
           <text class="note-text">{{ thing.note }}</text>
-        </wd-card>
+        </PanelCard>
       </view>
 
       <text class="footnote">档案只存参数，不进首页也不催提醒</text>
@@ -83,6 +63,7 @@ import {
   getProfileMeasures,
   type ProfileArchive,
 } from '@/api/profile'
+import PanelCard from '@/components/PanelCard.vue'
 import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
 import { useArchiveStore } from '@/store/modules/user/archive'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
@@ -156,8 +137,7 @@ const attrRows = computed(() => {
       label: attr.label.trim() || '参数',
       value: attr.value.trim() || '未填',
     }))
-  }
-)
+})
 
 /** 我的身围表 */
 // 值可能写成「96cm」「约 78」，取第一段数字参与比较
@@ -266,42 +246,8 @@ const bodyRows = computed(() => {
   gap: 24rpx;
 }
 
-:deep(.panel) {
-  margin: 0;
-
-  .wd-card__title {
-    border-bottom: 1px solid $tempo-line;
-  }
-}
-
-.panel-head {
-  width: 100%;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-
-  .panel-title {
-    font-weight: 600;
-  }
-
-  .panel-hint {
-    flex-shrink: 0;
-    color: $tempo-ink3;
-    font-size: 22rpx;
-  }
-}
-
-.panel-foot {
-  display: block;
-  padding: 16rpx 24rpx 20rpx;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.5;
-}
-
 .note-text {
   display: block;
-  padding: 20rpx 24rpx 24rpx;
   color: $tempo-ink2;
   font-size: 26rpx;
   line-height: 1.6;

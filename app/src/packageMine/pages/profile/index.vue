@@ -1,11 +1,8 @@
 <template>
   <view class="page">
-    <wd-card custom-class="panel">
-      <template #title>
-        <view class="panel-head">
-          <text class="panel-title">身材尺码</text>
-          <text class="panel-action" @click="toBody">编辑</text>
-        </view>
+    <PanelCard title="身材尺码">
+      <template #extra>
+        <text class="panel-action" @click="toBody">编辑</text>
       </template>
 
       <wd-table :data="bodyRows" :border="false" :ellipsis="false">
@@ -14,8 +11,8 @@
         <wd-table-column prop="unit" label="单位" width="25%" />
       </wd-table>
 
-      <view class="panel-foot">身高体重和三围，对着网购尺码表逐项比</view>
-    </wd-card>
+      <template #foot>身高体重和三围，对着网购尺码表逐项比</template>
+    </PanelCard>
 
     <!-- 衣橱与其他档案各自成页，这一页只留入口和数量 -->
     <view class="entries">
@@ -30,6 +27,7 @@ import { computed } from 'vue'
 
 import { getProfileMeasures } from '@/api/profile'
 import ListCell, { type ListCellItem } from '@/components/ListCell.vue'
+import PanelCard from '@/components/PanelCard.vue'
 import { BODY_FIELDS } from '@/packageMine/constants/body-measures'
 import { useMeasurementsStore } from '@/store/modules/user/measurements'
 const measurements = useMeasurementsStore()
@@ -81,36 +79,12 @@ const entryItems = computed<ListCellItem[]>(() => [
   padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
 }
 
-:deep(.panel) {
-  margin: 0;
-
-  .wd-card__title {
-    border-bottom: 1px solid $tempo-line;
-  }
-}
-
-.panel-head {
-  width: 100%;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-
-  .panel-title {
-    font-weight: 600;
-  }
-
-  .panel-action {
-    flex-shrink: 0;
-    color: $tempo-blue;
-  }
-}
-
-.panel-foot {
-  display: block;
-  padding: 16rpx 24rpx 20rpx;
-  color: $tempo-ink3;
-  font-size: 22rpx;
-  line-height: 1.5;
+/* 卡头右侧的可点动作，跟 PanelCard 的 hint 同一档大小 */
+.panel-action {
+  flex-shrink: 0;
+  color: $tempo-blue;
+  font-size: 24rpx;
+  line-height: 1.4;
 }
 
 .entries {
