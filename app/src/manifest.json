@@ -51,6 +51,8 @@
     /* 小程序特有相关 */
     "mp-weixin" : {
         "appid" : "wxc45cf243a0a0a0c2",
+        /* 按需注入：只注入页面实际用到的组件，缩短启动时间 */
+        "lazyCodeLoading" : "requiredComponents",
         "setting" : {
             "urlCheck" : false
         },
