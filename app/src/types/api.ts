@@ -19,6 +19,8 @@ export interface AuthLoginResp {
   expiresTime: string
   nickname: string
   avatar: string
+  /** 昵称还是空或占位值时为 true，登录后据此决定要不要弹完善资料 */
+  needProfile?: boolean
 }
 
 /**

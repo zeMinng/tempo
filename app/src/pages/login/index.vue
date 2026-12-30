@@ -45,6 +45,8 @@
     <view class="footer">
       <text class="agreement">登录即代表同意《用户协议》与《隐私政策》</text>
     </view>
+
+    <ProfileGuide :model-value="showProfileGuide" @update:model-value="onGuideToggle" />
   </view>
 </template>
 
@@ -52,9 +54,12 @@
 import { ref } from 'vue'
 
 import { wechatLogin } from '@/api/auth'
+import ProfileGuide from '@/components/ProfileGuide.vue'
+import { useProfileGuide } from '@/composables/use-profile-guide'
 import { config } from '@/config'
 import { useUserStore } from '@/store/modules/user'
 const userStore = useUserStore()
+const { visible: showProfileGuide, afterAuth, onToggle: onGuideToggle } = useProfileGuide()
 
 const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight ?? 0)
 
@@ -81,8 +86,7 @@ async function handleWechatLogin() {
   try {
     const res = await wechatLogin(await getWechatLoginCode())
     userStore.setLoginResult(res)
-    uni.showToast({ icon: 'success', title: '登录成功' })
-    uni.reLaunch({ url: '/pages/index/index' })
+    afterAuth(res)
   } catch (error) {
     const err = error as { errMsg?: string; message?: string }
     if (err.errMsg?.includes('cancel')) return

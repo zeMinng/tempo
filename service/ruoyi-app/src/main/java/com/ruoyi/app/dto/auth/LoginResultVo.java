@@ -22,6 +22,9 @@ public class LoginResultVo
     /** 头像URL */
     private String avatar;
 
+    /** 是否还需要补资料：昵称还是空或占位值时为 true，由前端决定要不要弹引导 */
+    private Boolean needProfile;
+
     public Long getUserId()
     {
         return userId;
@@ -70,5 +73,15 @@ public class LoginResultVo
     public void setAvatar(String avatar)
     {
         this.avatar = avatar;
+    }
+
+    public Boolean getNeedProfile()
+    {
+        return needProfile;
+    }
+
+    public void setNeedProfile(Boolean needProfile)
+    {
+        this.needProfile = needProfile;
     }
 }

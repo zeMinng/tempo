@@ -38,6 +38,8 @@
       <wd-button variant="text" type="info" @click="openReset">忘记密码</wd-button>
       <wd-button variant="text" type="info" @click="openRegister">注册新账号</wd-button>
     </view>
+    <ProfileGuide :model-value="guideVisible" @update:model-value="onGuideToggle" />
+
     <wd-toast selector="login-method" />
   </view>
 </template>
@@ -47,12 +49,15 @@ import { type FormSchema, useToast } from '@wot-ui/ui'
 import { reactive, ref } from 'vue'
 
 import { passwordLogin } from '@/api/auth'
+import ProfileGuide from '@/components/ProfileGuide.vue'
+import { useProfileGuide } from '@/composables/use-profile-guide'
 import { useUserStore } from '@/store/modules/user'
 import type { AccountFormModel } from '@/types/auth'
 import { createIssueCollector } from '@/utils/auth-form'
 import { resolveIdentityType } from '@/utils/identity'
 
 const userStore = useUserStore()
+const { visible: guideVisible, afterAuth, onToggle: onGuideToggle } = useProfileGuide()
 const toast = useToast('login-method')
 const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
 const formModel = reactive<AccountFormModel>({ target: '', password: '' })
@@ -79,8 +84,7 @@ async function handleLogin() {
       type: resolveIdentityType(formModel.target.trim()),
     })
     userStore.setLoginResult(result)
-    uni.showToast({ icon: 'success', title: '登录成功' })
-    uni.reLaunch({ url: '/pages/index/index' })
+    afterAuth(result)
   } catch (error) {
     toast.error(error instanceof Error ? error.message : '登录失败，请稍后重试')
   } finally {

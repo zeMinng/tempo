@@ -314,7 +314,18 @@ public class AppAuthServiceImpl implements IAppAuthService {
         result.setExpiresTime(DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD_HH_MM_SS, new Date(loginUser.getExpireTime())));
         result.setNickname(user.getNickname());
         result.setAvatar(user.getAvatar());
+        result.setNeedProfile(needsProfile(user));
         return result;
+    }
+
+    /**
+     * 资料是否还没填：只看昵称，还是空或注册时的占位值就算没填。
+     * 头像不参与判断——用户只想让「谁叫什么」有意义，换不换头像随他自己。
+     * 这里只做判断不落库，用户跳过引导下次登录还会被问，直到真的起了名字。
+     */
+    private boolean needsProfile(AppUser user) {
+        String nickname = user.getNickname() == null ? "" : user.getNickname().trim();
+        return nickname.isEmpty() || "微信用户".equals(nickname) || "Tempo用户".equals(nickname);
     }
 
     private String mask(String type, String value) {

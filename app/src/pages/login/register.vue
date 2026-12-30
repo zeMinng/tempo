@@ -65,6 +65,8 @@
         >验证并注册</wd-button
       >
     </view>
+    <ProfileGuide :model-value="guideVisible" @update:model-value="onGuideToggle" />
+
     <wd-toast selector="register" />
   </view>
 </template>
@@ -74,7 +76,9 @@ import { type FormSchema, useToast } from '@wot-ui/ui'
 import { reactive, ref } from 'vue'
 
 import { registerAccount, sendAuthCode } from '@/api/auth'
+import ProfileGuide from '@/components/ProfileGuide.vue'
 import { useCountdown } from '@/composables/use-countdown'
+import { useProfileGuide } from '@/composables/use-profile-guide'
 import { useUserStore } from '@/store/modules/user'
 import type { VerifyCodeFormModel } from '@/types/auth'
 import { createIssueCollector } from '@/utils/auth-form'
@@ -82,6 +86,7 @@ import { resolveIdentityType } from '@/utils/identity'
 
 const toast = useToast('register')
 const userStore = useUserStore()
+const { visible: guideVisible, afterAuth, onToggle: onGuideToggle } = useProfileGuide()
 const formRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
 const formModel = reactive<VerifyCodeFormModel>({
   target: '',
@@ -140,8 +145,7 @@ async function register() {
       type: resolveIdentityType(target),
     })
     userStore.setLoginResult(result)
-    uni.showToast({ icon: 'success', title: '注册成功' })
-    uni.reLaunch({ url: '/pages/index/index' })
+    afterAuth(result)
   } catch (error) {
     toast.error(error instanceof Error ? error.message : '注册失败，请稍后重试')
   } finally {
