@@ -4,11 +4,10 @@ import com.ruoyi.app.domain.entity.AppUser;
 
 /**
  * C端用户数据层
- * 
+ *
  * @author tempo
  */
-public interface AppUserMapper
-{
+public interface AppUserMapper {
     /**
      * 根据用户ID查询用户
      */

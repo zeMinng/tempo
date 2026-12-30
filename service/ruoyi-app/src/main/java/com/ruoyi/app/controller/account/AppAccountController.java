@@ -83,8 +83,6 @@ public class AppAccountController {
         if (user == null) {
             return AjaxResult.error("用户不存在");
         }
-        // 小程序冷启动或切回前台时会调本接口，视为一次活跃（SQL 侧按分钟去重）
-        appUserService.updateLastActiveTime(userId);
         return AjaxResult.success(new ProfileVo(user.getUserId(), user.getNickname(), user.getAvatar()));
     }
 
