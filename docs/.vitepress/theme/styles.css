@@ -1,3 +1,52 @@
 @import '@voidzero-dev/vitepress-theme/src/styles/index.css';
 
 @source "./**/*.vue";
+
+/* 接口文档：方法色，只用于文字。浅色用深色值，深色换成主题亮色 */
+.api-endpoint,
+.api-chip {
+  --api-m: #6c3bff;
+}
+
+.api-endpoint--get,
+.api-chip--get {
+  --api-m: #0f7a3d;
+}
+
+.api-endpoint--put,
+.api-chip--put {
+  --api-m: #0b6f6c;
+}
+
+.api-endpoint--delete,
+.api-chip--delete {
+  --api-m: #c14000;
+}
+
+.dark:not([data-theme]) .api-endpoint--get,
+[data-theme='dark'] .api-endpoint--get,
+.dark:not([data-theme]) .api-chip--get,
+[data-theme='dark'] .api-chip--get {
+  --api-m: #22ff73;
+}
+
+.dark:not([data-theme]) .api-endpoint--post,
+[data-theme='dark'] .api-endpoint--post,
+.dark:not([data-theme]) .api-chip--post,
+[data-theme='dark'] .api-chip--post {
+  --api-m: #b39aff;
+}
+
+.dark:not([data-theme]) .api-endpoint--delete,
+[data-theme='dark'] .api-endpoint--delete,
+.dark:not([data-theme]) .api-chip--delete,
+[data-theme='dark'] .api-chip--delete {
+  --api-m: #ff5500;
+}
+
+.dark:not([data-theme]) .api-endpoint--put,
+[data-theme='dark'] .api-endpoint--put,
+.dark:not([data-theme]) .api-chip--put,
+[data-theme='dark'] .api-chip--put {
+  --api-m: #32f3e9;
+}
