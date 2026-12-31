@@ -2,10 +2,10 @@
 
 ## 概要
 
-小程序（C 端）全部接口索引。范围是 `service/ruoyi-app` 下 `/auth/**` 与 `/app/**` 两个命名空间，共 **40** 个；后台管理端（`/system/**`、`/monitor/**`）不在本文范围。字段口径以服务端实现为准，前端封装见 `app/src/api/*.ts`。
+小程序（C 端）全部接口索引。范围是 `service/ruoyi-app` 下 `/auth/**` 与 `/app/**` 两个命名空间，共 **40** 个；后台管理端（`/system/**`、`/monitor/**`）不在本文范围。字段口径以服务端实现为准，前端封装见 `app/src/api/*.ts`；路径与方法按标准 REST 组织，规则与例外见「二、REST 写法」。
 
 ::: tip 怎么读
-先看下面的「通用约定」拿请求根、鉴权与错误码；再从「接口总览」按模块进详情页。每个接口页都是同一套结构：鉴权与限流 → 请求参数 → 响应 → 报错。
+先看「通用约定」拿请求根、鉴权与错误码，再看「REST 写法」确认路径命名；最后从「接口总览」按模块进详情页。每个接口页都是同一套结构：鉴权与限流 → 请求参数 → 响应 → 报错。
 :::
 
 ## 一、通用约定
@@ -68,7 +68,47 @@
 | 自定义字段 | `{ "label": "尺寸", "value": "L", "unit": "cm" }`，`unit` 可缺省                     |
 | 分页       | 入参 `pageNum`（从 1 起）、`pageSize`；出参含 `rows`、`total`、`pageNum`、`pageSize` |
 
-## 二、接口总览
+## 二、REST 写法
+
+路径只放资源，动词交给 HTTP 方法；状态与动作作为子资源挂在单条资源下。新增接口照这套写法起名，已存在的偏差见本节末尾。
+
+### 1. 资源 × 方法
+
+- **列表** `GET /资源复数` — 如 `GET /app/tasks`、`GET /app/supplies`
+- **详情** `GET /资源复数/{id}` — 如 `GET /app/tasks/{id}`、`GET /app/profile/archives/{id}`
+- **新增** `POST /资源复数` — 如 `POST /app/tasks`、`POST /app/supplies`
+- **整体修改** `PUT /资源复数/{id}` — 如 `PUT /app/tasks/{id}`
+- **删除** `DELETE /资源复数/{id}` — 如 `DELETE /app/tasks/{id}`
+- **动作 / 流水** `POST /资源复数/{id}/动作` — 如 `POST /app/tasks/{id}/logs`、`/pause`、`/resume`
+- **跨资源流水** `GET /资源-logs` — 如 `GET /app/task-logs`、`GET /app/supply-logs`
+
+起名规则：
+
+- 资源名用英文小写复数：`tasks`、`supplies`、`archives`、`identities`、`categories`；不用单数，不用拼音。
+- 路径段用连字符分词：`task-logs`、`supply-logs`；不用下划线，不用驼峰。
+- 路径里不写动词后缀（`/add`、`/update`、`/delete`、`/getById`）。动词只出现在 `{id}` 之后作为动作子资源，且必须是 `POST`。
+- 标识靠路径，筛选与分页靠 query：`GET /app/profile/archives?scope=closet&keyword=外套&pageNum=1&pageSize=20`、`GET /app/task-logs?start=2026-12-01&end=2026-12-31`。
+- `PUT` 是整体覆盖（请求体给全可编辑字段），不是局部更新；本项目不用 `PATCH`。
+- 有副作用的一律 `POST`，并在响应里回填服务端算好的结果（倒计时、额度、进度、新 `id`），前端不再自己算状态。
+- 写操作默认非幂等，网络重试可能落下两条流水；目前只有 `POST /app/tasks/{id}/logs` 用 `requestId` 做了幂等（重复提交直接返回当前详情），新增动作接口照这个来。
+- 动作接口在写流水的同时改父资源状态（完成、跳过、换新），不再额外调一次 `PUT` 改状态：两步之间失败会留下半成品，一次事务更稳。
+
+### 2. 状态码口径
+
+HTTP 传输层一律 `200`，业务结果看响应体 `code`：认证失败 `401`、越权 `403`、参数或状态校验失败 `500`（见「一、通用约定」）。新增返回新记录 `id`；删除与动作类接口可以只回 `code` 与 `msg`。
+
+### 3. 还没统一成 REST 的几处
+
+| 现状                                       | 标准写法                            |
+| ------------------------------------------ | ----------------------------------- |
+| `POST /app/profile/archives/add`           | `POST /app/profile/archives`        |
+| `PUT /app/profile/archives/update/{id}`    | `PUT /app/profile/archives/{id}`    |
+| `DELETE /app/profile/archives/delete/{id}` | `DELETE /app/profile/archives/{id}` |
+| `PUT /app/profile/measures/update`         | `PUT /app/profile/measures`         |
+
+这四条都在用若依脚手架的 `add/update/delete` 后缀写法：档案是普通资源，去掉动词、`id` 回到资源后面即可；身材是单例资源（一个人只有一份），直接 `PUT /app/profile/measures`。前端 `app/src/api/profile.ts` 与后端 Controller 已按现状对齐，改名要两端同时动，暂时保持不动。
+
+## 三、接口总览
 
 ### 认证与会话（13）
 
@@ -152,7 +192,7 @@
 | ---------------------- | ---------------------------------------- | -------- | ------ |
 | <ApiMethod m="POST" /> | [`/app/upload`](/api/upload#_1-图片上传) | 图片上传 | 需登录 |
 
-## 三、前端调用对照
+## 四、前端调用对照
 
 | 文件                     | 覆盖接口                                    |
 | ------------------------ | ------------------------------------------- |
@@ -163,7 +203,7 @@
 | `app/src/api/supply.ts`  | `/app/supplies/**`、`/app/supply-logs` 7 个 |
 | `app/src/api/upload.ts`  | `/app/upload` 1 个                          |
 
-## 四、文档组件
+## 五、文档组件
 
 接口头与总览表格的标签由两个全局组件渲染，md 里直接写标签，不用手写「鉴权 · 限流」那行：
 
