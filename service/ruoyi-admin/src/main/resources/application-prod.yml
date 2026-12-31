@@ -42,6 +42,14 @@ spring:
 ruoyi:
   profile: /app/uploadPath
 
+# ---- 生产关闭接口文档：application.yml 里默认开着，生产必须显式关掉 ----
+# 关掉后 /v3/api-docs、/swagger-ui.html 直接 404，即使 SecurityConfig 里 permitAll 也扫不到
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 # ---- 生产日志级别，避免 debug 把 SQL 全打出来 ----
 logging:
   level:

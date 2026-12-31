@@ -101,7 +101,7 @@ public class AppAccountController {
             return AjaxResult.error("昵称最多 20 个字");
         }
         String avatar = body.getAvatar() == null ? null : body.getAvatar().trim();
-        if (avatar != null && avatar.length() > 500) {
+        if (avatar != null && avatar.length() > 255) {
             return AjaxResult.error("头像地址过长");
         }
         AppUser user = new AppUser();
