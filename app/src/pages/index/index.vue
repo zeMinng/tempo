@@ -177,7 +177,7 @@ useAuthGuard()
 onShow(() => {
   // 跨零点回到首页时，标题与“今天”要跟着系统日期重算
   dayOffset.value = 0
-  uni.setNavigationBarTitle({ title: dayjs().format('M月D日') })
+  uni.setNavigationBarTitle({ title: dayjs().format('YYYY年M月D日') })
   initView()
 })
 

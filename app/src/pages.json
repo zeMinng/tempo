@@ -62,7 +62,7 @@
         {
           "path": "pages/task/entry",
           "style": {
-            "navigationBarTitleText": "新增"
+            "navigationBarTitleText": "记一笔"
           }
         },
         {
