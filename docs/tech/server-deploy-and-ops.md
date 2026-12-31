@@ -288,7 +288,7 @@ ls admin/dist/index.html                  # 存在即前端构建成功
 
 ### 1. 服务器目录
 
-服务器上的 `/opt/tempo` 是目标态，compose 的挂载路径与它严格对应，少一层容器就起不来。树右侧只标两类来源：**传** 是你要传上去的文件，**生成** 是容器自己写的，不用管。标传的七个位置，下一节逐行列出。后端镜像包按日期命名，服务器上留最近两版，出事能退回上一版。
+服务器上的 `/opt/tempo` 是目标态，compose 的挂载路径与它严格对应，少一层容器就起不来。树右侧只标两类来源：**传** 是你要传上去的文件，**生成** 是容器自己写的，不用管。首次部署要传的位置下一节逐行列出；SSL 证书在第九节 HTTPS 就位后再传。后端镜像包按日期命名，服务器上留最近两版，出事能退回上一版。
 
 ```
 /opt/tempo/
@@ -302,7 +302,10 @@ ls admin/dist/index.html                  # 存在即前端构建成功
 │   │   └── uploads/                    ← 生成  容器写入的用户上传
 │   └── sql/              ← 传    service/sql/*.sql，仅首次初始化读一次
 ├── nginx/
-│   └── conf.d/tempo.conf ← 传    仓库 deploy/nginx/conf.d/tempo.conf
+│   └── conf.d/tempo.conf ← 传    完整主配置，挂成容器 /etc/nginx/nginx.conf
+├── ssl/                 ← 传    腾讯云证书（bundle.crt + .key），不进仓库
+│   ├── temmpo.cloud_bundle.crt
+│   └── temmpo.cloud.key
 ├── data/                 ← 生成  容器自己管，绝不手动改
 │   ├── mysql/
 │   └── redis/
@@ -316,7 +319,7 @@ ls admin/dist/index.html                  # 存在即前端构建成功
 :::code-group
 ```bash [创建目录]
 # 执行：创建目录
-sudo mkdir -p /opt/tempo/{apps/admin,apps/backend/uploads,apps/sql,nginx/conf.d,data/mysql,data/redis,logs/backend,logs/nginx}
+sudo mkdir -p /opt/tempo/{apps/admin,apps/backend/uploads,apps/sql,nginx/conf.d,ssl,data/mysql,data/redis,logs/backend,logs/nginx}
 # 执行：让 deploy 用户有权限读写指定文件夹
 sudo chown -R deploy:deploy /opt/tempo
 ```
@@ -338,7 +341,8 @@ sudo chown -R deploy:deploy /opt/tempo/apps /opt/tempo/nginx /opt/tempo/logs
 | deploy/docker-compose.yml            | /opt/tempo/docker-compose.yml      | 文件名不能改                |
 | deploy/.env                          | /opt/tempo/.env                    | 须与 compose 同目录         |
 | deploy/up.sh                         | /opt/tempo/up.sh                   | 发版脚本，`bash up.sh` 用   |
-| deploy/nginx/conf.d/tempo.conf       | /opt/tempo/nginx/conf.d/tempo.conf | 站点配置，下一节讲内容      |
+| deploy/nginx/conf.d/tempo.conf       | /opt/tempo/nginx/conf.d/tempo.conf | 完整主配置，下一节讲内容    |
+| 腾讯云下载的 `bundle.crt`、`.key`    | /opt/tempo/ssl/                    | HTTPS 就位后再传，私钥不进仓库 |
 | service/sql/*.sql                    | /opt/tempo/apps/sql/               | 首次启动前必须到位          |
 | deploy/dist/tempo-backend-<日期>.tar | /opt/tempo/apps/backend/           | 约 190–200MB，上传 6–7 分钟  |
 | admin/dist 里的内容                  | /opt/tempo/apps/admin/             | 传内容不是目录              |
@@ -382,11 +386,13 @@ compose 里用 `${VAR:?}` 校验，缺任何一个必需键，`docker compose co
 
 nginx 跑在 `nginx:1.28-alpine` 容器里，宿主机不装 nginx，也没有 systemd 服务。容器读什么由挂载决定：
 
-| 容器内路径              | 宿主机路径                | 内容            |
-| ----------------------- | ------------------------- | --------------- |
-| `/usr/share/nginx/html` | `/opt/tempo/apps/admin`   | admin/dist 产物 |
-| `/etc/nginx/conf.d`     | `/opt/tempo/nginx/conf.d` | 站点配置        |
-| `/var/log/nginx`        | `/opt/tempo/logs/nginx`   | 访问与错误日志  |
+| 容器内路径              | 宿主机路径                  | 内容                          |
+| ----------------------- | --------------------------- | ----------------------------- |
+| `/usr/share/nginx/html` | `/opt/tempo/apps/admin`     | admin/dist 产物               |
+| `/usr/share/nginx/uploads` | `/opt/tempo/apps/backend/uploads` | 用户上传图片              |
+| `/etc/nginx/nginx.conf` | `/opt/tempo/nginx/conf.d/tempo.conf` | 完整主配置（含 `events`/`http`） |
+| `/etc/nginx/ssl`       | `/opt/tempo/ssl`           | 腾讯云证书（HTTPS 就位后挂载） |
+| `/var/log/nginx`        | `/opt/tempo/logs/nginx`     | 访问与错误日志                |
 
 配置文件以仓库 `deploy/nginx/conf.d/tempo.conf` 为准，随上传那一步一起传，容器启动时自动加载；以后改配置再覆盖同名文件，回终端校验并重载：
 
@@ -394,7 +400,7 @@ nginx 跑在 `nginx:1.28-alpine` 容器里，宿主机不装 nginx，也没有 s
 docker exec tempo-nginx nginx -t && docker exec tempo-nginx nginx -s reload
 ```
 
-首次只写 HTTP 这一份（文件名随意，容器内 `*.conf` 全部加载），HTTPS 等第九节证书就位后整份替换：
+首次未上 HTTPS 时，主配置里只保留 80 这一个 `server`；第九节证书就位后扩成 80 跳转 + 443 两段：
 
 ```nginx
 server {
@@ -639,99 +645,163 @@ docker logs --tail 20 tempo-nginx
 
 ## 九、域名与 HTTPS
 
-小程序正式发布要求 HTTPS + 已备案域名，H5 走 IP 可以先跳过。
+小程序正式发布要求 HTTPS + 已备案域名。本项目用**腾讯云申请的 SSL 证书（Nginx 格式）**：证书放宿主机 `/opt/tempo/ssl`，挂载进 nginx 容器；nginx 配置是一份**完整主配置**（含 `events`/`http` 块），单文件挂成容器 `/etc/nginx/nginx.conf`，不用 `certbot` / Let's Encrypt。
+
+### 1. 前置条件
+
+- 域名已完成 ICP 备案；DNS 加 A 记录 `temmpo.cloud`（及 `www.temmpo.cloud`）→ 服务器公网 IP。
+- 安全组与机器防火墙放行 `TCP:443`（80 之前已放行）。
+
+### 2. 下载证书
+
+腾讯云 SSL 证书控制台选中已签发证书 → 下载，服务器类型选 **Nginx**，解压后取两个文件（`.pem`、`.csr` 忽略）：
+
+| 文件 | 用途 |
+| ---- | ---- |
+| `temmpo.cloud_bundle.crt` | 证书链，`ssl_certificate` 用这个 |
+| `temmpo.cloud.key` | 私钥，`ssl_certificate_key` 用这个 |
+
+### 3. 上传证书到服务器
 
 ```bash
-# 1. DNS：加 A 记录 tempo.example.com → <公网IP>，安全组放行 443
-
-# 2. 证书：certbot 装在宿主机（验证目录靠 webroot，不占用 80），
-#    -w 填宿主机的站点根，容器通过挂载看到的是同一份文件
-sudo apt install -y certbot
-sudo certbot certonly --webroot -w /opt/tempo/apps/admin \
-  -d tempo.example.com --email you@example.com --agree-tos -n
+mkdir -p /opt/tempo/ssl
+# SFTP 把 bundle.crt、.key 传到 /opt/tempo/ssl/
+ls -l /opt/tempo/ssl/
 ```
 
-`certbot` 只装在宿主机，容器里不装；证书放入容器靠的是下面的目录挂载，不是把 certbot 搬进镜像。
+`.key` 是私钥，只放服务器、不进仓库；文件名要和配置里的路径一致，不一致就重命名或改配置。
 
-证书落在 `/etc/letsencrypt/live/tempo.example.com/`，nginx 容器看不到宿主机的这个目录，必须在 `/opt/tempo/docker-compose.yml` 的 `nginx.volumes` 里加一行：
+### 4. compose 补 443 端口与证书卷
+
+`docker-compose.yml` 的 `nginx` 服务补上 443 端口、主配置挂载和证书卷：
 
 ```yaml
-- /etc/letsencrypt:/etc/letsencrypt:ro
+ports:
+  - "80:80"
+  - "443:443"
+volumes:
+  - /opt/tempo/apps/admin:/usr/share/nginx/html:ro
+  - /opt/tempo/apps/backend/uploads:/usr/share/nginx/uploads:ro
+  # 完整主配置（含 events/http）→ 容器主配置文件
+  - /opt/tempo/nginx/conf.d/tempo.conf:/etc/nginx/nginx.conf:ro
+  # 腾讯云 SSL 证书（bundle.crt + .key），仅放服务器，不进仓库
+  - /opt/tempo/ssl:/etc/nginx/ssl:ro
+  - /opt/tempo/logs/nginx:/var/log/nginx
 ```
 
-::: tip 📌 改完记得同步回仓库
-服务器上的 compose 是仓库文件的副本，下次用 SFTP 传新的就会整个覆盖。这行挂载要同步加进仓库 `deploy/docker-compose.yml`，否则重传后 nginx 立刻起不来（`cannot load certificate`）。
+::: warning ⚠️ 主配置不能放进 conf.d 片段目录
+`user`、`events`、`http` 这些主配置指令只能出现在 `/etc/nginx/nginx.conf`。若把这份文件丢进 `conf.d` 当片段被 include，nginx 启动报 `user directive is not allowed here`。整份文件挂成主配置文件即可。
 :::
 
-然后整份替换 `deploy/nginx/conf.d/tempo.conf`，80 只留跳转与续期验证，业务全走 443：
+### 5. nginx 配置
+
+完整主配置 `deploy/nginx/conf.d/tempo.conf`：80 全部 301 跳 HTTPS，业务走 443：
 
 ```nginx
-server {
-    listen 80;
-    server_name tempo.example.com;
+user nginx;
+worker_processes auto;
+error_log /var/log/nginx/error.log notice;
+pid /var/run/nginx.pid;
 
-    location /.well-known/acme-challenge/ { root /usr/share/nginx/html; }
-    location / { return 301 https://$host$request_uri; }
+events {
+    worker_connections 1024;
 }
 
-server {
-    listen 443 ssl;
-    http2 on;
-    server_name tempo.example.com;
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
 
-    ssl_certificate     /etc/letsencrypt/live/tempo.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/tempo.example.com/privkey.pem;
+    log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                    '$status $body_bytes_sent "$http_referer" '
+                    '"$http_user_agent" "$http_x_forwarded_for"';
+    access_log /var/log/nginx/access.log main;
 
-    root /usr/share/nginx/html;
-    index index.html;
-    charset utf-8;
+    sendfile        on;
+    tcp_nopush      on;
+    keepalive_timeout 65;
+    client_max_body_size 20m;
+    gzip on;
     gzip_static on;
 
-    location / { try_files $uri $uri/ /index.html; }
+    # 80：HTTP 全部 301 跳转 HTTPS
+    server {
+        listen 80;
+        server_name temmpo.cloud www.temmpo.cloud;
+        location / {
+            return 301 https://$host$request_uri;
+        }
+    }
 
-    location /prod-api/ {
-        proxy_pass http://backend:8080/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+    # 443：业务站点
+    server {
+        listen 443 ssl;
+        http2 on;
+        server_name temmpo.cloud www.temmpo.cloud;
+
+        ssl_certificate     /etc/nginx/ssl/temmpo.cloud_bundle.crt;
+        ssl_certificate_key /etc/nginx/ssl/temmpo.cloud.key;
+        ssl_session_timeout 5m;
+        ssl_session_cache shared:SSL:10m;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_ciphers ECDHE-RSA-AES128-GCM-SHA256:ECDHE:ECDH:AES:HIGH:!NULL:!aNULL:!MD5:!ADH:!RC4;
+        ssl_prefer_server_ciphers on;
+
+        root /usr/share/nginx/html;
+        index index.html;
+        charset utf-8;
+
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        location /profile/ {
+            alias /usr/share/nginx/uploads/;
+            expires 7d;
+        }
+
+        location = /prod-api {
+            return 301 /prod-api/;
+        }
+
+        location /prod-api/ {
+            proxy_pass http://backend:8080/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
     }
 }
 ```
 
-同步配置并重建容器（新增证书挂载必须重建，只 reload 不生效）。同样用 Termius：SFTP 面板把 `deploy/nginx/conf.d/tempo.conf` 拖到 `/opt/tempo/nginx/conf.d/` 覆盖，再在终端执行：
+`server_name` 必须与证书绑定域名一致；证书不含 `www.temmpo.cloud` 就把两处 `www.temmpo.cloud` 删掉。
+
+### 6. 重建并校验
+
+改了端口和挂载必须**重建容器**（普通 reload 不会重新挂载）：
 
 ```bash
-cd /opt/tempo && docker compose up -d nginx && docker exec tempo-nginx nginx -t && docker exec tempo-nginx nginx -s reload
+cd /opt/tempo && docker compose up -d --force-recreate nginx
+docker exec tempo-nginx nginx -t
+docker exec tempo-nginx nginx -s reload
 ```
 
-续期由 certbot 的 systemd timer 负责，续完通知 nginx 重载，两种写法任选：
+### 7. 验证
 
-:::code-group
-```bash [sudoers]
-echo 'deploy ALL=(ALL) NOPASSWD: /usr/bin/docker compose -f /opt/tempo/docker-compose.yml exec nginx nginx -s reload' \
-  | sudo tee /etc/sudoers.d/certbot-nginx
+```bash
+curl -I http://temmpo.cloud     # 301，Location: https://temmpo.cloud/
+curl -I https://temmpo.cloud    # 200，证书受信任、地址栏有安全锁
 ```
 
-```bash [renewal hook]
-sudo tee /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh <<'EOF'
-#!/bin/sh
-cd /opt/tempo && docker compose exec nginx nginx -s reload
-EOF
-sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
-```
-:::
+### 8. 证书到期更换
 
-`sudo certbot renew --dry-run` 验证一次。
+腾讯免费证书到期前，在控制台重新下载，覆盖 `/opt/tempo/ssl/` 里两个文件后执行 `docker exec tempo-nginx nginx -s reload`。这套**不自动续期**，需要人工提前更换。
 
-切换阶段有四条别忘：
+补充说明：
 
-- 443 和它对应的安全组规则一起开
-- 证书目录挂载必须同步进仓库 compose
-- **切换后配置有两份，业务只改 443 那份**，80 只管 301 跳转
-- 前端产物与后端镜像都不用动，`VITE_APP_BASE_API=/prod-api` 是相对路径，域名和协议换了照样走；只有小程序后台的服务器域名要换成新的 https://
-
-推荐顺序：80 保持可用 → 备案与证书就位 → 加 443 与跳转 → 两条 `curl -I` 都通过 → 最后改小程序域名。中间任何一步失败都能退回 HTTP。
+- 前端产物与后端镜像都不用动，`VITE_APP_BASE_API=/prod-api` 是相对路径，域名和协议换了照样走。
+- 小程序后台「服务器域名」`request 合法域名` 改成 `https://temmpo.cloud`。
+- 推荐顺序：80 保持可用 → 备案与证书就位 → 加 443 与跳转 → 两条 `curl -I` 都通过 → 最后改小程序域名。中间任何一步失败都能退回 HTTP。
 
 ## 十、远程连数据库
 
@@ -802,7 +872,8 @@ grep -E '^MYSQL_' .env
 | 验证码 500，日志 `No fonts`                                 | 用了裸 JRE 镜像跑 jar                           | 换成项目 Dockerfile 构建的镜像                           |
 | 服务器内部 `curl` 自己公网 IP 不通                          | 云上 NAT 回环限制，不代表外网不可达             | 用本地浏览器打开公网 IP 验证                             |
 | 公网 IP 或 443 完全打不开                                   | 安全组没放行                                    | 入站加 `TCP:80`、`TCP:443`                               |
-| 容器内 `nginx -t` 报 `cannot load certificate`              | 证书目录没挂进容器                              | `nginx.volumes` 加 `/etc/letsencrypt:ro`，重建容器       |
+| 容器内 `nginx -t` 报 `cannot load certificate` | 证书卷没挂进容器，或文件名与配置不一致 | 核对 `nginx.volumes` 的 `/opt/tempo/ssl:/etc/nginx/ssl:ro`，并对齐 `ssl_certificate` 路径，重建容器 |
+| 容器内 `nginx -t` 报 `user directive is not allowed here` | 完整主配置块被放进 `conf.d` 当片段加载 | 把整份文件挂成 `/etc/nginx/nginx.conf`，不要丢进 `conf.d` 目录 include |
 | Navicat `2002 - Can't connect`                              | mysql 未映射端口                                | 绑 `127.0.0.1:3306` + SSH 隧道                           |
 | 容器被 OOM killed                                           | 没加 swap，或同时跑构建                         | 加 swap；服务器上永远不构建                              |
 | `docker pull` 卡住                                          | 国内访问 Docker Hub 受限                        | 配 `registry-mirrors`，或本地 save/load                  |
